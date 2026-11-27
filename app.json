@@ -79,7 +79,32 @@
         }
       ],
       "@bacons/apple-targets",
-      "./plugins/withLanternIntent"
+      "./plugins/withLanternIntent",
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./assets/widget/fonts/AmiriQuran-Regular.ttf",
+            "./assets/widget/fonts/NotoSerif-Regular.ttf",
+            "./assets/widget/fonts/NotoSerif-Italic.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "SakinaPath",
+              "label": "Sakina",
+              "description": "Your day with Sakina: check-in, Journey and reflection.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "none",
+              "widgetCategory": "not_keyguard",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget/preview.png"
+            }
+          ]
+        }
+      ]
     ],
     "extra": {
       "eas": {
