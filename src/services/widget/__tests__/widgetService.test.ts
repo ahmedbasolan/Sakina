@@ -37,6 +37,15 @@ jest.mock('../../../../modules/sakina-live-activity', () => ({
   clearWidgetSnapshot: () => mockNative.clearWidgetSnapshot(),
 }));
 
+// The sink decides where a snapshot goes; here it forwards to the native
+// mocks above (the iPhone path) and lets a test say no widget is placed.
+const mockPlaced = { value: true };
+jest.mock('../widgetSink', () => ({
+  writeSnapshot: (json: string) => Promise.resolve(mockNative.writeWidgetSnapshot(json)),
+  clearSnapshot: () => Promise.resolve(mockNative.clearWidgetSnapshot()),
+  hasPlacedWidget: () => Promise.resolve(mockPlaced.value),
+}));
+
 const mockSub = {
   hasLoaded: jest.fn(() => true),
   isPremium: jest.fn(() => true),
@@ -166,6 +175,7 @@ beforeEach(() => {
   mockCard.getEnabled.mockResolvedValue(true);
   mockPaths.lastOpened = null;
   mockPaths.progress = {};
+  mockPlaced.value = true;
   // A fresh instance per test, so no state (a pending onLoaded) leaks between them.
   service = new (WidgetService as unknown as { new (): WidgetService })();
 });
@@ -442,6 +452,41 @@ describe('WidgetService', () => {
     await expect(service.resume()).resolves.toBeUndefined();
     await expect(service.getTodaysCheckIn()).resolves.toBeNull();
     await expect(service.getRunningJourney()).resolves.toBeNull();
+  });
+
+  describe('with no widget on the Home Screen (Android)', () => {
+    beforeEach(() => {
+      mockPlaced.value = false;
+      mockPaths.lastOpened = 'path_trusting_the_results';
+      mockPaths.progress = { path_trusting_the_results: progress('path_trusting_the_results') };
+    });
+
+    it('gathers nothing and writes nothing', async () => {
+      const { PathsService } = jest.requireMock('../../pathsService');
+      const { getDailyVerse } = jest.requireMock('../../dailyVerseService');
+      const paths = PathsService.getInstance();
+      paths.getLastOpenedPath.mockClear();
+      paths.loadProgress.mockClear();
+      paths.getAllProgress.mockClear();
+      getDailyVerse.mockClear();
+      await service.refresh();
+      await service.setTimings([]);
+      expect(paths.getLastOpenedPath).not.toHaveBeenCalled();
+      expect(paths.loadProgress).not.toHaveBeenCalled();
+      expect(paths.getAllProgress).not.toHaveBeenCalled();
+      expect(getDailyVerse).not.toHaveBeenCalled();
+      expect(mockNative.writeWidgetSnapshot).not.toHaveBeenCalled();
+    });
+
+    it('still keeps the check-in for when a widget is added', async () => {
+      await service.onCheckIn(experience(), 'Sad');
+      expect(JSON.parse(mockStore[WIDGET_CHECKIN_KEY])).toMatchObject({ mood: 'Sad' });
+    });
+
+    it('still clears on sign-out', async () => {
+      await service.forget();
+      expect(mockNative.clearWidgetSnapshot).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('is a singleton', () => {

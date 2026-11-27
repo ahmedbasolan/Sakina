@@ -809,7 +809,10 @@ uploaded under an account that did not write them. Both shipped broken.
   which keeps the widget locked until `resume()` (AuthContext: after the sign-in
   local-data claim, or a guest start) — Journey progress survives sign-out in SQLite
   and an offline sign-out can leave the cached subscription saying Pro, so without the
-  latch the next refresh drew the departed account's day. `clearAllLocalUserData` and
+  latch the next refresh drew the departed account's day. On Android the timeline
+  lives in AsyncStorage `@widget_snapshot` instead of the App Group, and `forget()`
+  overwrites it with the locked state (not removed: with nothing stored the Android
+  widget shows a neutral line, `src/widget-android/taskHandler.tsx`). `clearAllLocalUserData` and
   `verify-local-wipe.mjs` see none of it. It is cleared by `WidgetService.forget()`,
   called from `authService.ts`'s `resetLiveActivity` on sign-out and account deletion,
   covered by `widgetService.test.ts` and `authService.liveActivity.test.ts`. Switching

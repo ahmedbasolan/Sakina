@@ -22,7 +22,7 @@
  * exactly when the card is off.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as native from '../../../modules/sakina-live-activity';
+import * as sink from './widgetSink';
 import { AVAILABLE_PATH_IDS } from '../../constants/journeyAvailability';
 import { isNamedOnWidget } from '../../constants/journeyPrivacy';
 import type { GuidanceExperience, Mood, UserPathProgress } from '../../types';
@@ -125,7 +125,7 @@ export class WidgetService {
   onCheckIn(experience: GuidanceExperience, mood: Mood): Promise<void> {
     return this.enqueue('onCheckIn', async () => {
       if (await this.isForgotten()) {
-        native.writeWidgetSnapshot(JSON.stringify(lockedSnapshot()));
+        await sink.writeSnapshot(JSON.stringify(lockedSnapshot()));
         return;
       }
       const stored: StoredCheckIn = { dateKey: today(), mood, experience };
@@ -163,8 +163,8 @@ export class WidgetService {
         AsyncStorage.removeItem(WIDGET_JOURNEY_DONE_KEY),
         AsyncStorage.removeItem(WIDGET_TIMINGS_KEY),
       ]);
-      // The native clear runs even when a key could not be removed.
-      native.clearWidgetSnapshot();
+      // The widget is cleared even when a key could not be removed.
+      await sink.clearSnapshot();
       for (const result of results) {
         if (result.status === 'rejected') logServiceError(SERVICE, 'forget', asError(result.reason));
       }
@@ -232,6 +232,9 @@ export class WidgetService {
 
   /** Runs inside the queue. */
   private async write(): Promise<void> {
+    // No widget on the Home Screen (Android can tell): gather nothing. Journey
+    // progress is a Supabase read for signed-in users, on every foreground.
+    if (!(await sink.hasPlacedWidget())) return;
     const sub = SubscriptionService.getInstance();
     if (!sub.hasLoaded()) {
       // Before the subscription loads, isPremium() is false for everyone: a
@@ -246,14 +249,14 @@ export class WidgetService {
       return;
     }
     if (!sub.isPremium() || (await this.isForgotten())) {
-      native.writeWidgetSnapshot(JSON.stringify(lockedSnapshot()));
+      await sink.writeSnapshot(JSON.stringify(lockedSnapshot()));
       return;
     }
 
     const todayKey = today();
     const inputs = await this.gather(todayKey);
     const real = await this.prayerDays();
-    native.writeWidgetSnapshot(JSON.stringify(buildWidgetSnapshot(inputs, todayKey, real)));
+    await sink.writeSnapshot(JSON.stringify(buildWidgetSnapshot(inputs, todayKey, real)));
   }
 
   private async gather(todayKey: string): Promise<WidgetInputs> {

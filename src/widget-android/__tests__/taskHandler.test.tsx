@@ -65,8 +65,20 @@ describe('widgetTaskHandler', () => {
     expect(WIDGET_ANDROID_SNAPSHOT_KEY).toBe('@widget_snapshot');
   });
 
-  it('nothing stored draws the locked state', async () => {
+  // The app writes nothing while no widget is placed, so a Pro user who has
+  // just added it has nothing stored yet. "Sakina Pro" would ask them to buy
+  // what they own; the neutral line opens the app, which writes their day.
+  // Sign-out stores the locked state explicitly (see widgetSink), so locked
+  // still shows when it should.
+  it('nothing stored draws the neutral line, not the Pro invitation', async () => {
     const p = props('WIDGET_ADDED');
+    await widgetTaskHandler(p);
+    expect(drawnState(p)).toEqual({ kind: 'gentle', text: WIDGET_COPY.gentleDay });
+  });
+
+  it('a stored locked snapshot draws locked', async () => {
+    mockStore[WIDGET_ANDROID_SNAPSHOT_KEY] = JSON.stringify({ version: 1, entries: [{ at: 0, state: LOCKED_STATE }] });
+    const p = props('WIDGET_UPDATE');
     await widgetTaskHandler(p);
     expect(drawnState(p)).toEqual(LOCKED_STATE);
   });
@@ -81,16 +93,16 @@ describe('widgetTaskHandler', () => {
     }
   });
 
-  it('corrupt storage or a failing read draws locked and does not throw', async () => {
+  it('corrupt storage or a failing read draws the neutral line and does not throw', async () => {
     mockStore[WIDGET_ANDROID_SNAPSHOT_KEY] = '{not json';
     const p1 = props('WIDGET_UPDATE');
     await expect(widgetTaskHandler(p1)).resolves.toBeUndefined();
-    expect(drawnState(p1)).toEqual(LOCKED_STATE);
+    expect(drawnState(p1).kind).toBe('gentle');
 
     mockStorageFails.on = true;
     const p2 = props('WIDGET_UPDATE');
     await expect(widgetTaskHandler(p2)).resolves.toBeUndefined();
-    expect(drawnState(p2)).toEqual(LOCKED_STATE);
+    expect(drawnState(p2).kind).toBe('gentle');
   });
 
   it('a deleted widget or a click draws nothing', async () => {
