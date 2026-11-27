@@ -9,7 +9,7 @@
  * nothing clips.
  */
 import { quranContent } from '../../data/quranData';
-import { FIT, linesNeeded, textHeight, titleSize, verseTier, type WidgetBox } from '../fit';
+import { FIT, linesNeeded, planRows, rowsHeight, textHeight, titleSize, verseTier, type WidgetBox } from '../fit';
 
 type Verse = { arabicText?: string; englishTranslation: string; source: string; type: string };
 const verses = (quranContent as Verse[]).filter((v) => v.type === 'Quran' && v.arabicText);
@@ -53,13 +53,14 @@ describe('textHeight', () => {
   });
 });
 
+const longest = verses.reduce((a, b) =>
+  (a.arabicText as string).length + a.englishTranslation.length >=
+  (b.arabicText as string).length + b.englishTranslation.length
+    ? a
+    : b,
+);
+
 describe('verseTier', () => {
-  const longest = verses.reduce((a, b) =>
-    (a.arabicText as string).length + a.englishTranslation.length >=
-    (b.arabicText as string).length + b.englishTranslation.length
-      ? a
-      : b,
-  );
   const duha = verses.find((v) => v.source.includes('93:4'));
 
   it('the longest verse in the app at the smallest widget is the invitation', () => {
@@ -109,13 +110,80 @@ describe('verseTier', () => {
   });
 });
 
-describe('titleSize', () => {
-  it('picks one of the three sizes for the longest real day title', () => {
-    expect([19, 17, 15]).toContain(titleSize('The First Takbir That Changes Everything', box(160)));
+describe('every state fits every size (review 2026-11-27: only the verse was checked)', () => {
+  const { STATIC_SPIRITUAL_PATHS } = jest.requireActual('../../data/staticPaths');
+  const { widgetStateFor, LOCKED_STATE } = jest.requireActual('../../services/widget/widgetState');
+  const longestRef = verses.reduce((a, b) => (a.source.length >= b.source.length ? a : b)).source;
+  const titles = (STATIC_SPIRITUAL_PATHS as { title: string; dailySteps: { title: string }[] }[]).flatMap((p) =>
+    p.dailySteps.map((s) => ({ path: p.title, day: s.title })),
+  );
+  const longestTitle = titles.reduce((a, b) => (a.day.length >= b.day.length ? a : b));
+  const longestPath = titles.reduce((a, b) => (a.path.length >= b.path.length ? a : b));
+  const TODAY = '2026-11-12';
+  const base = {
+    pro: true,
+    cardOn: false,
+    checkIn: { dateKey: TODAY, question: 'Q?', source: longestRef },
+    mood: null,
+    daily: [{ arabic: longest.arabicText, english: longest.englishTranslation, ref: longestRef, dateKey: TODAY }],
+    journey: { title: longestPath.path, day: 3, of: 7, dayTitle: longestTitle.day, doneOn: null },
+  };
+  const states = [
+    LOCKED_STATE,
+    widgetStateFor({ ...base, checkIn: null }, TODAY, 'morning'),
+    widgetStateFor({ ...base, checkIn: null, journey: null }, TODAY, 'afternoon'),
+    widgetStateFor({ ...base, checkIn: null, journey: null }, TODAY, 'evening'),
+    widgetStateFor(base, TODAY, 'afternoon'),
+    widgetStateFor({ ...base, journey: { ...base.journey, title: null, dayTitle: null } }, TODAY, 'afternoon'),
+    widgetStateFor({ ...base, journey: null }, TODAY, 'morning'),
+    widgetStateFor({ ...base, cardOn: true, journey: null }, TODAY, 'evening'),
+    ...verses.slice(0, 40).map((v) =>
+      widgetStateFor(
+        { ...base, journey: null, daily: [{ arabic: v.arabicText as string, english: v.englishTranslation, ref: v.source, dateKey: TODAY }] },
+        TODAY,
+        'morning',
+      ),
+    ),
+  ];
+
+  it.each([110, 120, 140, 160, 180, 220, 320])('at %i dp, with the longest real references and titles', (n) => {
+    const b = box(n);
+    const inner = n - FIT.inset * 2;
+    for (const state of states) {
+      const rows = planRows(state, b);
+      expect([state.kind, rowsHeight(rows, inner) + FIT.safety <= inner]).toEqual([state.kind, true]);
+    }
   });
 
-  it('drops to the smallest size for a very long title in a small widget', () => {
-    expect(titleSize('A title that goes on and on for far longer than any real day title ever would', box(110))).toBe(15);
+  it('never drops or shortens the main text of a state', () => {
+    for (const state of states) {
+      for (const n of [110, 160, 320]) {
+        const shown = planRows(state, box(n))
+          .filter((r) => r.type === 'text')
+          .map((r) => (r as { text: string }).text);
+        const main =
+          state.kind === 'verse'
+            ? [state.english, state.fallback]
+            : state.kind === 'journey'
+              ? [state.title]
+              : state.kind === 'locked' || state.kind === 'gentle' || state.kind === 'checkin' || state.kind === 'reflection'
+                ? [state.text]
+                : [];
+        expect([state.kind, main.some((t) => shown.includes(t))]).toEqual([state.kind, true]);
+      }
+    }
+  });
+});
+
+// titleSize reads the plan, which counts a two-line Journey name above the
+// title (the old estimate measured the title alone and was replaced in review).
+describe('titleSize', () => {
+  it('steps the longest real day title down rather than cutting it', () => {
+    expect([17, 15, 13]).toContain(titleSize('The First Takbir That Changes Everything', box(160)));
+  });
+
+  it('drops to the last-resort size for a very long title in a small widget', () => {
+    expect(titleSize('A title that goes on and on for far longer than any real day title ever would', box(110))).toBe(12);
   });
 
   it('keeps the largest size for a short title', () => {

@@ -9,7 +9,8 @@
  *
  * The library turns this tree into a picture, so text past the edge would be
  * cut silently. Therefore:
- * - each text block's version comes from `fit.ts`'s pessimistic estimate;
+ * - every state is drawn from `fit.ts`'s `planRows`, the layout its
+ *   pessimistic estimate says fits this size;
  * - no TextWidget ever has maxLines, truncate or adjustsFontSizeToFit (the
  *   last shrinks to 1 sp), and every one has allowFontScaling={false};
  * - the tests in __tests__/SakinaPathWidget.test.tsx enforce both.
@@ -17,7 +18,7 @@
 import React from 'react';
 import { FlexWidget, OverlapWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import type { WidgetState } from '../services/widget/widgetState';
-import { SIZES, titleSize, verseTier, type WidgetBox, FIT } from './fit';
+import { FIT, planRows, type Row, type TextRole, type WidgetBox } from './fit';
 import { mandalaSvg } from './mandala';
 
 const C = {
@@ -39,9 +40,7 @@ const FONT = {
   arabic: 'AmiriQuran-Regular',
 } as const;
 
-type TextKind = 'kicker' | 'kickerGold' | 'headline' | 'body' | 'arabic' | 'ref' | 'dayLabel';
-
-function Text({ text, kind, size }: { text: string; kind: TextKind; size: number }) {
+function Text({ text, kind, size }: { text: string; kind: TextRole; size: number }) {
   const style = {
     kicker: { fontFamily: FONT.italic, color: C.creamSecondary },
     kickerGold: { fontFamily: FONT.italic, color: C.gold },
@@ -67,9 +66,7 @@ function Text({ text, kind, size }: { text: string; kind: TextKind; size: number
 
 const Spacer = ({ min = 0 }: { min?: number }) => <FlexWidget style={{ flex: 1, height: min }} />;
 
-/** The marks row is drawn only for 1–14 days; callers check this first (no null components). */
-const showMarks = (day: number, of: number) => day >= 1 && of >= 1 && of <= 14;
-
+/** The Journey's day marks; the plan includes them only for 1–14 days. */
 function Marks({ day, of }: { day: number; of: number }) {
   return (
     <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', height: 3, flexGap: 4, marginTop: 8 }}>
@@ -91,92 +88,37 @@ function Marks({ day, of }: { day: number; of: number }) {
 const Gap = ({ h }: { h: number }) => <FlexWidget style={{ height: h }} />;
 
 /**
- * The rows of one state, as a plain array. No fragments and no component that
+ * The planned rows (fit.ts `planRows`) as a plain array of elements, so what
+ * is drawn is exactly what was measured. No fragments and no component that
  * returns null: the library's converter calls components until it reaches one
  * of its own primitives and crashes on either (`buildWidgetTree`).
  */
-function rows(state: WidgetState, box: WidgetBox): React.JSX.Element[] {
-  switch (state.kind) {
-    case 'locked':
-      return [
-        <Text key="k" kind="kickerGold" text={state.kicker} size={SIZES.kicker} />,
-        <Spacer key="s1" min={6} />,
-        <Text key="t" kind="headline" text={state.text} size={17} />,
-        <Spacer key="s2" min={6} />,
-      ];
-    case 'checkin':
-      return [
-        <Spacer key="s" />,
-        <Text key="t" kind="headline" text={state.text} size={19} />,
-        <Gap key="g" h={6} />,
-        <Text key="sub" kind="kicker" text={state.sub} size={SIZES.kicker} />,
-      ];
-    case 'gentle':
-      return [<Spacer key="s" />, <Text key="t" kind="headline" text={state.text} size={17} />];
-    case 'journey': {
-      const out = [
-        <Text key="k" kind="kicker" text={state.kicker} size={SIZES.kicker} />,
-        <Spacer key="s" min={6} />,
-        <Text key="d" kind="dayLabel" text={state.dayLabel} size={SIZES.dayLabel} />,
-        <Gap key="g" h={3} />,
-        <Text key="t" kind="headline" text={state.title} size={titleSize(state.title, box)} />,
-      ];
-      if (showMarks(state.day, state.of)) out.push(<Marks key="m" day={state.day} of={state.of} />);
-      return out;
+function draw(plan: Row[]): React.JSX.Element[] {
+  return plan.map((row) => {
+    switch (row.type) {
+      case 'text':
+        return <Text key={row.key} kind={row.role} text={row.text} size={row.size} />;
+      case 'gap':
+        return <Gap key={row.key} h={row.h} />;
+      case 'spacer':
+        return <Spacer key={row.key} min={row.min} />;
+      case 'marks':
+        return <Marks key={row.key} day={row.day} of={row.of} />;
     }
-    case 'verse': {
-      const tier = verseTier(state, box);
-      const body =
-        tier === 'both'
-          ? [
-              <Text key="ar" kind="arabic" text={state.arabic} size={SIZES.arabic} />,
-              <Gap key="g0" h={4} />,
-              <Text key="en" kind="body" text={state.english} size={SIZES.englishWithArabic} />,
-            ]
-          : tier === 'english'
-            ? [<Text key="en" kind="body" text={state.english} size={SIZES.englishAlone} />]
-            : [<Text key="fb" kind="headline" text={state.fallback} size={SIZES.fallback} />];
-      return [
-        <Text key="k" kind="kicker" text={state.kicker} size={SIZES.kicker} />,
-        <Spacer key="s1" min={6} />,
-        ...body,
-        <Gap key="g1" h={5} />,
-        <Text key="r" kind="ref" text={state.ref} size={SIZES.ref} />,
-        <Spacer key="s2" />,
-      ];
-    }
-    case 'reflection':
-      return [
-        <Text key="k" kind="kicker" text={state.kicker} size={SIZES.kicker} />,
-        <Spacer key="s1" min={6} />,
-        <Text key="t" kind="headline" text={state.text} size={17} />,
-        <Spacer key="s2" min={6} />,
-        <Text key="r" kind="ref" text={state.ref} size={SIZES.ref} />,
-      ];
-  }
+  });
 }
 
-/** What a screen reader says for the whole widget: its visible words. */
-function label(state: WidgetState, box: WidgetBox): string {
-  switch (state.kind) {
-    case 'locked':
-      return `${state.kicker}. ${state.text}`;
-    case 'checkin':
-      return `${state.text} ${state.sub}`;
-    case 'gentle':
-      return state.text;
-    case 'journey':
-      return `${state.kicker}. ${state.dayLabel}. ${state.title}`;
-    case 'verse': {
-      const tier = verseTier(state, box);
-      return `${state.kicker}. ${tier === 'fallback' ? state.fallback : state.english} ${state.ref}`;
-    }
-    case 'reflection':
-      return `${state.kicker}. ${state.text} ${state.ref}`;
-  }
+/** What a screen reader says for the whole widget: the words it shows. */
+function label(plan: Row[]): string {
+  return plan
+    .flatMap((row) => (row.type === 'text' ? [row.role === 'arabic' ? '' : row.text] : []))
+    .filter(Boolean)
+    .map((t) => (/[.?!]$/.test(t) ? t : `${t}.`))
+    .join(' ');
 }
 
 export function SakinaPathWidget({ state, box }: { state: WidgetState; box: WidgetBox }) {
+  const plan = planRows(state, box);
   const click =
     'url' in state
       ? { clickAction: 'OPEN_URI' as const, clickActionData: { uri: state.url } }
@@ -184,7 +126,7 @@ export function SakinaPathWidget({ state, box }: { state: WidgetState; box: Widg
   return (
     <OverlapWidget
       {...click}
-      accessibilityLabel={label(state, box)}
+      accessibilityLabel={label(plan)}
       style={{
         width: 'match_parent',
         height: 'match_parent',
@@ -199,7 +141,7 @@ export function SakinaPathWidget({ state, box }: { state: WidgetState; box: Widg
         <FlexWidget style={{ flex: 1, height: 1, backgroundGradient: { from: C.gold, to: C.goldClear, orientation: 'LEFT_RIGHT' } }} />
       </FlexWidget>
       <FlexWidget style={{ flexDirection: 'column', width: 'match_parent', height: 'match_parent', padding: FIT.inset }}>
-        {rows(state, box)}
+        {draw(plan)}
       </FlexWidget>
     </OverlapWidget>
   );
