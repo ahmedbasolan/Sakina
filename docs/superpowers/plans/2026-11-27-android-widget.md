@@ -27,6 +27,7 @@
 3. **Stale snapshot after days without opening the app.** The entry in force must still be correct for "now", and past day 30 it shows the closing gentle line. (Task 2.)
 4. **Sign-out with the widget on the Home Screen.** `@widget_snapshot` removed and the widget redrawn Locked. (Task 6.)
 5. **A tap with the app killed.** `OPEN_URI` `sakina://…` must cold-start into the right screen with Home underneath — already true for the links; Task 4 pins that the widget uses exactly `WIDGET_URLS`.
+6. **No widget placed.** Most Android users never add one; the app must not gather Journey progress on every foreground for nothing. (Task 6: `hasPlacedWidget` guard.)
 
 ## File Structure
 
@@ -117,7 +118,7 @@ On `WIDGET_ADDED`, `WIDGET_UPDATE`, `WIDGET_RESIZED`: read the key, `JSON.parse`
   - corrupt JSON → renders locked, does not throw;
   - a stored snapshot → renders the entry in force at a faked `Date.now()`;
   - `WIDGET_DELETED` renders nothing;
-  - **the module graph stays small:** `jest.isolateModules` + `require('../taskHandler')` with `../../database/connection`, `../../services/supabaseDataService`, `../../services/revenueCatService` mocked to throw on import — the require succeeds.
+  - **the handler calls nothing but AsyncStorage:** with `../../database/connection`, `../../services/supabaseDataService`, `../../services/revenueCatService` and `../../services/widget/widgetService` mocked so that every exported function throws when *called*, all three draw events still render. (A background launch loads the whole bundle through `index.ts → App`, so an import test would prove nothing; the rule is about calls.)
   - `index.ts` contains `registerWidgetTaskHandler(widgetTaskHandler)` under an Android check (source text test, with its "does not prove it runs" note).
 - [ ] **Steps 2–5:** FAIL → implement → PASS → commit `feat(android-widget): headless task that draws the widget`.
 
@@ -127,7 +128,9 @@ On `WIDGET_ADDED`, `WIDGET_UPDATE`, `WIDGET_RESIZED`: read the key, `JSON.parse`
 
 **Produces:** `export function writeSnapshot(json: string): void` and `export function clearSnapshot(): void` — iOS: the existing `native.writeWidgetSnapshot` / `clearWidgetSnapshot`; Android: `AsyncStorage.setItem/removeItem(WIDGET_ANDROID_SNAPSHOT_KEY)` then `requestWidgetUpdate({ widgetName: ANDROID_WIDGET_NAME, renderWidget: (info) => <SakinaPathWidget …/> })`, swallowing every error. `WidgetService` calls the sink instead of `native` directly.
 
-- [ ] **Step 1: Tests:** on Android the sink writes the key and requests one update with the entry in force; on iOS it calls the native functions and never touches the key; `forget()` on Android removes the key and redraws Locked; the existing iOS `widgetService` tests still pass unchanged.
+Also produces `export async function hasPlacedWidget(): Promise<boolean>` — iOS: `true` (WidgetKit offers no cheap check through our bridge); Android: `(await getWidgetInfo('SakinaPath')).length > 0`, `false` on error. `WidgetService.write()` returns before gathering anything when it is `false`; `forget()` still clears the key regardless.
+
+- [ ] **Step 1: Tests:** on Android the sink writes the key and requests one update with the entry in force; on iOS it calls the native functions and never touches the key; `forget()` on Android removes the key and redraws Locked; **on Android with no placed widget, `refresh()` calls neither `PathsService` nor `getDailyVerse`**; the existing iOS `widgetService` tests still pass unchanged.
 - [ ] **Step 2:** FAIL. **Step 3:** implement.
 - [ ] **Step 4: Fonts — ask Ahmed first.** Copy Amiri Quran from `node_modules/@expo-google-fonts/amiri-quran` into `assets/widget/fonts/AmiriQuran-Regular.ttf`. Download Noto Serif Regular and Italic (SIL OFL) from Google Fonts' official repository into `assets/widget/fonts/`; record URL and licence in the commit message.
 - [ ] **Step 5: Preview:** `scripts/build-android-widget-preview.mjs` renders the check-in state to `assets/widget/preview.png` (sharp from an SVG built with `mandalaSvg`). A test asserts the three fonts and the preview exist.

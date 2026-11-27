@@ -51,7 +51,13 @@ reflection invitation from Maghrib.
   supports the New Architecture, peer `expo >= 54`; read from the published
   package on 2026-11-27). It lets the widget be written in the app's own
   TypeScript, so the rules stay in one place. Expo's own `expo-widgets` is
-  alpha and needs a newer Expo SDK than Sakina's 54; not used.
+  alpha and its docs start at SDK 55 (Sakina is on 54); not used.
+- **Do nothing when no widget is placed.** Before gathering anything, the
+  Android writer asks the library whether a `SakinaPath` widget exists
+  (`getWidgetInfo`); with none, it returns. Otherwise every foreground would
+  read Journey progress (a Supabase call for signed-in users) for a widget
+  nobody added. (PR #20 already runs that gathering on Android today and
+  throws the result away; this closes it.)
 - **Reuse the timeline.** `WidgetService` already builds the 30-day entry list.
   On Android it stores that same list in AsyncStorage (`@widget_snapshot`)
   instead of the App Group, and asks the widget to redraw. The widget picks the
@@ -111,7 +117,28 @@ reflection invitation from Maghrib.
 - The widget's task runs in the app's own JavaScript process with no screen.
   It must only read AsyncStorage and draw — no database, no network, no
   services that start timers — so it stays fast and cannot fail on a cold
-  start in the background.
+  start in the background. Note what this does and does not mean: a
+  background launch still loads the whole app bundle (`index.ts` imports
+  `App`), so every module's top-level code runs, exactly as for the existing
+  notification top-up task. The rule is about what the handler *calls*.
+
+## Risks (from the 2026-11-27 review)
+
+- **Samsung can stop the redraws.** One UI's "sleeping apps" / "deep
+  sleeping apps" can stop an app's background work. If Sakina is put to
+  sleep, the widget may stay on whatever it last drew until the app is next
+  opened — possibly "How is your heart today?" into the night, which is an
+  anti-goal. No code can redraw a widget the system will not wake. This must
+  be tested on a phone (see "Phone checks"); if it happens, the options are
+  copy that is right at any hour for the long-lived states, or asking the
+  user to exempt Sakina — a product decision then, not now.
+- **The launcher can report a bigger size than it draws.** The library draws
+  for the reported size and scales the picture to fit. Nothing is cut, but
+  text can come out smaller than designed (an 11 pt reference could look like
+  9 pt). Checked on a phone.
+- **Larger text settings are ignored** (`allowFontScaling: false`), as the
+  iPhone widget caps Dynamic Type. A user with very large text gets the
+  standard size on the widget; the app itself still follows their setting.
 
 ## Non-goals
 
@@ -142,6 +169,10 @@ On a Samsung on One UI (and one non-Samsung Android if available):
 - Each tap lands right, with the app open and with it closed (then Back).
 - Sign-out turns it Locked; a non-Pro account sees Locked.
 - Dark mode, "Battery saver" and a restart of the phone do not leave it blank.
+- **Sleeping apps:** leave Sakina unopened for a day, and separately add it to
+  "Deep sleeping apps"; note whether the widget still switches.
+- **Text size:** the smallest text (the reference line) is still comfortably
+  readable at the densest grid.
 
 ## Open, for Ahmed
 
