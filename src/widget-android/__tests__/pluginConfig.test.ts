@@ -34,8 +34,11 @@ describe('android widget plugin config', () => {
         targetCellWidth: 2,
         targetCellHeight: 2,
         resizeMode: 'none',
-        // Never on the Lock Screen: it would show the user's day to anyone holding the phone.
-        widgetCategory: 'not_keyguard',
+        // On the Home Screen, never on the Lock Screen (it would show the user's day
+        // to anyone holding the phone). widgetCategory is a set of FLAGS:
+        // 'not_keyguard' alone (0x8) carries no home-screen bit (0x1), and launchers
+        // list only providers with that bit — the widget would never appear.
+        widgetCategory: 'home_screen|not_keyguard',
         // Android's minimum: prayer-time switches can be up to ~30 min late (Ahmed, 2026-11-27).
         updatePeriodMillis: 1800000,
         previewImage: './assets/widget/preview.png',

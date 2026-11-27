@@ -94,7 +94,10 @@ reflection invitation from Maghrib.
 - **Size:** a 2 × 2 cell widget (`targetCellWidth: 2`, `targetCellHeight: 2`,
   `minWidth`/`minHeight: '110dp'`), not resizable in v1 (`resizeMode:
   'none'`). Samsung cell sizes vary by grid; the layout reads the real size.
-- **Home Screen only.** `widgetCategory: 'not_keyguard'`: Android 16 QPR2 can
+- **Home Screen only.** `widgetCategory: 'home_screen|not_keyguard'` (a set of
+  flags: `not_keyguard` alone has no home-screen bit, and launchers list only
+  widgets with it — the first draft said `'not_keyguard'` and would have been
+  invisible; caught in review 2026-11-27). Android 16 QPR2 can
   put third-party widgets on the Lock Screen, which would show a Pro user's
   day to anyone holding the phone.
 - **Taps** use `OPEN_URI` with the same `sakina://` links as iPhone

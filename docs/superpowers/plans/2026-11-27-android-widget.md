@@ -15,7 +15,7 @@
 - Every product rule of the iPhone spec holds. In particular: Pro only; sensitive Journeys unnamed; no question after Dhuhr; the evening state is the invitation; complete text or none; nothing judges.
 - **No `maxLines`, `truncate`, or `adjustsFontSizeToFit` on any `TextWidget`; `allowFontScaling={false}` on every one.** (`adjustsFontSizeToFit` shrinks to 1 sp.)
 - The widget task reads AsyncStorage and draws. It imports nothing that opens the database, the network, RevenueCat or Supabase.
-- `widgetCategory: 'not_keyguard'` — never on the Lock Screen.
+- `widgetCategory: 'home_screen|not_keyguard'` — on the Home Screen, never on the Lock Screen (flags; `not_keyguard` alone hides the widget from the picker).
 - The mood and the reflection question never enter `@widget_snapshot` (the existing `widgetState.ts` already guarantees this; keep it so).
 - Ask Ahmed before downloading the Noto Serif font files (Task 6) and before any EAS build.
 - Typecheck `npx tsc --noEmit -p tsconfig.json`; tests `npx jest <pattern> --coverage=false`; full `npx jest`. Scripts in files, never `node -e`.
@@ -48,7 +48,7 @@
 
 **Files:** Modify `package.json`, `app.json`. Test: `src/widget-android/__tests__/pluginConfig.test.ts`.
 
-- [ ] **Step 1: Test** reads `app.json` and asserts a `react-native-android-widget` plugin entry whose options contain exactly one widget: `{ name: 'SakinaPath', label: 'Sakina', description: 'Your day with Sakina: check-in, Journey and reflection.', minWidth: '110dp', minHeight: '110dp', targetCellWidth: 2, targetCellHeight: 2, resizeMode: 'none', widgetCategory: 'not_keyguard', updatePeriodMillis: 1800000, previewImage: './assets/widget/preview.png' }`, and `fonts` listing the three font files of Task 6. Also asserts `package.json` pins `"react-native-android-widget": "0.26.0"` (exact).
+- [ ] **Step 1: Test** reads `app.json` and asserts a `react-native-android-widget` plugin entry whose options contain exactly one widget: `{ name: 'SakinaPath', label: 'Sakina', description: 'Your day with Sakina: check-in, Journey and reflection.', minWidth: '110dp', minHeight: '110dp', targetCellWidth: 2, targetCellHeight: 2, resizeMode: 'none', widgetCategory: 'home_screen|not_keyguard', updatePeriodMillis: 1800000, previewImage: './assets/widget/preview.png' }`, and `fonts` listing the three font files of Task 6. Also asserts `package.json` pins `"react-native-android-widget": "0.26.0"` (exact).
 - [ ] **Step 2: Run** — FAIL.
 - [ ] **Step 3:** `npx expo install react-native-android-widget@0.26.0` then pin it exact; add the plugin entry (fonts list may point at files Task 6 adds; the test for their existence lives in Task 6).
 - [ ] **Step 4: Run** — PASS; `npx tsc` clean.
