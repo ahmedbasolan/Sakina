@@ -10,13 +10,18 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as native from '../../../modules/sakina-live-activity';
 import { WIDGET_ANDROID_SNAPSHOT_KEY } from '../../widget-android/constants';
-import { placedAndroidWidgets, redrawAndroidWidget } from '../../widget-android/redraw';
+import { hasAndroidWidgetModule } from '../../widget-android/library';
 import { lockedSnapshot } from './widgetTimeline';
 
+/** Loaded only behind the gate: importing the library throws on an app built without it. */
+const androidWidget = (): typeof import('../../widget-android/redraw') => require('../../widget-android/redraw');
+
 async function storeAndRedraw(json: string): Promise<void> {
+  // An app built without the widget has no widget to draw.
+  if (!hasAndroidWidgetModule()) return;
   try {
     await AsyncStorage.setItem(WIDGET_ANDROID_SNAPSHOT_KEY, json);
-    await redrawAndroidWidget();
+    await androidWidget().redrawAndroidWidget();
   } catch {
     // The 30-minute update draws from whatever was stored.
   }
@@ -45,8 +50,9 @@ export async function clearSnapshot(): Promise<void> {
  */
 export async function hasPlacedWidget(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
+  if (!hasAndroidWidgetModule()) return false;
   try {
-    return (await placedAndroidWidgets()).length > 0;
+    return (await androidWidget().placedAndroidWidgets()).length > 0;
   } catch {
     return false;
   }

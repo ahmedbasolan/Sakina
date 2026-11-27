@@ -117,6 +117,6 @@ describe('widgetTaskHandler', () => {
   // Source check only: it proves the registration is written, not that it runs.
   it('is registered for Android in the app entry point', () => {
     const entry = fs.readFileSync(path.resolve(__dirname, '../../../index.ts'), 'utf8');
-    expect(entry).toMatch(/Platform\.OS === 'android'[^\n]*registerWidgetTaskHandler\(widgetTaskHandler\)/);
+    expect(entry).toMatch(/if \(hasAndroidWidgetModule\(\)\) \{[\s\S]*?\n\s*registerWidgetTaskHandler\(widgetTaskHandler\);/);
   });
 });

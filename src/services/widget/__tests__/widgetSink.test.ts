@@ -30,10 +30,13 @@ jest.mock('../../../widget-android/redraw', () => ({
 const mockPlatform = { OS: 'ios' };
 // A getter: the factory runs when the sink is imported, before this file's
 // own `const` lines have run.
+// An app built WITH the widget; nativeGate.test.ts covers one built without.
 jest.mock('react-native', () => ({
   get Platform() {
     return mockPlatform;
   },
+  TurboModuleRegistry: { get: () => ({}) },
+  NativeModules: {},
 }));
 
 import { WIDGET_ANDROID_SNAPSHOT_KEY } from '../../../widget-android/constants';
