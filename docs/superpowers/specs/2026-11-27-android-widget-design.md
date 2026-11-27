@@ -145,9 +145,9 @@ On a Samsung on One UI (and one non-Samsung Android if available):
 
 ## Open, for Ahmed
 
-1. **Up to ~30 minutes late at prayer-time switches** acceptable for the first
-   version? (Exact switching needs alarms at each prayer: more battery and
-   more moving parts.)
+1. ~~Up to ~30 minutes late at prayer-time switches acceptable for the first
+   version?~~ **Decided 2026-11-27: yes, 30 minutes is fine.** Exact
+   switching stays a non-goal for v1.
 2. **Which Android phone** will you test on? The first Android build would go
    to Play internal testing; I start it only when you ask.
 3. **Order:** this can be built now, but it only reaches people once Sakina is
