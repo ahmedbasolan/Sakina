@@ -170,6 +170,10 @@ On a Samsung on One UI (and one non-Samsung Android if available):
 - A check-in changes it within seconds; the Dhuhr and Maghrib switches arrive
   within about 30 minutes.
 - Each tap lands right, with the app open and with it closed (then Back).
+  Include the **first tap right after adding the widget** (review 2026-11-27:
+  it may be swallowed before the first draw).
+- At the densest grid, note the size the launcher **reports** (the app logs
+  nothing yet, so read it from a debug build) against what it draws.
 - Sign-out turns it Locked; a non-Pro account sees Locked.
 - Dark mode, "Battery saver" and a restart of the phone do not leave it blank.
 - **Sleeping apps:** leave Sakina unopened for a day, and separately add it to
