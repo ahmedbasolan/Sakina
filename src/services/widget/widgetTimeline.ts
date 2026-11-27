@@ -122,6 +122,21 @@ function timesFor(dateKey: string, real: Map<string, DayTimes>): DayTimes {
   return clockDayTimes(dateKey);
 }
 
+/**
+ * The state in force at `nowSec` (epoch seconds): the last entry at or before
+ * it. Locked with no snapshot, an unknown version, or no entry yet. The
+ * Android widget calls this every time it is drawn; it mirrors
+ * `WidgetSnapshotStore.upcoming` in the iPhone widget's Swift.
+ */
+export function entryAt(snapshot: WidgetSnapshot | null, nowSec: number): WidgetState {
+  if (!snapshot || snapshot.version !== 1 || !Array.isArray(snapshot.entries)) return LOCKED_STATE;
+  let best: WidgetEntry | null = null;
+  for (const entry of snapshot.entries) {
+    if (entry.at <= nowSec && (best === null || entry.at > best.at)) best = entry;
+  }
+  return best ? best.state : LOCKED_STATE;
+}
+
 export function lockedSnapshot(): WidgetSnapshot {
   return { version: 1, entries: [{ at: 0, state: LOCKED_STATE }] };
 }

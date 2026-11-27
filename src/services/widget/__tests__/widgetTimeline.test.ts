@@ -8,12 +8,13 @@
  */
 import type { ScheduledPrayer } from '../../../../supabase/functions/_shared/liveActivityPlan';
 import type { CardVerse } from '../../liveActivity/verseSnapshot';
-import { WIDGET_COPY, type WidgetInputs } from '../widgetState';
+import { LOCKED_STATE, WIDGET_COPY, type WidgetInputs } from '../widgetState';
 import {
   WIDGET_SNAPSHOT_KEY,
   addDays,
   buildWidgetSnapshot,
   dateKeyOf,
+  entryAt,
   clockDayTimes,
   dayTimesFromSchedule,
   localMidnight,
@@ -196,6 +197,37 @@ describe('widget timeline', () => {
   it('survives JSON unchanged', () => {
     const s = buildWidgetSnapshot(base, TODAY, NONE);
     expect(JSON.parse(JSON.stringify(s))).toEqual(s);
+  });
+
+  describe('entryAt (the Android widget picks its state when it is drawn)', () => {
+    const s = buildWidgetSnapshot({ ...base, journey: null }, TODAY, NONE);
+    const m = localMidnight(TODAY);
+
+    it('nothing stored, or an unknown version, is locked', () => {
+      expect(entryAt(null, m)).toEqual(LOCKED_STATE);
+      expect(entryAt({ ...s, version: 2 } as unknown as WidgetSnapshot, m + 3600)).toEqual(LOCKED_STATE);
+    });
+
+    it('before the first entry is locked', () => {
+      expect(entryAt(s, m - 1)).toEqual(LOCKED_STATE);
+    });
+
+    it('exactly at an entry is that entry', () => {
+      expect(entryAt(s, s.entries[2].at)).toEqual(s.entries[2].state);
+    });
+
+    it('between two entries is the earlier one', () => {
+      expect(entryAt(s, s.entries[2].at + 60)).toEqual(s.entries[2].state);
+    });
+
+    it('after the last entry is the closing gentle line', () => {
+      expect(entryAt(s, localMidnight(addDays(TODAY, 45)))).toEqual({ kind: 'gentle', text: WIDGET_COPY.gentleDay });
+    });
+
+    it('unsorted entries still resolve to the right one', () => {
+      const shuffled: WidgetSnapshot = { version: 1, entries: [...s.entries].reverse() };
+      expect(entryAt(shuffled, s.entries[5].at + 1)).toEqual(s.entries[5].state);
+    });
   });
 
   it('stays small', () => {
