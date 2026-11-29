@@ -29,7 +29,10 @@ jest.mock('../../services/widget/widgetService', () => ({ WidgetService: { getIn
 
 import { LOCKED_STATE, WIDGET_COPY } from '../../services/widget/widgetState';
 import { localMidnight, type WidgetSnapshot } from '../../services/widget/widgetTimeline';
-import { ANDROID_WIDGET_NAME, WIDGET_ANDROID_SNAPSHOT_KEY } from '../constants';
+import { lockedPrayerSnapshot, PRAYER_COPY, PRAYER_URLS, type PrayerSnapshot } from '../../services/widget/prayerTimeline';
+import { ANDROID_PRAYER_WIDGET_NAME, ANDROID_WIDGET_NAME, PRAYER_WIDGET_SNAPSHOT_KEY, WIDGET_ANDROID_SNAPSHOT_KEY } from '../constants';
+import { SakinaPathWidget } from '../SakinaPathWidget';
+import { SakinaPrayerWidget } from '../SakinaPrayerWidget';
 import { widgetTaskHandler } from '../taskHandler';
 
 const TODAY = '2026-11-12';
@@ -42,10 +45,10 @@ const snapshot: WidgetSnapshot = {
   ],
 };
 
-function props(widgetAction: string) {
+function props(widgetAction: string, widgetName = ANDROID_WIDGET_NAME) {
   return {
     widgetAction,
-    widgetInfo: { widgetName: ANDROID_WIDGET_NAME, widgetId: 1, width: 170, height: 170, screenInfo: {} },
+    widgetInfo: { widgetName, widgetId: 1, width: 170, height: 170, screenInfo: {} },
     renderWidget: jest.fn(),
   } as never as Parameters<typeof widgetTaskHandler>[0] & { renderWidget: jest.Mock };
 }
@@ -112,6 +115,64 @@ describe('widgetTaskHandler', () => {
       await widgetTaskHandler(p);
       expect([action, p.renderWidget.mock.calls.length]).toEqual([action, 0]);
     }
+  });
+
+  it('draws Your path for SakinaPath', async () => {
+    mockStore[WIDGET_ANDROID_SNAPSHOT_KEY] = JSON.stringify(snapshot);
+    const p = props('WIDGET_UPDATE', ANDROID_WIDGET_NAME);
+    await widgetTaskHandler(p);
+    expect(p.renderWidget.mock.calls[0][0].type).toBe(SakinaPathWidget);
+  });
+
+  describe('the prayer widget', () => {
+    const now = m + 9 * 3600;
+    const prayerSnapshot: PrayerSnapshot = {
+      version: 1,
+      entries: [
+        { at: now - 60, state: { kind: 'prayer', name: 'Dhuhr', time: '12:08', asrShadow: 1, url: PRAYER_URLS.prayer } },
+        { at: now + 3600, state: { kind: 'prayer', name: 'Asr', time: '15:22', asrShadow: 1, url: PRAYER_URLS.prayer } },
+      ],
+    };
+
+    it('uses the names the app and the plugin agree on', () => {
+      expect(ANDROID_PRAYER_WIDGET_NAME).toBe('SakinaPrayer');
+      expect(PRAYER_WIDGET_SNAPSHOT_KEY).toBe('@widget_prayer_snapshot');
+    });
+
+    it('draws the prayer widget for SakinaPrayer with the entry in force', async () => {
+      mockStore[PRAYER_WIDGET_SNAPSHOT_KEY] = JSON.stringify(prayerSnapshot);
+      mockStore[WIDGET_ANDROID_SNAPSHOT_KEY] = JSON.stringify(snapshot);
+      const p = props('WIDGET_ADDED', ANDROID_PRAYER_WIDGET_NAME);
+      await widgetTaskHandler(p);
+      const drawn = p.renderWidget.mock.calls[0][0];
+      expect(drawn.type).toBe(SakinaPrayerWidget);
+      expect(drawn.props.state).toEqual(prayerSnapshot.entries[0].state);
+      expect(drawn.props.box).toEqual({ width: 170, height: 170 });
+    });
+
+    it('nothing stored draws no times, never the Pro invitation', async () => {
+      const p = props('WIDGET_ADDED', ANDROID_PRAYER_WIDGET_NAME);
+      await widgetTaskHandler(p);
+      expect(drawnState(p)).toEqual({ kind: 'noTimes', text: PRAYER_COPY.noTimes });
+    });
+
+    it('a stored locked timeline draws locked', async () => {
+      mockStore[PRAYER_WIDGET_SNAPSHOT_KEY] = JSON.stringify(lockedPrayerSnapshot());
+      const p = props('WIDGET_UPDATE', ANDROID_PRAYER_WIDGET_NAME);
+      await widgetTaskHandler(p);
+      expect(drawnState(p).kind).toBe('locked');
+    });
+
+    it('corrupt storage or a failing read draws no times and does not throw', async () => {
+      mockStore[PRAYER_WIDGET_SNAPSHOT_KEY] = '{not json';
+      const p1 = props('WIDGET_UPDATE', ANDROID_PRAYER_WIDGET_NAME);
+      await expect(widgetTaskHandler(p1)).resolves.toBeUndefined();
+      expect(drawnState(p1).kind).toBe('noTimes');
+      mockStorageFails.on = true;
+      const p2 = props('WIDGET_UPDATE', ANDROID_PRAYER_WIDGET_NAME);
+      await expect(widgetTaskHandler(p2)).resolves.toBeUndefined();
+      expect(drawnState(p2).kind).toBe('noTimes');
+    });
   });
 
   // Source check only: it proves the registration is written, not that it runs.

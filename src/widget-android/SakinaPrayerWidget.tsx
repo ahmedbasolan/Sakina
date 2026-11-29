@@ -31,7 +31,7 @@ const FONT = {
   italic: 'NotoSerif-Italic',
 } as const;
 
-function Words({ text, size, lineHeight, color, italic = false }: { text: string; size: number; lineHeight: number; color: string; italic?: boolean }) {
+function Words({ text, size, lineHeight, color, italic = false }: { text: string; size: number; lineHeight: number; color: `#${string}`; italic?: boolean }) {
   return (
     <TextWidget
       text={text}

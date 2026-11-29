@@ -86,6 +86,9 @@ describe('on an Android app built without the widget', () => {
     await expect(sink!.writeSnapshot('{"version":1,"entries":[]}')).resolves.toBeUndefined();
     await expect(sink!.clearSnapshot()).resolves.toBeUndefined();
     await expect(sink!.hasPlacedWidget()).resolves.toBe(false);
+    await expect(sink!.writePrayerSnapshot('{"version":1,"entries":[]}')).resolves.toBeUndefined();
+    await expect(sink!.hasPlacedPrayerWidget()).resolves.toBe(false);
+    expect(mockStore['@widget_prayer_snapshot']).toBeUndefined();
   });
 
   // Source check only: index.ts loads App, too much to run here.
