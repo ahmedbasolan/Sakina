@@ -1,0 +1,352 @@
+<title>Sakina Prayer Widget</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Serif:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+  /* Layout: the chosen direction beside "Your path" on a Home Screen, then one
+     row per direction across the five prayers of a day. Each direction is drawn
+     from a real object of Islamic timekeeping or the mosque, in engraved hairlines
+     of the one gold, never soft glows. One dark look: Celestial Night. */
+  :root {
+    color-scheme: dark;
+    --night: #07111E; --dusk: #0F1F30; --ink: #040810; --cream: #F5EDE3; --cream-2: rgba(245,237,227,.68);
+    --gold: #D4AF37; --flame: #F3D48A;
+    --ui-bg: #0a0e14; --ui-line: #223041; --ui-text: #e6e9ee; --ui-dim: #94a1b4;
+    --sys: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --serif: "Noto Serif", Georgia, serif;
+    --arabic: "Amiri Quran", "Amiri", serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ui-bg); color: var(--ui-text); font: 14px/1.5 var(--sys);
+    padding-block: 28px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 36px; }
+  h1 { font-size: 20px; margin: 0 0 6px; text-wrap: balance; }
+  h2 { font: 600 16px var(--sys); margin: 0; }
+  .lede { color: var(--ui-dim); max-width: 68ch; margin: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .home { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; }
+  @media (max-width: 760px) { .home { grid-template-columns: minmax(0, 1fr); } }
+  .screen { width: 384px; max-width: 100%; border-radius: 28px; padding: 22px 16px; display: flex; gap: 24px; justify-content: center;
+    background: radial-gradient(1px 1px at 18% 24%, #fff8 50%, transparent 51%), radial-gradient(1px 1px at 72% 14%, #fff9 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 86% 66%, #fffa 50%, transparent 51%), radial-gradient(ellipse at 30% 120%, #23406a 0%, #0c1829 55%, #04070c 100%); }
+  .screen .slot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .screen small { font: 500 11px var(--sys); color: #fff; }
+  .picker { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { background: #1b2430; color: var(--ui-text); border: 1px solid var(--ui-line); border-radius: 8px; padding: 7px 11px; font: 500 13px var(--sys); cursor: pointer; }
+  .seg button.on { background: var(--gold); color: #111; border-color: var(--gold); }
+  .seg button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .hint { color: var(--ui-dim); font-size: 13px; margin: 0; max-width: 56ch; }
+
+  .dir { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--ui-line); padding-top: 22px; }
+  .dir header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+  .dir header .tag { font: 700 12px var(--sys); color: #111; background: var(--gold); border-radius: 6px; padding: 2px 7px; }
+  .dir header .from { color: var(--ui-dim); font-size: 13px; }
+  .dir p { margin: 0; color: var(--ui-dim); max-width: 76ch; }
+  .row { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 6px; }
+  .row figure { margin: 0; display: flex; flex-direction: column; gap: 8px; flex: none; }
+  .row figcaption { font-size: 12px; color: var(--ui-dim); }
+  .row figcaption b { color: var(--ui-text); font-weight: 600; }
+
+  /* Samsung 4 × 5 grid, 2 × 2 cells: about 164 × 180 dp */
+  .w { position: relative; width: 164px; height: 180px; border-radius: 24px; overflow: hidden; color: var(--cream);
+    background: linear-gradient(var(--night), var(--dusk)); flex: none; }
+  .w svg { position: absolute; inset: 0; display: block; }
+  .w .layer { position: absolute; inset: 0; padding: 14px; display: flex; flex-direction: column; }
+  .en { font-family: var(--serif); color: var(--cream); }
+  .t { font-family: var(--serif); color: var(--gold); font-variant-numeric: tabular-nums; }
+  .ar { font-family: var(--arabic); color: var(--gold); direction: rtl; line-height: 1.45; }
+  .path-q { font: 19px/1.25 var(--serif); color: var(--cream); }
+  .kick { font: italic 11.5px/1.3 var(--serif); color: var(--cream-2); }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>The next prayer, on a Samsung Home Screen</h1>
+    <p class="lede">Four directions for Sakina's second Android widget, each drawn from a real object: the minaret's shadow, the pierced lantern, the mihrab, the astrolabe. It shows only the prayer coming up and its time, and changes after each prayer. Every row walks through one day (example times; sunrise 06:20).</p>
+  </header>
+
+  <section class="home" aria-label="Beside Your path">
+    <div class="screen" id="screen"></div>
+    <div class="picker">
+      <h2>Beside "Your path"</h2>
+      <p class="hint">Both Sakina widgets on one Home Screen at 07:10, after Fajr and before Dhuhr.</p>
+      <div class="seg" id="seg"></div>
+    </div>
+  </section>
+
+  <section class="dir" aria-label="The minaret, every state" style="border-top:2px solid var(--gold)">
+    <header><span class="tag">A</span><h2>The minaret: every other state</h2><span class="from">Chosen 2026-11-27 · drawn 2026-11-29</span></header>
+    <p>What the review found missing before building: the states with no prayer to show, the Hanafi Asr shadow, and the smallest size with 12-hour times. Short wording so it fits the smallest widget without being cut.</p>
+    <div id="states" style="display:flex;flex-direction:column;gap:22px"></div>
+  </section>
+
+  <div id="dirs" style="display:flex;flex-direction:column;gap:36px"></div>
+</div>
+
+<script>
+const PRAYERS = [
+  { en: 'Fajr', ar: 'الفجر', t: '05:01', m: 301, from: '19:01', to: '05:01', now: 1410 },
+  { en: 'Dhuhr', ar: 'الظهر', t: '12:08', m: 728, from: '05:01', to: '12:08', now: 430 },
+  { en: 'Asr', ar: 'العصر', t: '15:22', m: 922, from: '12:08', to: '15:22', now: 820 },
+  { en: 'Maghrib', ar: 'المغرب', t: '17:44', m: 1064, from: '15:22', to: '17:44', now: 990 },
+  { en: 'Isha', ar: 'العشاء', t: '19:01', m: 1141, from: '17:44', to: '19:01', now: 1090 },
+];
+const SUNRISE = 380, SUNSET = 1064;
+const W = 164, H = 180, GOLD = '#D4AF37', CREAM = '#F5EDE3', INK = '#040810';
+let uid = 0;
+const f = (n) => n.toFixed(1);
+const svg = (inner) => `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${inner}</svg>`;
+const vgrad = (stops) => { const id = 'g' + uid++;
+  return [`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`, `url(#${id})`]; };
+/* An eight-pointed star (khatam): 16 points alternating outer and inner radius. */
+function star8(cx, cy, R, r, rot = 0) {
+  const pts = [];
+  for (let k = 0; k < 16; k++) { const a = rot + (k * Math.PI) / 8, d = k % 2 ? r : R; pts.push(`${f(cx + d * Math.cos(a))},${f(cy + d * Math.sin(a))}`); }
+  return `M${pts.join(' L')} Z`;
+}
+const STARFIELD = [[18, 26, .7], [44, 14, .5], [66, 40, .6], [101, 19, .5], [138, 34, .7], [150, 70, .5], [27, 62, .45], [124, 58, .45], [84, 66, .4]];
+const starfield = (op) => STARFIELD.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${CREAM}" opacity="${op}"/>`).join('');
+
+/* ── A · The minaret's shadow ──
+   Mosques kept time with sundials: noon when a shadow is shortest, Asr by the
+   length of a shadow, Maghrib at sunset. A minaret stands on the horizon; the
+   sun sits where it will be at the next prayer, and the minaret's shadow is laid
+   on the ground as a gold rule. The Asr rule is the app's own (adhan
+   SolarTime.afternoon): the noon shadow plus one minaret length, plus two for a
+   Hanafi Asr setting. The noon shadow here is illustrative (a quarter length).
+   Any size; `o` = { w, h, fmt: '24h'|'12h', madhab: 'standard'|'hanafi',
+   state: 'prayer'|'locked'|'notimes'|'noloc' }. */
+const T12 = { '05:01': '5:01 AM', '12:08': '12:08 PM', '15:22': '3:22 PM', '17:44': '5:44 PM', '19:01': '7:01 PM' };
+const NOON_SHADOW = 0.25;
+const MESSAGES = {
+  locked: { kicker: 'Sakina Pro', text: 'Prayer times on your Home Screen.' },
+  notimes: { kicker: null, text: 'Open Sakina to update prayer times.' },
+  noloc: { kicker: null, text: 'Set your location in Sakina.' },
+};
+/* Same pessimistic estimate as the app's fit.ts: 0.56 em a character. */
+const estW = (s, size) => s.length * 0.56 * size;
+const linesFor = (s, size, width) => { let lines = 1, used = 0; const per = Math.max(1, Math.floor(width / (0.56 * size)));
+  for (const word of s.split(' ')) { const need = used ? used + 1 + word.length : word.length; if (need <= per) used = need; else { lines++; used = word.length; } } return lines; };
+
+function minaret(p, o = {}) {
+  const w = o.w || W, h = o.h || H, small = w < 140, k = Math.min(w / W, h / H);
+  const state = o.state || 'prayer', msg = state !== 'prayer';
+  const name = msg ? 'Isha' : p.en;
+  const HZ = Math.round(h * (msg ? 0.8 : 0.733));
+  const bx = Math.round(w * (small ? 0.8 : 0.61));
+  const u = ((msg ? 0.62 : 1) * 66 * k) / 66, mh = 62 * u;
+  const apex = h * 0.15, P0 = [8, HZ], C = [w / 2, 2 * apex - HZ], P2 = [w - 8, HZ];
+  const at = (t) => [(1 - t) ** 2 * P0[0] + 2 * (1 - t) * t * C[0] + t * t * P2[0], (1 - t) ** 2 * P0[1] + 2 * (1 - t) * t * C[1] + t * t * P2[1]];
+  const skies = {
+    Fajr: [[0, '#04080f'], [.72, '#0c1830'], [1, '#2a3550']],
+    Dhuhr: [[0, '#0b2038'], [1, '#1c3a5c']],
+    Asr: [[0, '#0b1d35'], [1, '#263f5c']],
+    Maghrib: [[0, '#08111f'], [.65, '#1c2236'], [1, '#5a3a2a']],
+    Isha: [[0, '#03070d'], [1, '#0a1628']],
+  };
+  const [def, fill] = vgrad(skies[name]);
+  const stars = (op) => STARFIELD.map(([x, y, r]) => `<circle cx="${f(x * w / W)}" cy="${f(y * h / H)}" r="${r}" fill="${CREAM}" opacity="${op}"/>`).join('');
+  const path = msg ? '' : `<path d="M${P0} Q${f(C[0])},${f(C[1])} ${P2}" fill="none" stroke="${CREAM}" stroke-opacity=".22" stroke-width=".8" stroke-dasharray="1 4"/>`;
+  let sun = '', shadow = '', dawn = '';
+  const sunAt = { Dhuhr: .5, Asr: .76, Maghrib: 1 };
+  if (!msg && sunAt[name] !== undefined) {
+    const [sx, sy] = at(sunAt[name]);
+    sun = `<circle cx="${f(sx)}" cy="${f(sy)}" r="${f(10 * k)}" fill="none" stroke="${GOLD}" stroke-opacity=".35" stroke-width=".7"/><circle cx="${f(sx)}" cy="${f(sy)}" r="${f(5.5 * k)}" fill="${GOLD}"/>`;
+  }
+  const rule = (x1, x2, tick) => `<line x1="${f(x1)}" y1="${HZ + 3}" x2="${f(x2)}" y2="${HZ + 3}" stroke="${GOLD}" stroke-width="1.2"/>` +
+    (tick ? `<line x1="${f(x2)}" y1="${HZ}" x2="${f(x2)}" y2="${HZ + 6}" stroke="${GOLD}" stroke-width="1"/>` : '');
+  if (!msg && name === 'Dhuhr') shadow = rule(bx, bx - NOON_SHADOW * mh, false);
+  if (!msg && name === 'Asr') {
+    const len = (NOON_SHADOW + (o.madhab === 'hanafi' ? 2 : 1)) * mh, end = bx - len;
+    shadow = end >= 2 ? rule(bx, end, true) : rule(bx, 0, false);
+  }
+  if (!msg && name === 'Maghrib') { const [g2, u2] = vgrad([[0, GOLD, 0], [1, GOLD, .9]]);
+    shadow = `<defs>${g2.replace('x2="0" y2="1"', 'x2="1" y2="0"')}</defs><rect x="0" y="${HZ + 2.4}" width="${bx}" height="1.2" fill="${u2}"/>`; }
+  if (!msg && name === 'Fajr') { const [dg, du] = vgrad([[0, GOLD, 0], [1, GOLD, .28]]);
+    dawn = `<defs>${dg}</defs><rect x="0" y="${HZ - 14 * k}" width="${f(w * .58)}" height="${f(14 * k)}" fill="${du}"/>
+      <line x1="0" y1="${HZ - .6}" x2="${f(w * .5)}" y2="${HZ - .6}" stroke="${GOLD}" stroke-opacity=".7" stroke-width="1.1"/>`; }
+  const y = (d) => f(HZ - d * u), x = (d) => f(bx + d * u);
+  const tower = `<path d="M${x(-5)} ${HZ} L${x(-5)} ${y(40)} L${x(-8)} ${y(40)} L${x(-8)} ${y(44)} L${x(8)} ${y(44)} L${x(8)} ${y(40)} L${x(5)} ${y(40)} L${x(5)} ${HZ} Z
+      M${x(-3.5)} ${y(44)} L${x(-3.5)} ${y(52)} L${x(3.5)} ${y(52)} L${x(3.5)} ${y(44)} Z M${x(-4)} ${y(52)} Q${x(0)} ${y(62)} ${x(4)} ${y(52)} Z" fill="${INK}"/>
+    <line x1="${x(0)}" y1="${y(60)}" x2="${x(0)}" y2="${y(66)}" stroke="${INK}" stroke-width="1"/>
+    <path d="M${x(-26)} ${HZ} L${x(-26)} ${y(10)} Q${x(-16)} ${y(24)} ${x(-6)} ${y(10)} L${x(-6)} ${HZ} Z" fill="${INK}"/>`;
+  // The message states hide the minaret where the words would reach it.
+  const showTower = !(msg && small);
+  const night = name === 'Isha' || name === 'Fajr' ? stars(name === 'Isha' ? .6 : .35) : '';
+  const art = `<defs>${def}</defs><rect width="${w}" height="${h}" fill="${fill}"/>${night}${path}${sun}${dawn}
+    <rect x="0" y="${HZ}" width="${w}" height="${h - HZ}" fill="#050a13"/><line x1="0" y1="${HZ}" x2="${w}" y2="${HZ}" stroke="${CREAM}" stroke-opacity=".12" stroke-width=".6"/>${showTower ? tower : ''}${shadow}`;
+
+  const inner = w - 28;
+  let words;
+  if (msg) {
+    const m = MESSAGES[state];
+    const size = [15, 13, 12].find((s) => linesFor(m.text, s, inner) * s * 1.4 + (m.kicker ? 16 : 0) <= HZ - 22) || 12;
+    words = `<div class="layer">${m.kicker ? `<div class="kick" style="color:var(--gold)">${m.kicker}</div>` : ''}
+      <div class="en" style="font-size:${size}px;line-height:1.4;margin-top:${m.kicker ? 4 : 0}px">${m.text}</div></div>`;
+  } else {
+    const time = o.fmt === '12h' ? T12[p.t] : p.t;
+    const [ns, ts] = small ? [15, 13] : [21, 17];
+    const oneLine = estW(name, ns) + 8 + estW(time, ts) <= inner;
+    words = oneLine
+      ? `<div class="layer" style="justify-content:flex-end;padding-bottom:12px"><div style="display:flex;align-items:baseline;justify-content:space-between"><span class="en" style="font-size:${ns}px">${name}</span><span class="t" style="font-size:${ts}px">${time}</span></div></div>`
+      : `<div class="layer" style="justify-content:flex-end;padding-bottom:${small ? 10 : 12}px"><span class="en" style="font-size:${ns}px;line-height:1.15">${name}</span><span class="t" style="font-size:${ts}px;line-height:1.25">${time}</span></div>`;
+  }
+  return `<div class="w" style="width:${w}px;height:${h}px">${svg(art).replace(`width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"`, `width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"`)}${words}</div>`;
+}
+const minaretWidget = (p) => minaret(p);
+
+/* ── B · The pierced lantern ──
+   Sakina's fanoos, its brass body pierced with five stars, one for each prayer,
+   top to bottom. Only the star of the next prayer carries the flame, and it throws
+   its shape onto the dark beside it, as a pierced lantern does on a wall. As the
+   day goes on, the lit star moves down the lantern. */
+function lanternWidget(p, i) {
+  const cx = 40, ys = [62, 75, 88, 101, 114];
+  const brass = '#B8912F';
+  const lit = ys[i];
+  // The lit star's shape thrown outward along three rays: small and bright near
+  // the lantern, larger and fainter further away. Kept off the words' corner.
+  const cast = [];
+  for (const deg of [-34, -12, 10]) for (const [d, R, op] of [[34, 2.6, .42], [60, 4.2, .26], [90, 6.2, .14]]) {
+    const a = deg * Math.PI / 180, x = cx + 8 + d * Math.cos(a), y = lit + d * Math.sin(a);
+    if (x > W - 8 || y < 8 || y > H - 8 || (x > 70 && y > 96)) continue;
+    cast.push(`<path d="${star8(x, y, R, R * 0.5, Math.PI / 16)}" fill="${GOLD}" opacity="${op}"/>`);
+  }
+  const body = `<line x1="${cx}" y1="0" x2="${cx}" y2="22" stroke="${brass}" stroke-width=".9"/>
+    <circle cx="${cx}" cy="25" r="3" fill="none" stroke="${brass}" stroke-width="1"/>
+    <path d="M${cx - 13} 44 Q${cx} 24 ${cx + 13} 44 Z" fill="${brass}"/><path d="M${cx - 13} 44 Q${cx} 28 ${cx} 28 L${cx} 44 Z" fill="#000" opacity=".18"/>
+    <rect x="${cx - 15}" y="44" width="30" height="4" fill="${brass}"/>
+    <path d="M${cx - 13} 48 L${cx + 13} 48 L${cx + 17} 55 L${cx + 17} 118 L${cx + 13} 125 L${cx - 13} 125 L${cx - 17} 118 L${cx - 17} 55 Z" fill="#0b1524" stroke="${brass}" stroke-width="1"/>
+    <line x1="${cx - 9}" y1="48" x2="${cx - 9}" y2="125" stroke="${brass}" stroke-opacity=".55" stroke-width=".7"/>
+    <line x1="${cx + 9}" y1="48" x2="${cx + 9}" y2="125" stroke="${brass}" stroke-opacity=".55" stroke-width=".7"/>
+    ${ys.map((y, k) => `<path d="${star8(cx, y, 4.8, 2.4, Math.PI / 16)}" fill="${k === i ? '#F3D48A' : '#13233a'}" stroke="${k === i ? '#F3D48A' : brass}" stroke-opacity="${k === i ? 1 : .55}" stroke-width=".6"/>`).join('')}
+    <path d="M${cx - 13} 125 L${cx + 13} 125 L${cx + 9} 133 L${cx - 9} 133 Z" fill="${brass}"/>
+    <rect x="${cx - 5}" y="133" width="10" height="3" fill="${brass}"/>`;
+  return `<div class="w">${svg(cast.join('') + body)}<div class="layer" style="align-items:flex-end;justify-content:flex-end;text-align:right">
+    <div class="ar" style="font-size:22px">${p.ar}</div>
+    <div class="en" style="font-size:15px;margin-top:-4px">${p.en}</div>
+    <div class="t" style="font-size:18px;color:var(--cream);margin-top:2px">${p.t}</div></div></div>`;
+}
+
+/* ── C · The mihrab ──
+   The niche that faces the qibla, its frame tiled with eight-pointed stars and the
+   niche itself left plain, with its hanging glass lamp. The prayer's name is set
+   inside in Arabic. The light at the back of the niche follows the hour. */
+function mihrabWidget(p, i) {
+  const x0 = 30, x1 = 134, spring = 84, apex = 30, cx = (x0 + x1) / 2, R = (x1 - x0) * 0.84;
+  const arch = `M${x0} ${H} L${x0} ${spring} A${R} ${R} 0 0 1 ${cx} ${apex} A${R} ${R} 0 0 1 ${x1} ${spring} L${x1} ${H}`;
+  let tiles = '';
+  const s = 22;
+  for (let gy = -1; gy <= 9; gy++) for (let gx = -1; gx <= 8; gx++) {
+    const x = gx * s + (gy % 2 ? s / 2 : 0), y = gy * s + 4;
+    tiles += `<path d="${star8(x, y, 7.6, 4.2, Math.PI / 8)}"/>`;
+  }
+  const backs = [['#16244a', .55], ['#3a3420', .5], ['#33301f', .45], ['#4a2c22', .5], ['#0f1a34', .5]][i];
+  const [def, fill] = vgrad([[0, '#060c16'], [.6, '#08101c'], [1, backs[0], backs[1]]]);
+  const lamp = `<line x1="${cx}" y1="${apex}" x2="${cx}" y2="44" stroke="${GOLD}" stroke-opacity=".7" stroke-width=".7"/>
+    <path d="M${cx - 2.5} 44 L${cx + 2.5} 44 L${cx + 5} 50 Q${cx + 7} 56 ${cx} 58 Q${cx - 7} 56 ${cx - 5} 50 Z" fill="#F3D48A"/>
+    <path d="M${cx - 5} 50 L${cx + 5} 50" stroke="${GOLD}" stroke-width=".6"/>`;
+  const art = `<defs>${def}<clipPath id="c${uid}"><rect width="${W}" height="${H}"/></clipPath></defs>
+    <g fill="none" stroke="${GOLD}" stroke-opacity=".22" stroke-width=".6">${tiles}</g>
+    <path d="${arch} Z" fill="${fill}"/>
+    <path d="${arch}" fill="none" stroke="${GOLD}" stroke-opacity=".75" stroke-width="1.1"/>
+    <path d="M${x0 + 5} ${H} L${x0 + 5} ${spring + 1} A${R - 6} ${R - 6} 0 0 1 ${cx} ${apex + 7} A${R - 6} ${R - 6} 0 0 1 ${x1 - 5} ${spring + 1} L${x1 - 5} ${H}" fill="none" stroke="${GOLD}" stroke-opacity=".3" stroke-width=".6"/>${lamp}`;
+  uid++;
+  return `<div class="w">${svg(art)}<div class="layer" style="align-items:center;text-align:center;padding-top:66px">
+    <div class="ar" style="font-size:28px">${p.ar}</div>
+    <div class="en" style="font-size:12.5px;color:var(--cream-2);letter-spacing:.06em;margin-top:-2px">${p.en.toUpperCase()}</div>
+    <div class="t" style="font-size:18px;color:var(--cream);margin-top:6px">${p.t}</div></div></div>`;
+}
+
+/* ── D · The astrolabe ──
+   The instrument a mosque's timekeeper used. Noon sits at the top; the dial is
+   engraved every quarter hour, with the hours in Arabic numerals; the arc below the
+   horizon line (sunrise to sunset) is the night. The five prayers are notches on
+   the rim. A rule points at now, and the gold arc from it to the next prayer is
+   the time left, shortening every 30 minutes, without a number. */
+function astrolabeWidget(p, i) {
+  const cx = 82, cy = 94, r = 60;
+  const ang = (min) => ((min - 720) / 1440) * Math.PI * 2 - Math.PI / 2;
+  const pt = (min, rad) => [cx + rad * Math.cos(ang(min)), cy + rad * Math.sin(ang(min))];
+  let ticks = '';
+  for (let k = 0; k < 96; k++) {
+    const min = k * 15, hour = k % 4 === 0, len = k % 24 === 0 ? 7 : hour ? 4.5 : 2.2;
+    const [a, b] = pt(min, r), [c, d] = pt(min, r - len);
+    ticks += `<line x1="${f(a)}" y1="${f(b)}" x2="${f(c)}" y2="${f(d)}" stroke-width="${hour ? .8 : .5}"/>`;
+  }
+  // The night as a band just inside the rim (sunset round to sunrise), so the
+  // centre stays clear for the words.
+  const nightSpan = (SUNRISE + 1440 - SUNSET), big = nightSpan > 720 ? 1 : 0, ro = r - 8, ri = r - 20;
+  const [a1x, a1y] = pt(SUNSET, ro), [a2x, a2y] = pt(SUNRISE, ro), [b1x, b1y] = pt(SUNRISE, ri), [b2x, b2y] = pt(SUNSET, ri);
+  const night = `<path d="M${f(a1x)} ${f(a1y)} A${ro} ${ro} 0 ${big} 1 ${f(a2x)} ${f(a2y)} L${f(b1x)} ${f(b1y)} A${ri} ${ri} 0 ${big} 0 ${f(b2x)} ${f(b2y)} Z" fill="#02050b" opacity=".7"/>
+    <line x1="${f(a1x)}" y1="${f(a1y)}" x2="${f(b2x)}" y2="${f(b2y)}" stroke="${GOLD}" stroke-opacity=".45" stroke-width=".7"/>
+    <line x1="${f(a2x)}" y1="${f(a2y)}" x2="${f(b1x)}" y2="${f(b1y)}" stroke="${GOLD}" stroke-opacity=".45" stroke-width=".7"/>`;
+  const nums = [[720, '١٢'], [1080, '١٨'], [0, '٠'], [360, '٦']].map(([min, n]) => { const [x, y] = pt(min, r - 15); return `<text x="${f(x)}" y="${f(y + 3)}" text-anchor="middle" font-family="Amiri Quran, Amiri, serif" font-size="9" fill="${GOLD}" fill-opacity=".7">${n}</text>`; }).join('');
+  const notch = (min, on) => { const [a, b] = pt(min, r + 1), [c, d] = pt(min - 9, r + 7), [e, g] = pt(min + 9, r + 7);
+    return `<path d="M${f(a)} ${f(b)} L${f(c)} ${f(d)} L${f(e)} ${f(g)} Z" fill="${on ? GOLD : 'none'}" stroke="${GOLD}" stroke-opacity="${on ? 1 : .5}" stroke-width=".7"/>`; };
+  let span = p.m - p.now; if (span < 0) span += 1440;
+  const [ax, ay] = pt(p.now, r - 4), [bx, by] = pt(p.m, r - 4);
+  const arc = `<path d="M${f(ax)} ${f(ay)} A${r - 4} ${r - 4} 0 ${span > 720 ? 1 : 0} 1 ${f(bx)} ${f(by)}" fill="none" stroke="${GOLD}" stroke-width="2.2" stroke-linecap="round"/>`;
+  const [r1x, r1y] = pt(p.now, 34), [r2x, r2y] = pt(p.now, r - 1);
+  const rule = `<line x1="${f(r1x)}" y1="${f(r1y)}" x2="${f(r2x)}" y2="${f(r2y)}" stroke="${CREAM}" stroke-opacity=".75" stroke-width="1"/><circle cx="${f(r2x)}" cy="${f(r2y)}" r="1.8" fill="${CREAM}"/>`;
+  const art = `<circle cx="${cx}" cy="${cy}" r="${r + 8}" fill="none" stroke="${GOLD}" stroke-opacity=".22" stroke-width=".6"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${GOLD}" stroke-opacity=".5" stroke-width=".8"/>${night}
+    <g stroke="${GOLD}" stroke-opacity=".5">${ticks}</g>${nums}
+    ${PRAYERS.map((q, k) => notch(q.m, k === i)).join('')}${arc}${rule}`;
+  return `<div class="w">${svg(art)}<div class="layer" style="align-items:center;justify-content:center;text-align:center;padding-top:28px">
+    <div class="en" style="font-size:17px;line-height:1.1">${p.en}</div><div class="t" style="font-size:14px">${p.t}</div></div></div>`;
+}
+
+const DIRS = [
+  { id: 'A', name: "The minaret's shadow", from: 'From the mosque sundial', fn: minaretWidget, text: 'A minaret on the horizon, the sun where it will stand at the next prayer, and the minaret\'s shadow laid on the ground as a gold rule, the way a mosque sundial marks the hours: almost none at Dhuhr, as long as the minaret at Asr, running off the edge at sunset. Before dawn there is only a line of light low in the east; at Isha, only stars.' },
+  { id: 'B', name: 'The pierced lantern', from: "From Sakina's own fanoos", fn: lanternWidget, text: 'The brand lantern, its brass pierced with five stars, one per prayer from top to bottom. Only the next prayer\'s star holds the flame, and it throws its eight-pointed shape onto the dark beside it, as a pierced lantern does on a wall. Through the day the light moves down the lantern. Nothing ever looks unlit for a prayer that has passed: all the others are the same.' },
+  { id: 'C', name: 'The mihrab', from: 'From the prayer niche', fn: mihrabWidget, text: 'The niche that faces the qibla: its frame tiled with eight-pointed stars, the niche itself left plain, with its glass lamp hanging from the point of the arch. The prayer\'s name sits inside in Arabic, with the English beneath. The light at the back of the niche warms and cools with the hour. The quietest and easiest to read.' },
+  { id: 'D', name: 'The astrolabe', from: "From the timekeeper's instrument", fn: astrolabeWidget, text: 'A dial engraved every quarter hour, noon at the top, with the night shaded below the line from sunrise to sunset. The five prayers are notches on the rim; a rule points at now; the gold arc from it to the next prayer is the time left, shortening every 30 minutes. The only one that gives a sense of the countdown, and still no numbers.' },
+];
+
+let chosen = 'A';
+function yourPath() {
+  return `<div class="w"><div style="position:absolute;top:0;left:26px;right:26px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)"></div>
+    <div class="layer"><div style="flex:1"></div><div class="path-q">How is your heart today?</div><div class="kick" style="margin-top:6px">A verse for how you feel.</div></div></div>`;
+}
+function renderHome() {
+  const d = DIRS.find((x) => x.id === chosen);
+  document.getElementById('screen').innerHTML = `<div class="slot">${yourPath()}<small>Sakina</small></div><div class="slot">${d.fn(PRAYERS[1], 1)}<small>Sakina prayer</small></div>`;
+  const seg = document.getElementById('seg');
+  seg.innerHTML = DIRS.map((x) => `<button type="button" data-id="${x.id}" class="${x.id === chosen ? 'on' : ''}" aria-pressed="${x.id === chosen}">${x.id} · ${x.name}</button>`).join('');
+  seg.querySelectorAll('button').forEach((b) => (b.onclick = () => { chosen = b.dataset.id; renderHome(); }));
+}
+function renderDirs() {
+  document.getElementById('dirs').innerHTML = DIRS.map((d) => `<section class="dir" aria-label="${d.name}">
+    <header><span class="tag">${d.id}</span><h2>${d.name}</h2><span class="from">${d.from}</span></header><p>${d.text}</p>
+    <div class="row">${PRAYERS.map((p, i) => `<figure>${d.fn(p, i)}<figcaption><b>Before ${p.en}</b> · <span class="num">${p.from}–${p.to}</span></figcaption></figure>`).join('')}</div></section>`).join('');
+}
+function renderStates() {
+  const fig = (html, b, s) => `<figure>${html}<figcaption><b>${b}</b>${s ? ` · ${s}` : ''}</figcaption></figure>`;
+  const SMALL = { w: 110, h: 110 };
+  const asr = PRAYERS[2];
+  const groups = [
+    { title: 'When there is no prayer to show', note: 'Locked: no Pro, or signed out. No times: the saved times have run out. No location: the location step was skipped, so the widget asks rather than show Dubai\'s times.',
+      items: [
+        fig(minaret(null, { state: 'locked' }), 'Locked', 'tap opens Sakina Pro'),
+        fig(minaret(null, { state: 'notimes' }), 'No times', 'tap opens Sakina'),
+        fig(minaret(null, { state: 'noloc' }), 'No location', 'tap opens Sakina'),
+        fig(minaret(null, { ...SMALL, state: 'locked' }), 'Locked', 'smallest'),
+        fig(minaret(null, { ...SMALL, state: 'notimes' }), 'No times', 'smallest'),
+        fig(minaret(null, { ...SMALL, state: 'noloc' }), 'No location', 'smallest'),
+      ] },
+    { title: 'Asr, by the user\'s Asr setting', note: 'The noon shadow plus one minaret length (standard), or plus two (Hanafi), as the app calculates Asr. The Hanafi shadow is longer than the widget is wide, so it runs off the edge with no end mark.',
+      items: [fig(minaret(asr), 'Standard', 'noon + 1 length'), fig(minaret(asr, { madhab: 'hanafi' }), 'Hanafi', 'noon + 2 lengths')] },
+    { title: 'Smallest size (110 dp), 12-hour', note: 'Name and time on one line when they fit, otherwise the time goes below. The minaret moves right to stay clear of the words.',
+      items: PRAYERS.map((p) => fig(minaret(p, { ...SMALL, fmt: '12h' }), p.en, T12[p.t])) },
+    { title: 'Samsung 4 × 5, 12-hour', note: '',
+      items: PRAYERS.map((p) => fig(minaret(p, { fmt: '12h' }), p.en, T12[p.t])) },
+  ];
+  document.getElementById('states').innerHTML = groups.map((g) => `<div style="display:flex;flex-direction:column;gap:10px">
+    <h2 style="font-size:14px">${g.title}</h2>${g.note ? `<p>${g.note}</p>` : ''}<div class="row" style="align-items:flex-end">${g.items.join('')}</div></div>`).join('');
+}
+renderHome(); renderStates(); renderDirs();
+</script>
