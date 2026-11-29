@@ -1,0 +1,102 @@
+/**
+ * The next-prayer widget on Android, "The minaret's shadow" (spec:
+ * docs/superpowers/specs/2026-11-27-android-prayer-widget-design.md).
+ *
+ * It decides nothing about WHAT to show: the prayer, its formatted time and
+ * the messages come from the timeline the app wrote (prayerTimeline.ts). It
+ * draws the scene (minaret.ts) and lays the words over it at the sizes
+ * prayerFit.ts plans for this box.
+ *
+ * As for "Your path": no TextWidget has maxLines, truncate or
+ * adjustsFontSizeToFit, every one has allowFontScaling={false}, and the tree
+ * holds no fragments and no component that returns null (the library's
+ * converter crashes on both). __tests__/SakinaPrayerWidget.test.tsx enforces it.
+ */
+import React from 'react';
+import { FlexWidget, OverlapWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
+import type { PrayerWidgetState } from '../services/widget/prayerTimeline';
+import { FIT, type WidgetBox } from './fit';
+import { minaretSvg } from './minaret';
+import { KICKER, NAME_LINE, planPrayerText, TIME_LINE, type PrayerTextPlan } from './prayerFit';
+
+const C = {
+  night: '#07111E',
+  cream: '#F5EDE3',
+  gold: '#D4AF37',
+} as const;
+
+/** Font file base names bundled by the config plugin (app.json). */
+const FONT = {
+  serif: 'NotoSerif-Regular',
+  italic: 'NotoSerif-Italic',
+} as const;
+
+function Words({ text, size, lineHeight, color, italic = false }: { text: string; size: number; lineHeight: number; color: string; italic?: boolean }) {
+  return (
+    <TextWidget
+      text={text}
+      allowFontScaling={false}
+      style={{ fontFamily: italic ? FONT.italic : FONT.serif, fontSize: size, lineHeight: Math.round(lineHeight), color }}
+    />
+  );
+}
+
+/** The words as a plain array of elements (no fragments, nothing that returns null). */
+function words(state: PrayerWidgetState, plan: PrayerTextPlan): React.JSX.Element[] {
+  if (state.kind === 'prayer' && plan.kind === 'prayer') {
+    const name = <Words key="name" text={state.name} size={plan.nameSize} lineHeight={plan.nameSize * NAME_LINE} color={C.cream} />;
+    const time = <Words key="time" text={state.time} size={plan.timeSize} lineHeight={plan.timeSize * TIME_LINE} color={C.gold} />;
+    const spacer = <FlexWidget key="spacer" style={{ flex: 1 }} />;
+    if (plan.stacked) return [spacer, name, time];
+    return [
+      spacer,
+      <FlexWidget
+        key="line"
+        style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'space-between', alignItems: 'flex-end' }}
+      >
+        {name}
+        {time}
+      </FlexWidget>,
+    ];
+  }
+  if (plan.kind !== 'message') return [];
+  const out: React.JSX.Element[] = [];
+  if (plan.kicker) {
+    out.push(<Words key="kicker" text={plan.kicker} size={KICKER.size} lineHeight={KICKER.lineHeight} color={C.gold} italic />);
+    out.push(<FlexWidget key="gap" style={{ height: KICKER.gap }} />);
+  }
+  out.push(<Words key="text" text={plan.text} size={plan.size} lineHeight={plan.size * FIT.latinLineHeight} color={C.cream} />);
+  return out;
+}
+
+/** What a screen reader says: the words the widget shows. */
+function label(state: PrayerWidgetState): string {
+  switch (state.kind) {
+    case 'prayer':
+      return `${state.name}, ${state.time}.`;
+    case 'locked':
+      return `${state.kicker}. ${state.text}`;
+    default:
+      return state.text;
+  }
+}
+
+export function SakinaPrayerWidget({ state, box }: { state: PrayerWidgetState; box: WidgetBox }) {
+  const plan = planPrayerText(state, box);
+  const click =
+    'url' in state
+      ? { clickAction: 'OPEN_URI' as const, clickActionData: { uri: state.url } }
+      : { clickAction: 'OPEN_APP' as const };
+  return (
+    <OverlapWidget
+      {...click}
+      accessibilityLabel={label(state)}
+      style={{ width: 'match_parent', height: 'match_parent', borderRadius: 24, backgroundColor: C.night }}
+    >
+      <SvgWidget svg={minaretSvg(state, box)} style={{ width: box.width, height: box.height }} />
+      <FlexWidget style={{ flexDirection: 'column', width: 'match_parent', height: 'match_parent', padding: FIT.inset }}>
+        {words(state, plan)}
+      </FlexWidget>
+    </OverlapWidget>
+  );
+}

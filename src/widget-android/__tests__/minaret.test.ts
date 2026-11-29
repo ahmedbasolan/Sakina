@@ -1,0 +1,111 @@
+/**
+ * The prayer widget's scene (spec: docs/superpowers/specs/
+ * 2026-11-27-android-prayer-widget-design.md, "What it shows" and "Look").
+ *
+ * What this does NOT catch: whether the scene looks right. AndroidSVG draws
+ * it on the phone; these only pin the rules the design states in words.
+ */
+import { PRAYER_COPY, PRAYER_URLS, type PrayerWidgetState } from '../../services/widget/prayerTimeline';
+import type { Salah } from '../../../supabase/functions/_shared/liveActivityPlan';
+import type { WidgetBox } from '../fit';
+import { minaretSvg } from '../minaret';
+
+const prayer = (name: Salah, asrShadow: 1 | 2 = 1): PrayerWidgetState => ({ kind: 'prayer', name, time: '15:22', asrShadow, url: PRAYER_URLS.prayer });
+const NAMES: Salah[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+const MESSAGES: PrayerWidgetState[] = [
+  { kind: 'locked', kicker: PRAYER_COPY.lockedKicker, text: PRAYER_COPY.lockedText, url: PRAYER_URLS.pro },
+  { kind: 'noTimes', text: PRAYER_COPY.noTimes },
+  { kind: 'noLocation', text: PRAYER_COPY.noLocation },
+];
+const ALL = [...NAMES.map((n) => prayer(n)), prayer('Asr', 2), ...MESSAGES];
+const SAMSUNG: WidgetBox = { width: 164, height: 180 };
+const SMALL: WidgetBox = { width: 110, height: 110 };
+const GOLD = '#D4AF37';
+const INK = '#040810';
+
+/** Every <line> as numbers. */
+const lines = (svg: string) =>
+  [...svg.matchAll(/<line ([^>]*)\/>/g)].map((m) => {
+    const a = (k: string) => Number(new RegExp(`${k}="([^"]+)"`).exec(m[1])?.[1]);
+    return { x1: a('x1'), y1: a('y1'), x2: a('x2'), y2: a('y2'), gold: m[1].includes(GOLD) };
+  });
+
+describe('minaretSvg', () => {
+  it('never glows', () => {
+    for (const state of ALL) {
+      for (const box of [SAMSUNG, SMALL]) {
+        expect(minaretSvg(state, box)).not.toMatch(/radialGradient|filter|blur/i);
+      }
+    }
+  });
+
+  it('no NaN', () => {
+    for (const state of ALL) {
+      for (const box of [SAMSUNG, SMALL, { width: 128, height: 150 }, { width: 320, height: 320 }]) {
+        expect(minaretSvg(state, box)).not.toMatch(/NaN|undefined|Infinity/);
+      }
+    }
+  });
+
+  it('is drawn at the box size', () => {
+    expect(minaretSvg(prayer('Asr'), SAMSUNG)).toMatch(/^<svg [^>]*width="164" height="180" viewBox="0 0 164 180"/);
+  });
+
+  it('standard Asr ends in a tick; Hanafi runs off the edge', () => {
+    const goldRules = (svg: string) => lines(svg).filter((l) => l.gold && l.y1 === l.y2);
+    const ticks = (svg: string) => lines(svg).filter((l) => l.gold && l.x1 === l.x2);
+
+    const standard = minaretSvg(prayer('Asr', 1), SAMSUNG);
+    const [rule] = goldRules(standard);
+    expect(rule.x2).toBeGreaterThanOrEqual(2);
+    expect(ticks(standard)).toHaveLength(1);
+    expect(ticks(standard)[0].x1).toBe(rule.x2);
+
+    const hanafi = minaretSvg(prayer('Asr', 2), SAMSUNG);
+    expect(goldRules(hanafi)[0].x2).toBe(0);
+    expect(ticks(hanafi)).toHaveLength(0);
+  });
+
+  it('the Hanafi shadow is one minaret length longer where both fit', () => {
+    const wide: WidgetBox = { width: 320, height: 180 };
+    const length = (s: 1 | 2) => {
+      const [rule] = lines(minaretSvg(prayer('Asr', s), wide)).filter((l) => l.gold && l.y1 === l.y2);
+      return rule.x1 - rule.x2;
+    };
+    // Noon shadow 0.25 + 1 (standard) or + 2 (Hanafi) minaret heights.
+    expect(length(2) / length(1)).toBeCloseTo(2.25 / 1.25, 1);
+  });
+
+  it('Dhuhr marks a short noon shadow without a tick', () => {
+    const svg = minaretSvg(prayer('Dhuhr'), SAMSUNG);
+    const gold = lines(svg).filter((l) => l.gold);
+    expect(gold).toHaveLength(1);
+    expect(gold[0].x1 - gold[0].x2).toBeGreaterThan(0);
+  });
+
+  it('no sun before Fajr or Isha', () => {
+    for (const name of ['Fajr', 'Isha'] as Salah[]) {
+      expect(minaretSvg(prayer(name), SAMSUNG)).not.toMatch(new RegExp(`<circle[^>]*fill="${GOLD}"`));
+    }
+    for (const name of ['Dhuhr', 'Asr', 'Maghrib'] as Salah[]) {
+      expect(minaretSvg(prayer(name), SAMSUNG)).toMatch(new RegExp(`<circle[^>]*fill="${GOLD}"`));
+    }
+  });
+
+  it('no gold in a message scene', () => {
+    for (const state of MESSAGES) expect(minaretSvg(state, SAMSUNG)).not.toContain(GOLD);
+  });
+
+  it('messages leave the minaret out below 140 dp', () => {
+    for (const state of MESSAGES) {
+      expect(minaretSvg(state, SMALL)).not.toContain(`fill="${INK}"`);
+      expect(minaretSvg(state, SAMSUNG)).toContain(`fill="${INK}"`);
+    }
+  });
+
+  it('the minaret moves right below 140 dp', () => {
+    const towerX = (svg: string) => Number(/<line x1="([^"]+)"[^>]*stroke="#040810"/.exec(svg)?.[1]);
+    expect(towerX(minaretSvg(prayer('Asr'), SAMSUNG))).toBe(Math.round(164 * 0.61));
+    expect(towerX(minaretSvg(prayer('Asr'), SMALL))).toBe(Math.round(110 * 0.8));
+  });
+});
