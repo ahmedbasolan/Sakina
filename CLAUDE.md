@@ -820,6 +820,16 @@ uploaded under an account that did not write them. Both shipped broken.
   `markSwitchedOff()` leave the widget key alone on purpose. The mood never goes into
   the App Group; only finished text does, and a sensitive Journey's names never do
   (`src/constants/journeyPrivacy.ts`, default sensitive).
+- **The Android next-prayer widget (`SakinaPrayer`) adds one more AsyncStorage key**,
+  `@widget_prayer_snapshot`: its timeline of prayer names and formatted times. That
+  is personal data — prayer times say roughly where someone lives — even though it
+  holds no coordinates or city. `WidgetService.forget()` (through
+  `widgetSink.clearSnapshot`) overwrites it with the locked state, like
+  `@widget_snapshot`; `clearAllLocalUserData` and `verify-local-wipe.mjs` do not see
+  it, and `widgetSink.test.ts` covers the overwrite. Nothing writes it on iPhone.
+  `@widget_timings` now also records `realDays` and `located`: the prayer widget
+  prints only the leading days that are that day's own times (spec:
+  `docs/superpowers/specs/2026-11-27-android-prayer-widget-design.md`).
 
 ## Background Photos — sourcing, spec & adding one
 

@@ -22,9 +22,31 @@ function widgetPlugin() {
 }
 
 describe('android widget plugin config', () => {
-  it('declares exactly one widget with the agreed options', () => {
+  it('declares exactly two widgets: Your path, then the next prayer', () => {
+    expect(widgetPlugin()?.widgets.map((w) => w.name)).toEqual(['SakinaPath', 'SakinaPrayer']);
+  });
+
+  // spec: docs/superpowers/specs/2026-11-27-android-prayer-widget-design.md, "Wiring".
+  it('declares the next-prayer widget with the agreed options', () => {
+    expect(widgetPlugin()?.widgets[1]).toEqual({
+      name: 'SakinaPrayer',
+      label: 'Sakina prayer',
+      description: 'The next prayer and its time.',
+      minWidth: '110dp',
+      minHeight: '110dp',
+      targetCellWidth: 2,
+      targetCellHeight: 2,
+      resizeMode: 'none',
+      // Prayer times say roughly where someone lives: never on the Lock Screen.
+      widgetCategory: 'home_screen|not_keyguard',
+      updatePeriodMillis: 1800000,
+      previewImage: './assets/widget/prayer-preview.png',
+    });
+  });
+
+  it('declares Your path with the agreed options', () => {
     const options = widgetPlugin();
-    expect(options?.widgets).toEqual([
+    expect(options?.widgets.slice(0, 1)).toEqual([
       {
         name: 'SakinaPath',
         label: 'Sakina',

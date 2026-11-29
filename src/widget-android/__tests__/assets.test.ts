@@ -20,10 +20,16 @@ describe('android widget assets', () => {
     expect([file, bytes.readUInt32BE(0) === 0x00010000 || bytes.toString('ascii', 0, 4) === 'true']).toEqual([file, true]);
   });
 
-  it('has the preview image the widget picker shows', () => {
-    const file = path.join(ROOT, plugin[1].widgets[0].previewImage);
-    const bytes = fs.readFileSync(file);
+  it.each(plugin[1].widgets.map((w) => [w.previewImage]))('has the preview image the widget picker shows: %s', (image) => {
+    const bytes = fs.readFileSync(path.join(ROOT, image));
     expect(bytes.toString('ascii', 1, 4)).toBe('PNG');
+  });
+
+  it('the prayer preview is a 510 x 510 PNG (170 dp at 3x)', () => {
+    const bytes = fs.readFileSync(path.join(ROOT, 'assets/widget/prayer-preview.png'));
+    expect(bytes.toString('ascii', 1, 4)).toBe('PNG');
+    // IHDR: width and height are the big-endian words at bytes 16 and 20.
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([510, 510]);
   });
 
   it('font file names match the fontFamily names the layout asks for', () => {
@@ -31,5 +37,13 @@ describe('android widget assets', () => {
     for (const file of plugin[1].fonts) {
       expect(layout).toContain(`'${path.basename(file, '.ttf')}'`);
     }
+  });
+
+  it('the prayer widget asks only for bundled fonts', () => {
+    const layout = fs.readFileSync(path.join(ROOT, 'src/widget-android/SakinaPrayerWidget.tsx'), 'utf8');
+    const bundled = plugin[1].fonts.map((f) => path.basename(f, '.ttf'));
+    const asked = [...layout.matchAll(/'(NotoSerif-[A-Za-z]+|AmiriQuran-[A-Za-z]+)'/g)].map((m) => m[1]);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const font of asked) expect(bundled).toContain(font);
   });
 });
