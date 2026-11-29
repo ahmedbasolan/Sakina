@@ -367,3 +367,58 @@ describe('PrayerTimesService Hijri budget', () => {
     expect(result.date.hijri.month.en).toBe('Muharram');
   });
 });
+
+describe('getCalendarByCity', () => {
+  let service: PrayerTimesService;
+  const day = (dmy: string, fajr: string) => ({
+    date: { gregorian: { date: dmy } },
+    timings: { Fajr: `${fajr} (+04)`, Sunrise: '06:30 (+04)', Dhuhr: '12:06 (+04)', Asr: '15:08 (+04)', Maghrib: '17:28 (+04)', Isha: '18:58 (+04)' },
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockedAxios.get.mockReset();
+    Object.keys(mockStore).forEach((k) => delete mockStore[k]);
+    (PrayerTimesService as any).instance = null;
+    service = PrayerTimesService.getInstance();
+  });
+
+  it('requests the calendar month with the same method and Asr school as the daily lookup', async () => {
+    mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('27-11-2026', '05:17')] } });
+    await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
+    expect(mockedAxios.get).toHaveBeenCalledWith(
+      'https://api.aladhan.com/v1/calendarByCity/2026/11',
+      expect.objectContaining({ params: expect.objectContaining({ city: 'Dubai', country: 'UAE', method: 8, school: 0 }) }),
+    );
+  });
+
+  it('returns dated days, YYYY-MM-DD', async () => {
+    mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('27-11-2026', '05:17')] } });
+    expect(await service.getCalendarByCity('Dubai', 'UAE', 2026, 11)).toEqual([
+      { date: '2026-11-27', timings: expect.objectContaining({ Fajr: '05:17 (+04)' }) },
+    ]);
+  });
+
+  it('serves a cached month without the network', async () => {
+    mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('27-11-2026', '05:17')] } });
+    await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
+    await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
+    expect(mockedAxios.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws when the month cannot be fetched (no stale fallback)', async () => {
+    mockStore['@prayer_timings_Dubai_UAE_m8_s0_fallback'] = JSON.stringify({ timings: {} });
+    mockedAxios.get.mockRejectedValue(new Error('offline'));
+    await expect(service.getCalendarByCity('Dubai', 'UAE', 2026, 11)).rejects.toThrow();
+  });
+
+  it('drops earlier months of the same city once a month is fetched', async () => {
+    mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-10'] = '[]';
+    mockStore['@prayer_calendar_Paris_France_m3_s0_2026-10'] = '[]';
+    mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('27-11-2026', '05:17')] } });
+    await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
+    expect(mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-10']).toBeUndefined();
+    expect(mockStore['@prayer_calendar_Paris_France_m3_s0_2026-10']).toBe('[]');
+    expect(mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-11']).toBeDefined();
+  });
+});
