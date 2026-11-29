@@ -22,15 +22,36 @@ describe('the app keeps the widget current', () => {
     ['src/screens/PathDetailScreen.tsx', 'WidgetService.getInstance().refresh()'],
     ['src/screens/SettingsScreen.tsx', 'WidgetService.getInstance().refresh()'],
     ['src/services/liveActivity/liveActivitySwitch.ts', 'WidgetService.getInstance().refresh()'],
-    ['src/hooks/useHomeData.ts', 'WidgetService.getInstance().setTimings('],
+    // Both writers load the widget's own days (real calendar days for city
+    // users), never the copied week the notifications use.
+    ['src/hooks/useHomeData.ts', 'WidgetService.getInstance().refreshTimings()'],
     ['src/hooks/useHomeData.ts', 'WidgetService.getInstance().refresh()'],
-    ['src/services/notificationTopUpTask.ts', 'WidgetService.getInstance().setTimings('],
+    ['src/services/notificationTopUpTask.ts', 'WidgetService.getInstance().refreshTimings()'],
+    // The prayer widget prints the time: these settings change it at once.
+    ['src/screens/SettingsScreen.tsx', 'WidgetService.getInstance().refreshTimings()'],
+    ['src/components/LocationCompass.tsx', 'WidgetService.getInstance().refreshTimings()'],
+    ['src/context/AppContext.tsx', 'WidgetService.getInstance().refresh()'],
     ['src/services/authService.ts', 'WidgetService.getInstance().forget()'],
     // A new session (sign-in after the local-data claim, or a guest start) lifts the latch.
     ['src/context/AuthContext.tsx', 'WidgetService.getInstance().resume()'],
     ['src/services/widget/widgetService.ts', '.onPremiumChange('],
   ])('%s calls %s', (file, call) => {
     expect(read(file)).toContain(call);
+  });
+
+  it('no writer hands the widget a copied week any more', () => {
+    for (const file of ['src/hooks/useHomeData.ts', 'src/services/notificationTopUpTask.ts']) {
+      expect([file, read(file).includes('WidgetService.getInstance().setTimings(')]).toEqual([file, false]);
+    }
+  });
+
+  // Order matters: refreshing before the new value is saved would redraw the old one.
+  it.each([
+    ['src/screens/SettingsScreen.tsx', /await PreferencesService\.getInstance\(\)\.setAsrMadhab\([^)]*\);\s*\n(\s*\/\/[^\n]*\n)*\s*void WidgetService\.getInstance\(\)\.refreshTimings\(\)/],
+    ['src/components/LocationCompass.tsx', /await saveUserLocation\(location\);\s*\n\s*void WidgetService\.getInstance\(\)\.refreshTimings\(\)/],
+    ['src/context/AppContext.tsx', /AsyncStorage\.setItem\(TIME_FORMAT_KEY, format\)\s*\n?\s*\.then\(\(\) => WidgetService\.getInstance\(\)\.refresh\(\)\)/],
+  ])('%s refreshes only after the change is saved', (file, pattern) => {
+    expect(read(file).replace(/\r\n/g, '\n')).toMatch(pattern);
   });
 
   it('the subscription service does not import the widget (no cycle)', () => {

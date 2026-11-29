@@ -69,9 +69,11 @@ export async function topUpScheduledNotifications(): Promise<boolean> {
   // so the clock format comes from storage. The service never throws and
   // no-ops unless the switch is on and the user is Pro.
   await LiveActivityService.getInstance().sync(toWeeklyTimings(timings), await readTimeFormat());
-  // The Home Screen widget's timeline runs 30 days, but only its first 7 use
-  // real prayer times; refresh them for users who have not opened the app.
-  await WidgetService.getInstance().setTimings(toWeeklyTimings(timings));
+  // The Home Screen widgets' timelines use real prayer days; refresh them for
+  // users who have not opened the app. They load their own days (real
+  // calendar days for city users), not the copied week above, or this
+  // overnight run would undo what Home wrote.
+  await WidgetService.getInstance().refreshTimings();
   return true;
 }
 

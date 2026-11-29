@@ -173,8 +173,10 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
         toWeeklyTimings(schedulingTimings),
         timeFormatRef.current,
       );
-      // The Home Screen widget switches at the same prayer times. Never throws.
-      void WidgetService.getInstance().setTimings(toWeeklyTimings(schedulingTimings));
+      // The Home Screen widgets load their own prayer days (real calendar days
+      // for city users; the prayer widget prints the time, so it never gets a
+      // copied day or Dubai's times). Never throws.
+      void WidgetService.getInstance().refreshTimings();
     } catch (error) {
       logServiceError('useHomeData', 'loadPrayerData', error instanceof Error ? error : new Error(String(error)));
     } finally {

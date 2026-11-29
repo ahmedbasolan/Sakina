@@ -39,11 +39,26 @@ jest.mock('../../../../modules/sakina-live-activity', () => ({
 
 // The sink decides where a snapshot goes; here it forwards to the native
 // mocks above (the iPhone path) and lets a test say no widget is placed.
-const mockPlaced = { value: true };
+const mockPlaced = { value: true, prayer: false };
+const mockWritePrayer = jest.fn((_json: string) => Promise.resolve());
 jest.mock('../widgetSink', () => ({
   writeSnapshot: (json: string) => Promise.resolve(mockNative.writeWidgetSnapshot(json)),
   clearSnapshot: () => Promise.resolve(mockNative.clearWidgetSnapshot()),
   hasPlacedWidget: () => Promise.resolve(mockPlaced.value),
+  writePrayerSnapshot: (json: string) => mockWritePrayer(json),
+  hasPlacedPrayerWidget: () => Promise.resolve(mockPlaced.prayer),
+}));
+
+const mockLoadWidgetTimings = jest.fn();
+const mockTimeFormat = { value: '24h' as '12h' | '24h' };
+jest.mock('../../schedulingTimings', () => ({
+  loadWidgetTimings: () => mockLoadWidgetTimings(),
+  readTimeFormat: () => Promise.resolve(mockTimeFormat.value),
+}));
+
+const mockPrefs = { asrMadhab: 'standard' as 'standard' | 'hanafi' };
+jest.mock('../../preferencesService', () => ({
+  PreferencesService: { getInstance: () => ({ getPreferences: () => mockPrefs }) },
 }));
 
 const mockSub = {
@@ -102,6 +117,7 @@ jest.mock('../../errorLoggingService', () => ({ logServiceError: jest.fn() }));
 
 import { STATIC_SPIRITUAL_PATHS } from '../../../data/staticPaths';
 import { formatDateKey } from '../../dailyVerseService';
+import { lockedPrayerSnapshot, prayerEntryAt, type PrayerSnapshot } from '../prayerTimeline';
 import { dateKeyOf, localMidnight, lockedSnapshot, type WidgetSnapshot } from '../widgetTimeline';
 import {
   WIDGET_CHECKIN_KEY,
@@ -176,6 +192,11 @@ beforeEach(() => {
   mockPaths.lastOpened = null;
   mockPaths.progress = {};
   mockPlaced.value = true;
+  mockPlaced.prayer = false;
+  mockWritePrayer.mockClear();
+  mockLoadWidgetTimings.mockReset();
+  mockTimeFormat.value = '24h';
+  mockPrefs.asrMadhab = 'standard';
   // A fresh instance per test, so no state (a pending onLoaded) leaks between them.
   service = new (WidgetService as unknown as { new (): WidgetService })();
 });
@@ -354,7 +375,7 @@ describe('WidgetService', () => {
 
   it('stored prayer times set the boundaries', async () => {
     const day = { Fajr: '05:10', Sunrise: '06:30', Dhuhr: '12:05', Asr: '15:20', Maghrib: '17:40', Isha: '19:00' };
-    await service.setTimings(Array(7).fill(day));
+    await service.setTimings(Array(7).fill(day), { realDays: 7, located: true });
     const m = localMidnight(TODAY);
     expect(written().entries.slice(0, 4).map((e) => e.at)).toEqual([
       m,
@@ -391,7 +412,7 @@ describe('WidgetService', () => {
   it('forget removes everything it kept and clears the widget', async () => {
     await service.onCheckIn(experience(), 'Sad');
     await service.onJourneyDayCompleted('path_trusting_the_results');
-    await service.setTimings([]);
+    await service.setTimings([], { realDays: 0, located: true });
     expect(Object.keys(mockStore).sort()).toEqual(
       [WIDGET_CHECKIN_KEY, WIDGET_JOURNEY_DONE_KEY, WIDGET_TIMINGS_KEY].sort(),
     );
@@ -414,7 +435,7 @@ describe('WidgetService', () => {
     it('a refresh while Pro is still cached writes only the locked state', async () => {
       await service.forget();
       await service.refresh();
-      await service.setTimings([]);
+      await service.setTimings([], { realDays: 0, located: true });
       expect(written()).toEqual(lockedSnapshot());
     });
 
@@ -447,7 +468,9 @@ describe('WidgetService', () => {
     await expect(service.refresh()).resolves.toBeUndefined();
     await expect(service.onCheckIn(experience(), 'Sad')).resolves.toBeUndefined();
     await expect(service.onJourneyDayCompleted('path_trusting_the_results')).resolves.toBeUndefined();
-    await expect(service.setTimings([])).resolves.toBeUndefined();
+    await expect(service.setTimings([], { realDays: 0, located: true })).resolves.toBeUndefined();
+    mockLoadWidgetTimings.mockRejectedValue(new Error('offline'));
+    await expect(service.refreshTimings()).resolves.toBeUndefined();
     await expect(service.forget()).resolves.toBeUndefined();
     await expect(service.resume()).resolves.toBeUndefined();
     await expect(service.getTodaysCheckIn()).resolves.toBeNull();
@@ -470,7 +493,7 @@ describe('WidgetService', () => {
       paths.getAllProgress.mockClear();
       getDailyVerse.mockClear();
       await service.refresh();
-      await service.setTimings([]);
+      await service.setTimings([], { realDays: 0, located: true });
       expect(paths.getLastOpenedPath).not.toHaveBeenCalled();
       expect(paths.loadProgress).not.toHaveBeenCalled();
       expect(paths.getAllProgress).not.toHaveBeenCalled();
@@ -486,6 +509,120 @@ describe('WidgetService', () => {
     it('still clears on sign-out', async () => {
       await service.forget();
       expect(mockNative.clearWidgetSnapshot).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the next-prayer widget (Android)', () => {
+    const DAY = { Fajr: '05:01', Sunrise: '06:20', Dhuhr: '12:08', Asr: '15:22', Maghrib: '17:44', Isha: '19:01' };
+    const WEEK = Array(7).fill(DAY);
+    const nowSec = () => Math.floor(Date.now() / 1000);
+    const prayerWritten = (): PrayerSnapshot => {
+      const calls = mockWritePrayer.mock.calls;
+      return JSON.parse(calls[calls.length - 1][0]);
+    };
+    // 09:00 local: the next prayer is Dhuhr at 12:08.
+    const stateNow = () => prayerEntryAt(prayerWritten(), nowSec());
+
+    beforeEach(() => {
+      mockPlaced.prayer = true;
+    });
+
+    it('prayer widget only: writes the prayer timeline, not Your path', async () => {
+      mockPlaced.value = false;
+      await service.setTimings(WEEK, { realDays: 7, located: true });
+      expect(mockNative.writeWidgetSnapshot).not.toHaveBeenCalled();
+      expect(stateNow()).toEqual({ kind: 'prayer', name: 'Dhuhr', time: '12:08', asrShadow: 1, url: 'sakina://prayer-times' });
+    });
+
+    it('Your path only: writes Your path, not the prayer timeline', async () => {
+      mockPlaced.prayer = false;
+      await service.setTimings(WEEK, { realDays: 7, located: true });
+      expect(mockNative.writeWidgetSnapshot).toHaveBeenCalled();
+      expect(mockWritePrayer).not.toHaveBeenCalled();
+    });
+
+    it('both placed: writes both', async () => {
+      await service.setTimings(WEEK, { realDays: 7, located: true });
+      expect(mockNative.writeWidgetSnapshot).toHaveBeenCalled();
+      expect(mockWritePrayer).toHaveBeenCalled();
+    });
+
+    it('never prints a day past the real ones', async () => {
+      await service.setTimings(WEEK, { realDays: 2, located: true });
+      const { entries } = prayerWritten();
+      const last = entries[entries.length - 1];
+      expect(last.state.kind).toBe('noTimes');
+      // Two real days from 09:00 on day one: Dhuhr…Isha today, five tomorrow.
+      expect(entries.filter((e) => e.state.kind === 'prayer')).toHaveLength(9);
+      expect(last.at).toBeLessThan(localMidnight(TODAY) + 2 * 86400);
+    });
+
+    it('not Pro or forgotten: the prayer widget is locked', async () => {
+      mockSub.isPremium.mockReturnValue(false);
+      await service.refresh();
+      expect(prayerWritten()).toEqual(lockedPrayerSnapshot());
+
+      mockSub.isPremium.mockReturnValue(true);
+      mockStore[WIDGET_FORGOTTEN_KEY] = 'true';
+      mockWritePrayer.mockClear();
+      await service.refresh();
+      expect(prayerWritten()).toEqual(lockedPrayerSnapshot());
+    });
+
+    it('old stored timings count as no real days', async () => {
+      mockStore[WIDGET_TIMINGS_KEY] = JSON.stringify({ firstDay: TODAY, weekly: WEEK });
+      await service.refresh();
+      expect(stateNow().kind).toBe('noTimes');
+    });
+
+    it('nothing stored is no times', async () => {
+      await service.refresh();
+      expect(stateNow().kind).toBe('noTimes');
+    });
+
+    it('not located: the location line', async () => {
+      await service.setTimings(WEEK, { realDays: 0, located: false });
+      expect(stateNow()).toEqual({ kind: 'noLocation', text: 'Set your location in Sakina.' });
+    });
+
+    it('Hanafi setting draws the longer shadow', async () => {
+      mockPrefs.asrMadhab = 'hanafi';
+      await service.setTimings(WEEK, { realDays: 7, located: true });
+      expect(prayerWritten().entries.find((e) => e.state.kind === 'prayer' && e.state.name === 'Asr')!.state).toMatchObject({ asrShadow: 2 });
+    });
+
+    it('12-hour setting prints 3:22 PM', async () => {
+      mockTimeFormat.value = '12h';
+      await service.setTimings(WEEK, { realDays: 7, located: true });
+      expect(prayerWritten().entries.map((e) => e.state)).toContainEqual(expect.objectContaining({ name: 'Asr', time: '3:22 PM' }));
+    });
+
+    it('stores no place in the prayer timeline', async () => {
+      await service.setTimings(WEEK, { realDays: 7, located: true });
+      expect(mockWritePrayer.mock.calls[0][0].toLowerCase()).not.toMatch(/lat|lon|city|country/);
+    });
+
+    it('refreshTimings stores what the loader returns', async () => {
+      mockLoadWidgetTimings.mockResolvedValue({ weekly: WEEK, realDays: 3, located: true });
+      await service.refreshTimings();
+      expect(JSON.parse(mockStore[WIDGET_TIMINGS_KEY])).toEqual({ firstDay: TODAY, weekly: WEEK, realDays: 3, located: true });
+      expect(stateNow().kind).toBe('prayer');
+    });
+
+    it('a failing loader keeps the stored days and still writes', async () => {
+      const stored = { firstDay: TODAY, weekly: WEEK, realDays: 7, located: true };
+      mockStore[WIDGET_TIMINGS_KEY] = JSON.stringify(stored);
+      mockLoadWidgetTimings.mockRejectedValue(new Error('offline'));
+      await service.refreshTimings();
+      expect(JSON.parse(mockStore[WIDGET_TIMINGS_KEY])).toEqual(stored);
+      expect(stateNow().kind).toBe('prayer');
+    });
+
+    it('nothing is written on iPhone for the prayer widget', async () => {
+      mockPlaced.prayer = false; // the sink's answer on iPhone
+      await service.setTimings(WEEK, { realDays: 7, located: true });
+      await service.refresh();
+      expect(mockWritePrayer).not.toHaveBeenCalled();
     });
   });
 

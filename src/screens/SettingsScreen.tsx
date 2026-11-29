@@ -277,6 +277,8 @@ export default function SettingsScreen() {
   const handleToggleHanafiAsr = async (val: boolean) => {
     setHanafiAsr(val);
     await PreferencesService.getInstance().setAsrMadhab(val ? 'hanafi' : 'standard');
+    // The prayer widget prints Asr's time and draws its shadow: reload the days now.
+    void WidgetService.getInstance().refreshTimings();
   };
 
   const handleClearHistory = () => {

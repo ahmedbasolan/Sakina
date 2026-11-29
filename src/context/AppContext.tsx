@@ -19,6 +19,7 @@ import { prefetchAllSurahs } from '../services/quranService';
 import { Mood, GuidanceExperience } from '../types';
 import { TimeFormat } from '../services/prayerTimesService';
 import { STORAGE_KEYS } from '../constants';
+import { WidgetService } from '../services/widget/widgetService';
 
 const TIME_FORMAT_KEY = STORAGE_KEYS.timeFormat;
 
@@ -120,7 +121,10 @@ function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const setTimeFormat = (format: TimeFormat) => {
     setTimeFormatState(format);
-    AsyncStorage.setItem(TIME_FORMAT_KEY, format).catch(() => {});
+    // The prayer widget prints the time in this format: redraw it once saved.
+    AsyncStorage.setItem(TIME_FORMAT_KEY, format)
+      .then(() => WidgetService.getInstance().refresh())
+      .catch(() => {});
   };
 
   return (

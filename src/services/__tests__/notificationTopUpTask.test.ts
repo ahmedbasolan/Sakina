@@ -60,7 +60,7 @@ jest.mock('../liveActivity/liveActivityService', () => {
 });
 
 jest.mock('../widget/widgetService', () => {
-  const instance = { setTimings: jest.fn().mockResolvedValue(undefined) };
+  const instance = { setTimings: jest.fn().mockResolvedValue(undefined), refreshTimings: jest.fn().mockResolvedValue(undefined) };
   return { __esModule: true, WidgetService: { getInstance: () => instance }, __instance: instance };
 });
 
@@ -222,20 +222,22 @@ describe('live activity top-up', () => {
     mockGetPermissions.mockResolvedValue({ status: 'denied' });
     await topUpScheduledNotifications();
     expect(mockLiveActivityInstance.sync).not.toHaveBeenCalled();
-    expect(mockWidgetInstance.setTimings).not.toHaveBeenCalled();
+    expect(mockWidgetInstance.refreshTimings).not.toHaveBeenCalled();
   });
 });
 
 describe('home screen widget top-up', () => {
-  it('hands the widget the same week the card got', async () => {
+  // The widgets load their own days (loadWidgetTimings: real calendar days
+  // for city users), so the top-up never hands them the copied week.
+  it('refreshes the widgets’ own prayer days', async () => {
     mockGetUserLocation.mockResolvedValue({
       city: 'Dubai', country: 'AE', latitude: 25.2, longitude: 55.3,
     });
 
     await topUpScheduledNotifications();
 
-    expect(mockWidgetInstance.setTimings).toHaveBeenCalledTimes(1);
-    expect(mockWidgetInstance.setTimings).toHaveBeenCalledWith(WEEKLY_TIMINGS);
+    expect(mockWidgetInstance.refreshTimings).toHaveBeenCalledTimes(1);
+    expect(mockWidgetInstance.setTimings).not.toHaveBeenCalled();
   });
 });
 

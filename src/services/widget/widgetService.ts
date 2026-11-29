@@ -33,7 +33,10 @@ import { buildSchedule } from '../liveActivity/prayerSchedule';
 import { buildVerseSnapshot, toCardVerse, type CardVerse } from '../liveActivity/verseSnapshot';
 import { PathsService } from '../pathsService';
 import type { PrayerTimings } from '../prayerTimesService';
+import { PreferencesService } from '../preferencesService';
+import { loadWidgetTimings, readTimeFormat } from '../schedulingTimings';
 import { SubscriptionService } from '../subscriptionService';
+import { buildPrayerSnapshot, lockedPrayerSnapshot, type PrayerSnapshot } from './prayerTimeline';
 import type { WidgetInputs } from './widgetState';
 import { buildWidgetSnapshot, dateKeyOf, dayTimesFromSchedule, lockedSnapshot, type DayTimes } from './widgetTimeline';
 
@@ -41,7 +44,11 @@ import { buildWidgetSnapshot, dateKeyOf, dayTimesFromSchedule, lockedSnapshot, t
 export const WIDGET_CHECKIN_KEY = '@widget_checkin';
 /** `{ pathId, dateKey }` of the latest Journey day completion. */
 export const WIDGET_JOURNEY_DONE_KEY = '@widget_journey_done';
-/** `{ firstDay, weekly }`: the week of prayer timings the app last computed. */
+/**
+ * `{ firstDay, weekly, realDays, located }`: the week of prayer timings the
+ * app last computed (`loadWidgetTimings`). Timings stored before the prayer
+ * widget have no `realDays` and count as none real.
+ */
 export const WIDGET_TIMINGS_KEY = '@widget_timings';
 /**
  * 'true' from sign-out / account deletion until a new session starts. While it
@@ -63,6 +70,19 @@ export interface StoredCheckIn {
 interface StoredTimings {
   firstDay: string;
   weekly: PrayerTimings[];
+  /** Leading days of `weekly` that are that day's own times; the rest are padding for "Your path". */
+  realDays?: number;
+  /** False when no location was ever saved (the prayer widget asks for one). */
+  located?: boolean;
+}
+
+function localTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+function dayOf(dateKey: string): Date {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return new Date(y, m - 1, d);
 }
 
 async function readJson<T>(key: string): Promise<T | null> {
@@ -143,12 +163,35 @@ export class WidgetService {
   }
 
   /** The week of prayer timings the app just computed, starting today. */
-  setTimings(weekly: PrayerTimings[]): Promise<void> {
+  setTimings(weekly: PrayerTimings[], meta: { realDays: number; located: boolean }): Promise<void> {
     return this.enqueue('setTimings', async () => {
-      const stored: StoredTimings = { firstDay: today(), weekly };
-      await AsyncStorage.setItem(WIDGET_TIMINGS_KEY, JSON.stringify(stored));
+      await this.storeTimings(weekly, meta);
       await this.write();
     });
+  }
+
+  /**
+   * Loads the widgets' own prayer days (`loadWidgetTimings`: real calendar
+   * days for city users, never a copied day or Dubai's times), stores them and
+   * rewrites. Called from Home, the background top-up, and after the Asr
+   * setting, clock format or location changes. If the days cannot be loaded,
+   * what is stored stays and the widgets are still rewritten from it.
+   */
+  refreshTimings(): Promise<void> {
+    return this.enqueue('refreshTimings', async () => {
+      try {
+        const { weekly, realDays, located } = await loadWidgetTimings();
+        await this.storeTimings(weekly, { realDays, located });
+      } catch (error) {
+        logServiceError(SERVICE, 'loadWidgetTimings', asError(error));
+      }
+      await this.write();
+    });
+  }
+
+  private async storeTimings(weekly: PrayerTimings[], meta: { realDays: number; located: boolean }): Promise<void> {
+    const stored: StoredTimings = { firstDay: today(), weekly, realDays: meta.realDays, located: meta.located };
+    await AsyncStorage.setItem(WIDGET_TIMINGS_KEY, JSON.stringify(stored));
   }
 
   /**
@@ -234,7 +277,11 @@ export class WidgetService {
   private async write(): Promise<void> {
     // No widget on the Home Screen (Android can tell): gather nothing. Journey
     // progress is a Supabase read for signed-in users, on every foreground.
-    if (!(await sink.hasPlacedWidget())) return;
+    // Each widget is written only when it is placed; the prayer widget never
+    // on iPhone (the sink answers "no" there).
+    const path = await sink.hasPlacedWidget();
+    const prayer = await sink.hasPlacedPrayerWidget();
+    if (!path && !prayer) return;
     const sub = SubscriptionService.getInstance();
     if (!sub.hasLoaded()) {
       // Before the subscription loads, isPremium() is false for everyone: a
@@ -249,14 +296,45 @@ export class WidgetService {
       return;
     }
     if (!sub.isPremium() || (await this.isForgotten())) {
-      await sink.writeSnapshot(JSON.stringify(lockedSnapshot()));
+      if (path) await sink.writeSnapshot(JSON.stringify(lockedSnapshot()));
+      if (prayer) await sink.writePrayerSnapshot(JSON.stringify(lockedPrayerSnapshot()));
       return;
     }
 
-    const todayKey = today();
-    const inputs = await this.gather(todayKey);
-    const real = await this.prayerDays();
-    await sink.writeSnapshot(JSON.stringify(buildWidgetSnapshot(inputs, todayKey, real)));
+    if (path) {
+      const todayKey = today();
+      const inputs = await this.gather(todayKey);
+      const real = await this.prayerDays();
+      await sink.writeSnapshot(JSON.stringify(buildWidgetSnapshot(inputs, todayKey, real)));
+    }
+    if (prayer) await sink.writePrayerSnapshot(JSON.stringify(await this.prayerTimeline()));
+  }
+
+  /**
+   * The next-prayer widget's timeline from the stored days: only the real
+   * ones (it prints the time), in the user's clock format and Asr setting.
+   * Nothing stored, or timings stored before `realDays` existed, is "no times".
+   */
+  private async prayerTimeline(): Promise<PrayerSnapshot> {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const timeZone = localTimeZone();
+    const timeFormat = await readTimeFormat();
+    let asrShadow: 1 | 2 = 1;
+    try {
+      asrShadow = PreferencesService.getInstance().getPreferences().asrMadhab === 'hanafi' ? 2 : 1;
+    } catch (error) {
+      logServiceError(SERVICE, 'asrMadhab', asError(error));
+    }
+    let stored: StoredTimings | null = null;
+    try {
+      stored = await readJson<StoredTimings>(WIDGET_TIMINGS_KEY);
+    } catch (error) {
+      logServiceError(SERVICE, 'prayerTimeline', asError(error));
+    }
+    const located = stored?.located !== false;
+    const realDays = stored?.realDays ?? 0;
+    const schedule = stored && realDays > 0 ? buildSchedule(stored.weekly.slice(0, realDays), dayOf(stored.firstDay), timeZone) : [];
+    return buildPrayerSnapshot({ schedule, nowSec, timeFormat, asrShadow, located, timeZone });
   }
 
   private async gather(todayKey: string): Promise<WidgetInputs> {
@@ -315,9 +393,7 @@ export class WidgetService {
     try {
       const stored = await readJson<StoredTimings>(WIDGET_TIMINGS_KEY);
       if (!stored || stored.weekly.length === 0) return new Map();
-      const [y, m, d] = stored.firstDay.split('-').map(Number);
-      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      return dayTimesFromSchedule(buildSchedule(stored.weekly, new Date(y, m - 1, d), timeZone));
+      return dayTimesFromSchedule(buildSchedule(stored.weekly, dayOf(stored.firstDay), localTimeZone()));
     } catch (error) {
       logServiceError(SERVICE, 'prayerDays', asError(error));
       return new Map();
