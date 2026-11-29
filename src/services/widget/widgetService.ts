@@ -175,7 +175,8 @@ export class WidgetService {
    * days for city users, never a copied day or Dubai's times), stores them and
    * rewrites. Called from Home, the background top-up, and after the Asr
    * setting, clock format or location changes. If the days cannot be loaded,
-   * what is stored stays and the widgets are still rewritten from it.
+   * the stored week stays for "Your path" but none of it counts as real
+   * (`unrealStoredDays`), and the widgets are still rewritten.
    */
   refreshTimings(): Promise<void> {
     return this.enqueue('refreshTimings', async () => {
@@ -184,9 +185,29 @@ export class WidgetService {
         await this.storeTimings(weekly, { realDays, located });
       } catch (error) {
         logServiceError(SERVICE, 'loadWidgetTimings', asError(error));
+        await this.unrealStoredDays();
       }
       await this.write();
     });
+  }
+
+  /**
+   * The loader failed: today's days are not available for the CURRENT
+   * settings (GPS never fails, and a cached calendar month never does, so
+   * this is a changed city or Asr setting while offline). The stored days were
+   * computed for the old settings: keep them for "Your path", whose prayer
+   * windows barely move, but count none as real, so the prayer widget says
+   * "Open Sakina…" instead of printing a time that may be wrong.
+   */
+  private async unrealStoredDays(): Promise<void> {
+    try {
+      const stored = await readJson<StoredTimings>(WIDGET_TIMINGS_KEY);
+      if (stored && (stored.realDays ?? 0) > 0) {
+        await AsyncStorage.setItem(WIDGET_TIMINGS_KEY, JSON.stringify({ ...stored, realDays: 0 }));
+      }
+    } catch (error) {
+      logServiceError(SERVICE, 'unrealStoredDays', asError(error));
+    }
   }
 
   private async storeTimings(weekly: PrayerTimings[], meta: { realDays: number; located: boolean }): Promise<void> {
@@ -281,6 +302,7 @@ export class WidgetService {
     // on iPhone (the sink answers "no" there).
     const path = await sink.hasPlacedWidget();
     const prayer = await sink.hasPlacedPrayerWidget();
+    if (!prayer) await sink.forgetPrayerSnapshot();
     if (!path && !prayer) return;
     const sub = SubscriptionService.getInstance();
     if (!sub.hasLoaded()) {
@@ -321,6 +343,8 @@ export class WidgetService {
     const timeFormat = await readTimeFormat();
     let asrShadow: 1 | 2 = 1;
     try {
+      // Loaded here too: a write can run before anything else loaded them.
+      await PreferencesService.getInstance().initialize();
       asrShadow = PreferencesService.getInstance().getPreferences().asrMadhab === 'hanafi' ? 2 : 1;
     } catch (error) {
       logServiceError(SERVICE, 'asrMadhab', asError(error));

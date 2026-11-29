@@ -19,6 +19,14 @@ jest.mock('../prayerTimesService', () => ({
   default: { getInstance: () => mockService },
 }));
 
+const mockOrder: string[] = [];
+const mockInitialize = jest.fn(async () => {
+  mockOrder.push('preferences');
+});
+jest.mock('../preferencesService', () => ({
+  PreferencesService: { getInstance: () => ({ initialize: () => mockInitialize() }) },
+}));
+
 const { getUserLocation } = require('../locationStorage') as { getUserLocation: jest.Mock };
 
 const timings = (fajr: string) => ({ Fajr: fajr, Sunrise: '06:30', Dhuhr: '12:06', Asr: '15:08', Maghrib: '17:28', Isha: '18:58' });
@@ -107,6 +115,25 @@ describe('loadWidgetTimings', () => {
     mockService.getCalendarByCity.mockResolvedValue(month(2026, 11, 30).filter((d) => d.date !== '2026-11-22'));
     const result = await loadWidgetTimings(new Date(2026, 10, 20, 10, 0));
     expect(result.realDays).toBe(2);
+  });
+
+  // Review 2026-11-29: in the background top-up nothing has loaded the saved
+  // preferences, so a Hanafi user's days were computed with the standard Asr.
+  it('loads the saved Asr setting before computing any day', async () => {
+    mockOrder.length = 0;
+    getUserLocation.mockResolvedValue({ ...CITY, latitude: 25.2, longitude: 55.3 });
+    mockService.getWeeklyLocalTimings.mockImplementation(() => {
+      mockOrder.push('gps');
+      return Array(7).fill(timings('05:00'));
+    });
+    await loadWidgetTimings(new Date(2026, 10, 20, 10, 0));
+    getUserLocation.mockResolvedValue(CITY);
+    mockService.getCalendarByCity.mockImplementation(async () => {
+      mockOrder.push('calendar');
+      return month(2026, 11, 30);
+    });
+    await loadWidgetTimings(new Date(2026, 10, 20, 10, 0));
+    expect(mockOrder).toEqual(['preferences', 'gps', 'preferences', 'calendar']);
   });
 
   it('no calendar at all falls back for Your path only', async () => {

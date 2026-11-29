@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import PrayerTimesService from './prayerTimesService';
 import type { PrayerTimings } from './prayerTimesService';
 import { getUserLocation } from './locationStorage';
+import { PreferencesService } from './preferencesService';
 import { STORAGE_KEYS } from '../constants';
 import { toWeeklyTimings } from '../utils/weeklyTimings';
 
@@ -70,6 +71,10 @@ function ymd(date: Date): string {
  * is known.
  */
 export async function loadWidgetTimings(now: Date = new Date()): Promise<WidgetTimings> {
+  // The background top-up runs with nothing else having loaded the saved
+  // preferences; without this a Hanafi user's days use the standard Asr.
+  // Idempotent once loaded.
+  await PreferencesService.getInstance().initialize();
   const prayerService = PrayerTimesService.getInstance();
   const saved = await getUserLocation();
 

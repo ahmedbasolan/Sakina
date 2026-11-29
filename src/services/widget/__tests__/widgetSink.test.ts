@@ -12,6 +12,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
     mockStore[key] = val;
     return Promise.resolve();
   }),
+  removeItem: jest.fn((key: string) => {
+    delete mockStore[key];
+    return Promise.resolve();
+  }),
 }));
 
 const mockNative = { writeWidgetSnapshot: jest.fn(), clearWidgetSnapshot: jest.fn() };
@@ -42,7 +46,7 @@ jest.mock('react-native', () => ({
 import { PRAYER_WIDGET_SNAPSHOT_KEY, WIDGET_ANDROID_SNAPSHOT_KEY } from '../../../widget-android/constants';
 import { lockedPrayerSnapshot } from '../prayerTimeline';
 import { lockedSnapshot } from '../widgetTimeline';
-import { clearSnapshot, hasPlacedPrayerWidget, hasPlacedWidget, writePrayerSnapshot, writeSnapshot } from '../widgetSink';
+import { clearSnapshot, forgetPrayerSnapshot, hasPlacedPrayerWidget, hasPlacedWidget, writePrayerSnapshot, writeSnapshot } from '../widgetSink';
 
 beforeEach(() => {
   for (const k of Object.keys(mockStore)) delete mockStore[k];
@@ -120,6 +124,14 @@ describe('on Android', () => {
     mockGetWidgetInfo.mockResolvedValueOnce([{ widgetId: 1 }]);
     await hasPlacedWidget();
     expect(mockGetWidgetInfo).toHaveBeenLastCalledWith('SakinaPath');
+  });
+
+  it('forgetting the prayer timeline removes it and touches nothing else', async () => {
+    mockStore[PRAYER_WIDGET_SNAPSHOT_KEY] = '{"version":1,"entries":[]}';
+    mockStore[WIDGET_ANDROID_SNAPSHOT_KEY] = '{"version":1,"entries":[]}';
+    await forgetPrayerSnapshot();
+    expect(mockStore[PRAYER_WIDGET_SNAPSHOT_KEY]).toBeUndefined();
+    expect(mockStore[WIDGET_ANDROID_SNAPSHOT_KEY]).toBeDefined();
   });
 
   it('a failing prayer redraw does not throw', async () => {

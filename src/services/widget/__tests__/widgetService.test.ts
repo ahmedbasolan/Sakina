@@ -41,11 +41,13 @@ jest.mock('../../../../modules/sakina-live-activity', () => ({
 // mocks above (the iPhone path) and lets a test say no widget is placed.
 const mockPlaced = { value: true, prayer: false };
 const mockWritePrayer = jest.fn((_json: string) => Promise.resolve());
+const mockForgetPrayer = jest.fn(() => Promise.resolve());
 jest.mock('../widgetSink', () => ({
   writeSnapshot: (json: string) => Promise.resolve(mockNative.writeWidgetSnapshot(json)),
   clearSnapshot: () => Promise.resolve(mockNative.clearWidgetSnapshot()),
   hasPlacedWidget: () => Promise.resolve(mockPlaced.value),
   writePrayerSnapshot: (json: string) => mockWritePrayer(json),
+  forgetPrayerSnapshot: () => mockForgetPrayer(),
   hasPlacedPrayerWidget: () => Promise.resolve(mockPlaced.prayer),
 }));
 
@@ -57,8 +59,18 @@ jest.mock('../../schedulingTimings', () => ({
 }));
 
 const mockPrefs = { asrMadhab: 'standard' as 'standard' | 'hanafi' };
+// `loaded` models PreferencesService before initialize(): the default, not the saved value.
+const mockPrefsState = { saved: 'standard' as 'standard' | 'hanafi', loaded: true };
 jest.mock('../../preferencesService', () => ({
-  PreferencesService: { getInstance: () => ({ getPreferences: () => mockPrefs }) },
+  PreferencesService: {
+    getInstance: () => ({
+      initialize: async () => {
+        mockPrefsState.loaded = true;
+        return mockPrefs;
+      },
+      getPreferences: () => (mockPrefsState.loaded ? mockPrefs : { asrMadhab: 'standard' }),
+    }),
+  },
 }));
 
 const mockSub = {
@@ -194,9 +206,11 @@ beforeEach(() => {
   mockPlaced.value = true;
   mockPlaced.prayer = false;
   mockWritePrayer.mockClear();
+  mockForgetPrayer.mockClear();
   mockLoadWidgetTimings.mockReset();
   mockTimeFormat.value = '24h';
   mockPrefs.asrMadhab = 'standard';
+  mockPrefsState.loaded = true;
   // A fresh instance per test, so no state (a pending onLoaded) leaks between them.
   service = new (WidgetService as unknown as { new (): WidgetService })();
 });
@@ -591,6 +605,13 @@ describe('WidgetService', () => {
       expect(prayerWritten().entries.find((e) => e.state.kind === 'prayer' && e.state.name === 'Asr')!.state).toMatchObject({ asrShadow: 2 });
     });
 
+    it('reads the saved Asr setting even when nothing has loaded preferences yet', async () => {
+      mockPrefs.asrMadhab = 'hanafi';
+      mockPrefsState.loaded = false;
+      await service.setTimings(WEEK, { realDays: 7, located: true });
+      expect(prayerWritten().entries.find((e) => e.state.kind === 'prayer' && e.state.name === 'Asr')!.state).toMatchObject({ asrShadow: 2 });
+    });
+
     it('12-hour setting prints 3:22 PM', async () => {
       mockTimeFormat.value = '12h';
       await service.setTimings(WEEK, { realDays: 7, located: true });
@@ -609,13 +630,37 @@ describe('WidgetService', () => {
       expect(stateNow().kind).toBe('prayer');
     });
 
-    it('a failing loader keeps the stored days and still writes', async () => {
+    // Review 2026-11-29: the loader fails only when today's days are not
+    // available for the CURRENT settings (a changed city or Asr setting while
+    // offline: GPS never fails, a cached month never fails). The stored days
+    // were computed for the old settings, so the prayer widget must stop
+    // printing them; "Your path" keeps them for its prayer windows.
+    it('a failing loader keeps the week for Your path but no day the prayer widget prints', async () => {
       const stored = { firstDay: TODAY, weekly: WEEK, realDays: 7, located: true };
       mockStore[WIDGET_TIMINGS_KEY] = JSON.stringify(stored);
       mockLoadWidgetTimings.mockRejectedValue(new Error('offline'));
       await service.refreshTimings();
-      expect(JSON.parse(mockStore[WIDGET_TIMINGS_KEY])).toEqual(stored);
-      expect(stateNow().kind).toBe('prayer');
+      expect(JSON.parse(mockStore[WIDGET_TIMINGS_KEY])).toEqual({ ...stored, realDays: 0 });
+      expect(stateNow().kind).toBe('noTimes');
+      expect(mockNative.writeWidgetSnapshot).toHaveBeenCalled();
+    });
+
+    // Review 2026-11-29: a timeline left behind after the widget was removed
+    // was drawn again on re-adding it — old city, old Asr, or times after Pro
+    // lapsed. With nothing stored a re-added widget says "Open Sakina…".
+    it('no prayer widget placed: no timeline is kept for one', async () => {
+      mockPlaced.prayer = false;
+      await service.refresh();
+      expect(mockForgetPrayer).toHaveBeenCalled();
+      mockPlaced.value = false;
+      mockForgetPrayer.mockClear();
+      await service.refresh();
+      expect(mockForgetPrayer).toHaveBeenCalled();
+    });
+
+    it('a placed prayer widget keeps its timeline', async () => {
+      await service.refresh();
+      expect(mockForgetPrayer).not.toHaveBeenCalled();
     });
 
     it('nothing is written on iPhone for the prayer widget', async () => {

@@ -49,6 +49,22 @@ export async function writePrayerSnapshot(json: string): Promise<void> {
 }
 
 /**
+ * No next-prayer widget is placed: keep no timeline for one. Otherwise a
+ * widget removed and later re-added would first draw the old timeline (an old
+ * city, an old Asr setting, or times after Pro lapsed); with nothing stored it
+ * says "Open Sakina to update prayer times." Prayer times are personal data,
+ * so nothing nobody displays is kept either. Needs no widget library.
+ */
+export async function forgetPrayerSnapshot(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    await AsyncStorage.removeItem(PRAYER_WIDGET_SNAPSHOT_KEY);
+  } catch {
+    // Nothing to do: the next write tries again.
+  }
+}
+
+/**
  * Sign-out / account deletion. On Android this stores the locked state of
  * both widgets rather than removing the keys: with nothing stored a widget
  * shows a neutral line (taskHandler.tsx), and after sign-out it must say

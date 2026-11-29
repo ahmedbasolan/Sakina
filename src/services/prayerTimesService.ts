@@ -333,7 +333,11 @@ class PrayerTimesService {
         return { date: `${yyyy}-${mm}-${dd}`, timings: d.timings };
       });
       await AsyncStorage.setItem(cacheKey, JSON.stringify(days));
-      this.pruneEarlierCalendarMonths(prefix, monthKey).catch(() => {});
+      // Only months before the CURRENT one: at month end the widget's loader
+      // reads this month and then fetches the next, and must keep both.
+      const now = new Date();
+      const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      this.pruneEarlierCalendarMonths(prefix, currentMonthKey).catch(() => {});
       return days;
     } catch (error: any) {
       logNetworkError(url, 'GET', error instanceof Error ? error : new Error(String(error)), { city, country });
@@ -341,7 +345,7 @@ class PrayerTimesService {
     }
   }
 
-  /** Drops this city's cached calendar months before `monthKey`. Best effort. */
+  /** Drops this city's cached calendar months before `monthKey` (YYYY-MM). Best effort. */
   private async pruneEarlierCalendarMonths(prefix: string, monthKey: string): Promise<void> {
     const keys = await AsyncStorage.getAllKeys();
     const stale = keys.filter((k) => k.startsWith(prefix) && k.slice(prefix.length) < monthKey);

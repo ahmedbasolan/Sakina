@@ -412,11 +412,30 @@ describe('getCalendarByCity', () => {
     await expect(service.getCalendarByCity('Dubai', 'UAE', 2026, 11)).rejects.toThrow();
   });
 
+  // Review 2026-11-29: at month end the loader reads this month then fetches
+  // next month; pruning "everything before the fetched month" deleted this
+  // month, so the next offline refresh lost every real day.
+  it('fetching next month keeps this month', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 28, 10, 0), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-11'] = JSON.stringify([{ date: '2026-11-28', timings: {} }]);
+      mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('01-12-2026', '05:30')] } });
+      await service.getCalendarByCity('Dubai', 'UAE', 2026, 12);
+      await new Promise((r) => setImmediate(r));
+      expect(mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-11']).toBeDefined();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('drops earlier months of the same city once a month is fetched', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 20, 10, 0), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
     mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-10'] = '[]';
     mockStore['@prayer_calendar_Paris_France_m3_s0_2026-10'] = '[]';
     mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('27-11-2026', '05:17')] } });
     await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
+    await new Promise((r) => setImmediate(r));
+    jest.useRealTimers();
     expect(mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-10']).toBeUndefined();
     expect(mockStore['@prayer_calendar_Paris_France_m3_s0_2026-10']).toBe('[]');
     expect(mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-11']).toBeDefined();
