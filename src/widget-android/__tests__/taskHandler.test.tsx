@@ -150,6 +150,13 @@ describe('widgetTaskHandler', () => {
       expect(drawn.props.box).toEqual({ width: 170, height: 170 });
     });
 
+    it('passes the time it draws at, so the line is filled for now', async () => {
+      mockStore[PRAYER_WIDGET_SNAPSHOT_KEY] = JSON.stringify(prayerSnapshot);
+      const p = props('WIDGET_UPDATE', ANDROID_PRAYER_WIDGET_NAME);
+      await widgetTaskHandler(p);
+      expect(p.renderWidget.mock.calls[0][0].props.nowSec).toBe(now);
+    });
+
     it('nothing stored draws no times, never the Pro invitation', async () => {
       const p = props('WIDGET_ADDED', ANDROID_PRAYER_WIDGET_NAME);
       await widgetTaskHandler(p);

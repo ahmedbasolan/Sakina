@@ -17,6 +17,11 @@ const NAME_TIME_GAP = 8;
 /** Line heights of the stacked name and time, as a fraction of their size. */
 export const NAME_LINE = 1.15;
 export const TIME_LINE = 1.25;
+/**
+ * The line under the next prayer's time (2026-11-30): a still copy of the
+ * iPhone card's bar, filled from the previous prayer to this one.
+ */
+export const LINE = { width: 30, height: 3, gap: 2 } as const;
 /** The message kicker ("Sakina Pro"): its size, line height and the gap under it. */
 export const KICKER = { size: 11, lineHeight: 14, gap: 4 } as const;
 const KICKER_HEIGHT = KICKER.lineHeight + KICKER.gap;
@@ -57,7 +62,7 @@ export function planPrayerText(state: PrayerWidgetState, box: WidgetBox): Prayer
   const stackedFits = () =>
     estW(state.name, nameSize) <= inner &&
     estW(state.time, timeSize) <= inner &&
-    nameSize * NAME_LINE + timeSize * TIME_LINE <= box.height - 2 * FIT.inset;
+    nameSize * NAME_LINE + timeSize * TIME_LINE + LINE.gap + LINE.height <= box.height - 2 * FIT.inset;
   if (!stackedFits()) {
     nameSize -= 2;
     timeSize -= 2;

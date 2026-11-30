@@ -14,16 +14,37 @@
  */
 import React from 'react';
 import { FlexWidget, OverlapWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
-import type { PrayerWidgetState } from '../services/widget/prayerTimeline';
+import { lineFill, type PrayerWidgetState } from '../services/widget/prayerTimeline';
 import { FIT, type WidgetBox } from './fit';
 import { minaretSvg } from './minaret';
-import { KICKER, NAME_LINE, planPrayerText, TIME_LINE, type PrayerTextPlan } from './prayerFit';
+import { KICKER, LINE, NAME_LINE, planPrayerText, TIME_LINE, type PrayerTextPlan } from './prayerFit';
 
 const C = {
   night: '#07111E',
   cream: '#F5EDE3',
   gold: '#D4AF37',
+  /** The iPhone card's `Palette.track`: cream at 14%. */
+  track: 'rgba(245, 237, 227, 0.14)',
 } as const;
+
+/**
+ * The line under the next prayer's time: a still copy of the iPhone card's
+ * bar, filled to `fill` (0–1). Redrawn about every 30 minutes, so it steps.
+ */
+function NextPrayerLine({ fill }: { fill: number }) {
+  const width = Math.round(LINE.width * fill);
+  const filled =
+    width > 0
+      ? [<FlexWidget key="fill" style={{ width, height: LINE.height, borderRadius: LINE.height / 2, backgroundColor: C.gold }} />]
+      : [];
+  return (
+    <FlexWidget
+      style={{ width: LINE.width, height: LINE.height, borderRadius: LINE.height / 2, backgroundColor: C.track, flexDirection: 'row' }}
+    >
+      {filled}
+    </FlexWidget>
+  );
+}
 
 /** Font file base names bundled by the config plugin (app.json). */
 const FONT = {
@@ -42,12 +63,14 @@ function Words({ text, size, lineHeight, color, italic = false }: { text: string
 }
 
 /** The words as a plain array of elements (no fragments, nothing that returns null). */
-function words(state: PrayerWidgetState, plan: PrayerTextPlan): React.JSX.Element[] {
+function words(state: PrayerWidgetState, plan: PrayerTextPlan, fill: number): React.JSX.Element[] {
   if (state.kind === 'prayer' && plan.kind === 'prayer') {
     const name = <Words key="name" text={state.name} size={plan.nameSize} lineHeight={plan.nameSize * NAME_LINE} color={C.cream} />;
     const time = <Words key="time" text={state.time} size={plan.timeSize} lineHeight={plan.timeSize * TIME_LINE} color={C.gold} />;
+    const gap = <FlexWidget key="gap" style={{ height: LINE.gap }} />;
+    const bar = <NextPrayerLine key="bar" fill={fill} />;
     const spacer = <FlexWidget key="spacer" style={{ flex: 1 }} />;
-    if (plan.stacked) return [spacer, name, time];
+    if (plan.stacked) return [spacer, name, time, gap, bar];
     return [
       spacer,
       <FlexWidget
@@ -55,7 +78,11 @@ function words(state: PrayerWidgetState, plan: PrayerTextPlan): React.JSX.Elemen
         style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'space-between', alignItems: 'flex-end' }}
       >
         {name}
-        {time}
+        <FlexWidget style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
+          {time}
+          {gap}
+          {bar}
+        </FlexWidget>
       </FlexWidget>,
     ];
   }
@@ -81,7 +108,7 @@ function label(state: PrayerWidgetState): string {
   }
 }
 
-export function SakinaPrayerWidget({ state, box }: { state: PrayerWidgetState; box: WidgetBox }) {
+export function SakinaPrayerWidget({ state, box, nowSec }: { state: PrayerWidgetState; box: WidgetBox; nowSec: number }) {
   const plan = planPrayerText(state, box);
   const click =
     'url' in state
@@ -95,7 +122,7 @@ export function SakinaPrayerWidget({ state, box }: { state: PrayerWidgetState; b
     >
       <SvgWidget svg={minaretSvg(state, box)} style={{ width: box.width, height: box.height }} />
       <FlexWidget style={{ flexDirection: 'column', width: 'match_parent', height: 'match_parent', padding: FIT.inset }}>
-        {words(state, plan)}
+        {words(state, plan, lineFill(state, nowSec))}
       </FlexWidget>
     </OverlapWidget>
   );

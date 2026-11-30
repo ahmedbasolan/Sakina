@@ -65,7 +65,7 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
   const nowSec = Math.floor(Date.now() / 1000);
   const box = { width: props.widgetInfo.width, height: props.widgetInfo.height };
   if (props.widgetInfo.widgetName === ANDROID_PRAYER_WIDGET_NAME) {
-    props.renderWidget(<SakinaPrayerWidget state={prayerEntryAt(await readPrayerSnapshot(), nowSec)} box={box} />);
+    props.renderWidget(<SakinaPrayerWidget state={prayerEntryAt(await readPrayerSnapshot(), nowSec)} box={box} nowSec={nowSec} />);
     return;
   }
   props.renderWidget(<SakinaPathWidget state={stateToDraw(await readAndroidSnapshot(), nowSec)} box={box} />);

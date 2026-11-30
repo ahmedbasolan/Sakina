@@ -19,7 +19,9 @@ export async function redrawAndroidWidget(name: string = ANDROID_WIDGET_NAME): P
     const state = prayerEntryAt(await readPrayerSnapshot(), nowSec);
     await requestWidgetUpdate({
       widgetName: ANDROID_PRAYER_WIDGET_NAME,
-      renderWidget: (info: WidgetInfo) => <SakinaPrayerWidget state={state} box={{ width: info.width, height: info.height }} />,
+      renderWidget: (info: WidgetInfo) => (
+        <SakinaPrayerWidget state={state} box={{ width: info.width, height: info.height }} nowSec={nowSec} />
+      ),
     });
     return;
   }

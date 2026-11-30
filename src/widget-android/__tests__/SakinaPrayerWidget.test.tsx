@@ -55,12 +55,56 @@ const BOXES: WidgetBox[] = [
   { width: 164, height: 180 },
 ];
 const SAMSUNG = BOXES[4];
-const draw = (state: PrayerWidgetState, box: WidgetBox) => walk(SakinaPrayerWidget({ state, box }));
+const NOW = 1500;
+const draw = (state: PrayerWidgetState, box: WidgetBox, nowSec = NOW) => walk(SakinaPrayerWidget({ state, box, nowSec }));
+type Style = { width?: number; height?: number; borderRadius?: number; backgroundColor?: string };
+const styleOf = (e: El) => (e.props.style ?? {}) as Style;
+// FlexWidget's own name inside the library is LinearLayoutWidget.
+const box3 = (e: El) => typeName(e) === 'LinearLayoutWidget' && styleOf(e).height === 3;
+const tracks = (els: El[]) => els.filter((e) => box3(e) && styleOf(e).backgroundColor === 'rgba(245, 237, 227, 0.14)');
+const fills = (els: El[]) => els.filter((e) => box3(e) && styleOf(e).backgroundColor === '#D4AF37');
+
+// 2026-11-30 (Ahmed: the same line on both phones, Android copies the iPhone bar).
+describe('the line under the next prayer', () => {
+  const timed = (from: number | null): PrayerWidgetState => ({
+    ...(prayer('Asr') as Extract<PrayerWidgetState, { kind: 'prayer' }>),
+    from,
+    at: 2000,
+  });
+
+  it('draws the next-prayer bar under the time', () => {
+    for (const box of BOXES) {
+      const els = draw(timed(1000), box, 1500);
+      const [track] = tracks(els);
+      expect(styleOf(track)).toMatchObject({ width: 30, height: 3, borderRadius: 1.5, backgroundColor: 'rgba(245, 237, 227, 0.14)' });
+      expect(fills(els).map((e) => styleOf(e).width)).toEqual([15]);
+    }
+  });
+
+  it('full at the prayer, empty with no previous prayer', () => {
+    expect(fills(draw(timed(1000), SAMSUNG, 2000)).map((e) => styleOf(e).width)).toEqual([30]);
+    const empty = draw(timed(null), SAMSUNG, 1500);
+    expect(tracks(empty)).toHaveLength(1);
+    expect(fills(empty)).toHaveLength(0);
+  });
+
+  it('no bar on messages', () => {
+    for (const state of MESSAGES) for (const box of BOXES) expect(tracks(draw(state, box))).toHaveLength(0);
+  });
+});
 const estW = (s: string, size: number) => s.length * FIT.latinCharWidth * size;
 
 describe('the library can convert every state', () => {
   it.each(ALL.map((s) => [s.kind === 'prayer' ? s.name : s.kind, s] as const))('%s', (_k, state) => {
-    for (const box of BOXES) expect(() => buildWidgetTree(SakinaPrayerWidget({ state, box }))).not.toThrow();
+    for (const box of BOXES) {
+      expect(() => buildWidgetTree(SakinaPrayerWidget({ state, box, nowSec: NOW }))).not.toThrow();
+      if (state.kind === 'prayer') {
+        for (const from of [null, 1000]) {
+          const timed: PrayerWidgetState = { ...state, from, at: 2000 };
+          for (const nowSec of [1000, 1500, 2000]) expect(() => buildWidgetTree(SakinaPrayerWidget({ state: timed, box, nowSec }))).not.toThrow();
+        }
+      }
+    }
   });
 });
 
@@ -141,7 +185,8 @@ describe('fit', () => {
           const where = `${name} ${time} ${box.width}x${box.height}`;
           if (plan.stacked) {
             expect([where, estW(name, plan.nameSize) <= inner, estW(time, plan.timeSize) <= inner]).toEqual([where, true, true]);
-            expect([where, plan.nameSize * 1.15 + plan.timeSize * 1.25 <= box.height - 2 * FIT.inset]).toEqual([where, true]);
+            // + the line under the time: 2 dp gap and 3 dp bar.
+            expect([where, plan.nameSize * 1.15 + plan.timeSize * 1.25 + 5 <= box.height - 2 * FIT.inset]).toEqual([where, true]);
           } else {
             expect([where, estW(name, plan.nameSize) + 8 + estW(time, plan.timeSize) <= inner]).toEqual([where, true]);
           }
