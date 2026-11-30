@@ -283,7 +283,8 @@ struct NextPrayerLine: View {
       .progressViewStyle(.linear)
       .tint(Palette.gold)
     } else {
-      ProgressView(value: 0)
+      // 0.0, not 0: ProgressView(value:) takes a BinaryFloatingPoint.
+      ProgressView(value: 0.0)
         .progressViewStyle(.linear)
         .tint(Palette.gold)
     }

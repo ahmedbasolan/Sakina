@@ -88,6 +88,19 @@ describe('the line under the next prayer', () => {
     expect(fills(empty)).toHaveLength(0);
   });
 
+  // Review 2026-11-30: inside the name/time row the bar pushed the time 5 dp
+  // above the name. The bar gets its own row under it, so the two stay level.
+  it('on one line the time stays level with the name', () => {
+    const els = draw(timed(1000), SAMSUNG, 1500);
+    const row = els.find((e) => styleOf(e as El & { props: { style?: { justifyContent?: string } } }) &&
+      (e.props.style as { justifyContent?: string } | undefined)?.justifyContent === 'space-between')!;
+    expect(row).toBeDefined();
+    const inside = walk(row.props.children);
+    expect(inside.filter((e) => typeName(e) === 'TextWidget').map((e) => e.props.text)).toEqual(['Asr', '15:22']);
+    expect(tracks(inside)).toHaveLength(0);
+    expect(tracks(els)).toHaveLength(1);
+  });
+
   it('no bar on messages', () => {
     for (const state of MESSAGES) for (const box of BOXES) expect(tracks(draw(state, box))).toHaveLength(0);
   });

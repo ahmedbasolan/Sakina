@@ -17,7 +17,9 @@ describe('NextPrayerLine', () => {
   it('the line is always Apple’s bar', () => {
     expect(body.length).toBeGreaterThan(0);
     expect(body).toContain('ProgressView(timerInterval:');
-    expect(body).toContain('ProgressView(value: 0');
+    // 0.0, not 0: the only matching init takes a BinaryFloatingPoint, and an
+    // integer literal may not compile (review 2026-11-30; not compiled here).
+    expect(body).toContain('ProgressView(value: 0.0)');
     expect(body).not.toContain('Capsule()');
   });
 });

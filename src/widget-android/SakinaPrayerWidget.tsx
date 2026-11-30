@@ -71,6 +71,8 @@ function words(state: PrayerWidgetState, plan: PrayerTextPlan, fill: number): Re
     const bar = <NextPrayerLine key="bar" fill={fill} />;
     const spacer = <FlexWidget key="spacer" style={{ flex: 1 }} />;
     if (plan.stacked) return [spacer, name, time, gap, bar];
+    // The bar gets its own right-aligned row under the name and time, so the
+    // two stay level (inside the row it pushed the time 5 dp above the name).
     return [
       spacer,
       <FlexWidget
@@ -78,11 +80,11 @@ function words(state: PrayerWidgetState, plan: PrayerTextPlan, fill: number): Re
         style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'space-between', alignItems: 'flex-end' }}
       >
         {name}
-        <FlexWidget style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
-          {time}
-          {gap}
-          {bar}
-        </FlexWidget>
+        {time}
+      </FlexWidget>,
+      gap,
+      <FlexWidget key="barRow" style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'flex-end' }}>
+        {bar}
       </FlexWidget>,
     ];
   }
