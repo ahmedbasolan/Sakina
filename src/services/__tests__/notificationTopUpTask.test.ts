@@ -38,6 +38,12 @@ jest.mock('../prayerTimesService', () => {
   return { __esModule: true, default: { getInstance: () => instance }, __instance: instance };
 });
 
+// The real one opens SQLite and retries on timers; the calendar test fakes
+// timers, so it only passed after another test had loaded preferences.
+jest.mock('../preferencesService', () => ({
+  PreferencesService: { getInstance: () => ({ initialize: jest.fn().mockResolvedValue({}) }) },
+}));
+
 jest.mock('../locationStorage', () => ({
   getUserLocation: jest.fn(),
 }));

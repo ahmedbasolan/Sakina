@@ -76,8 +76,13 @@ export async function loadWidgetTimings(now: Date = new Date()): Promise<WidgetT
     const today = (await prayerService.getTimingsByCity('Dubai', 'UAE')).timings;
     return { weekly: toWeeklyTimings(today), realDays: 0, located: false };
   }
+  // The same fallbacks Home uses for what it shows (`useHomeData`): a GPS save
+  // whose reverse geocode failed stores country ''. Without this the alerts
+  // would use a different calculation method than the times on screen.
+  const city = saved.city || 'Dubai';
+  const country = saved.country || 'UAE';
   if (saved.latitude !== undefined && saved.longitude !== undefined) {
-    const weekly = prayerService.getWeeklyLocalTimings(saved.latitude, saved.longitude, saved.country);
+    const weekly = prayerService.getWeeklyLocalTimings(saved.latitude, saved.longitude, country);
     return { weekly, realDays: weekly.length, located: true };
   }
 
@@ -89,7 +94,7 @@ export async function loadWidgetTimings(now: Date = new Date()): Promise<WidgetT
   for (const key of months) {
     try {
       const [y, m] = key.split('-').map(Number);
-      for (const day of await prayerService.getCalendarByCity(saved.city, saved.country, y, m)) {
+      for (const day of await prayerService.getCalendarByCity(city, country, y, m)) {
         byDate.set(day.date, day.timings);
       }
     } catch {
@@ -104,6 +109,6 @@ export async function loadWidgetTimings(now: Date = new Date()): Promise<WidgetT
   }
   if (real.length > 0) return { weekly: toWeeklyTimings(real), realDays: real.length, located: true };
 
-  const today = (await prayerService.getTimingsByCity(saved.city, saved.country)).timings;
+  const today = (await prayerService.getTimingsByCity(city, country)).timings;
   return { weekly: toWeeklyTimings(today), realDays: 0, located: true };
 }

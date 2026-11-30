@@ -162,6 +162,21 @@ describe('loadSchedulingTimings', () => {
     }
   });
 
+  // Review 2026-11-30: LocationCompass saves country '' when reverse geocoding
+  // returns nothing. Home shows times for `country || 'UAE'`; the alerts must
+  // use the same method, or Fajr and Isha differ between screen and alert.
+  it('a blank saved country uses the same fallback as Home', async () => {
+    getUserLocation.mockResolvedValue({ city: '', country: '', latitude: 25.2, longitude: 55.3 });
+    mockService.getWeeklyLocalTimings.mockReturnValue(Array(7).fill(timings('05:00')));
+    await loadSchedulingTimings();
+    expect(mockService.getWeeklyLocalTimings).toHaveBeenCalledWith(25.2, 55.3, 'UAE');
+
+    getUserLocation.mockResolvedValue({ city: '', country: '' });
+    mockService.getCalendarByCity.mockResolvedValue([]);
+    await loadSchedulingTimings();
+    expect(mockService.getCalendarByCity).toHaveBeenCalledWith('Dubai', 'UAE', expect.any(Number), expect.any(Number));
+  });
+
   it('no saved location keeps Dubai', async () => {
     getUserLocation.mockResolvedValue(null);
     expect(await loadSchedulingTimings()).toEqual(Array(7).fill(timings('05:00')));
