@@ -3,7 +3,7 @@
  * 2026-11-27-android-prayer-widget-design.md, "Data: Timeline").
  */
 import { buildSchedule } from '../../liveActivity/prayerSchedule';
-import { buildPrayerSnapshot, lockedPrayerSnapshot, prayerEntryAt, PRAYER_COPY, PRAYER_URLS, type PrayerSnapshot } from '../prayerTimeline';
+import { buildPrayerSnapshot, lineFill, lockedPrayerSnapshot, prayerEntryAt, PRAYER_COPY, PRAYER_URLS, type PrayerSnapshot, type PrayerWidgetState } from '../prayerTimeline';
 
 const T = { Fajr: '05:01', Sunrise: '06:20', Dhuhr: '12:08', Asr: '15:22', Maghrib: '17:44', Isha: '19:01' };
 const week = Array(7).fill(T);
@@ -18,10 +18,25 @@ const build = (over: Partial<Parameters<typeof buildPrayerSnapshot>[0]> = {}) =>
 
 describe('buildPrayerSnapshot', () => {
   it('first entry starts now and shows the first prayer after now', () => {
+    const dhuhr = schedule.find((p) => p.name === 'Dhuhr')!;
+    const asr = schedule.find((p) => p.name === 'Asr')!;
     expect(build().entries[0]).toEqual({
       at: NOW,
-      state: { kind: 'prayer', name: 'Asr', time: '15:22', asrShadow: 1, url: 'sakina://prayer-times' },
+      state: { kind: 'prayer', name: 'Asr', time: '15:22', asrShadow: 1, url: 'sakina://prayer-times', from: dhuhr.at, at: asr.at },
     });
+  });
+
+  // 2026-11-30: the line under the next prayer fills from the previous prayer.
+  it('prayer rows carry the previous and next prayer', () => {
+    const asr = schedule.find((p) => p.name === 'Asr')!;
+    const maghrib = schedule.find((p) => p.name === 'Maghrib')!;
+    const entry = build().entries.find((e) => e.at === asr.at)!;
+    expect(entry.state).toMatchObject({ name: 'Maghrib', from: asr.at, at: maghrib.at });
+  });
+
+  it('the first prayer after the write has no previous before the schedule starts', () => {
+    const fajr = schedule[0];
+    expect(build({ nowSec: fajr.at - 600 }).entries[0].state).toMatchObject({ name: 'Fajr', from: null, at: fajr.at });
   });
 
   it('each prayer starts the next one', () => {
@@ -116,5 +131,34 @@ describe('prayerEntryAt', () => {
     expect(prayerEntryAt(null, NOW)).toEqual(noTimes);
     expect(prayerEntryAt({ ...snapshot, version: 2 } as unknown as PrayerSnapshot, NOW)).toEqual(noTimes);
     expect(prayerEntryAt({ version: 1 } as unknown as PrayerSnapshot, NOW)).toEqual(noTimes);
+  });
+});
+
+describe('lineFill', () => {
+  const row = (from: number | null | undefined, at: number | undefined): PrayerWidgetState =>
+    ({ kind: 'prayer', name: 'Asr', time: '15:22', asrShadow: 1, url: PRAYER_URLS.prayer, from, at }) as PrayerWidgetState;
+
+  it('fills from the previous prayer to the next', () => {
+    expect(lineFill(row(1000, 2000), 1000)).toBe(0);
+    expect(lineFill(row(1000, 2000), 1500)).toBe(0.5);
+    expect(lineFill(row(1000, 2000), 2000)).toBe(1);
+  });
+
+  it('fill is clamped to 0–1', () => {
+    expect(lineFill(row(1000, 2000), 500)).toBe(0);
+    expect(lineFill(row(1000, 2000), 2600)).toBe(1);
+    expect(lineFill(row(2000, 2000), 2000)).toBe(0);
+  });
+
+  it('no previous prayer is an empty bar', () => {
+    expect(lineFill(row(null, 2000), 1500)).toBe(0);
+  });
+
+  it('old rows draw an empty bar', () => {
+    expect(lineFill(row(undefined, undefined), 1500)).toBe(0);
+  });
+
+  it('messages have no fill', () => {
+    expect(lineFill({ kind: 'noTimes', text: PRAYER_COPY.noTimes }, 1500)).toBe(0);
   });
 });

@@ -30,7 +30,20 @@ export const PRAYER_URLS = {
 } as const;
 
 export type PrayerWidgetState =
-  | { kind: 'prayer'; name: Salah; time: string; asrShadow: 1 | 2; url: string }
+  | {
+      kind: 'prayer';
+      name: Salah;
+      time: string;
+      asrShadow: 1 | 2;
+      url: string;
+      /**
+       * The previous prayer and this one, epoch seconds, for the line under the
+       * time (`lineFill`). `from` is null when the previous prayer is not in the
+       * stored days. Both are absent on rows stored before 2026-11-30.
+       */
+      from?: number | null;
+      at?: number;
+    }
   | { kind: 'locked'; kicker: string; text: string; url: string }
   | { kind: 'noTimes'; text: string }
   | { kind: 'noLocation'; text: string };
@@ -71,17 +84,35 @@ export function buildPrayerSnapshot(input: {
   const ahead = schedule.filter((p) => p.at > nowSec);
   if (ahead.length === 0) return { version: 1, entries: [{ at: nowSec, state: NO_TIMES }] };
 
-  const show = (p: ScheduledPrayer): PrayerWidgetState => ({
+  const show = (p: ScheduledPrayer, from: number | null): PrayerWidgetState => ({
     kind: 'prayer',
     name: p.name,
     time: formatPrayerTime(wallClock(p.at, timeZone), timeFormat),
     asrShadow,
     url: PRAYER_URLS.prayer,
+    from,
+    at: p.at,
   });
-  const entries: PrayerSnapshot['entries'] = [{ at: nowSec, state: show(ahead[0]) }];
-  for (let i = 0; i < ahead.length - 1; i++) entries.push({ at: ahead[i].at, state: show(ahead[i + 1]) });
+  const before = schedule.filter((p) => p.at <= nowSec);
+  const entries: PrayerSnapshot['entries'] = [
+    { at: nowSec, state: show(ahead[0], before.length > 0 ? before[before.length - 1].at : null) },
+  ];
+  for (let i = 0; i < ahead.length - 1; i++) entries.push({ at: ahead[i].at, state: show(ahead[i + 1], ahead[i].at) });
   entries.push({ at: ahead[ahead.length - 1].at, state: NO_TIMES });
   return { version: 1, entries };
+}
+
+/**
+ * How full the line under the next prayer is when drawn at `nowSec`: from the
+ * previous prayer (0) to this one (1). Empty when the previous prayer is not
+ * known, on rows stored before the line existed, and on messages. The same
+ * rule as the iPhone card's line (`PrayerClock.progressRange`).
+ */
+export function lineFill(state: PrayerWidgetState, nowSec: number): number {
+  if (state.kind !== 'prayer') return 0;
+  const { from, at } = state;
+  if (from == null || at == null || !(from < at)) return 0;
+  return Math.min(1, Math.max(0, (nowSec - from) / (at - from)));
 }
 
 export function lockedPrayerSnapshot(): PrayerSnapshot {

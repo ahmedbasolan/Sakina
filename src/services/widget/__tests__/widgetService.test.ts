@@ -545,7 +545,7 @@ describe('WidgetService', () => {
       mockPlaced.value = false;
       await service.setTimings(WEEK, { realDays: 7, located: true });
       expect(mockNative.writeWidgetSnapshot).not.toHaveBeenCalled();
-      expect(stateNow()).toEqual({ kind: 'prayer', name: 'Dhuhr', time: '12:08', asrShadow: 1, url: 'sakina://prayer-times' });
+      expect(stateNow()).toMatchObject({ kind: 'prayer', name: 'Dhuhr', time: '12:08', asrShadow: 1, url: 'sakina://prayer-times' });
     });
 
     it('Your path only: writes Your path, not the prayer timeline', async () => {
