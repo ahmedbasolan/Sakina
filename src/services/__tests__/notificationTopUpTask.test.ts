@@ -33,6 +33,7 @@ jest.mock('../prayerTimesService', () => {
   const instance = {
     getTimingsByCity: jest.fn(),
     getWeeklyLocalTimings: jest.fn(),
+    getCalendarByCity: jest.fn(),
   };
   return { __esModule: true, default: { getInstance: () => instance }, __instance: instance };
 });
@@ -137,8 +138,34 @@ describe('topUpScheduledNotifications', () => {
     expect(ran).toBe(true);
     expect(mockPrayerInstance.getTimingsByCity).toHaveBeenCalledWith('Dubai', 'UAE');
     expect(mockPrayerInstance.getWeeklyLocalTimings).not.toHaveBeenCalled();
-    expect(mockNotificationInstance.scheduleSpiritualReminders).toHaveBeenCalledWith(TIMINGS);
-    expect(mockNotificationInstance.scheduleMoodCheckinNotifications).toHaveBeenCalledWith(TIMINGS);
+    // No location: Dubai's one day, repeated across the week, as before.
+    expect(mockNotificationInstance.scheduleSpiritualReminders).toHaveBeenCalledWith(Array(7).fill(TIMINGS));
+    expect(mockNotificationInstance.scheduleMoodCheckinNotifications).toHaveBeenCalledWith(Array(7).fill(TIMINGS));
+  });
+
+  // 2026-11-30 (Ahmed: "both, card and notifications"): a typed city gets each
+  // day's own times from the calendar, not day one copied across the week.
+  it('top-up schedules the real calendar days', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 20, 3, 0), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      mockGetUserLocation.mockResolvedValue({ city: 'London', country: 'UK' });
+      mockPrayerInstance.getCalendarByCity.mockResolvedValue(
+        Array.from({ length: 30 }, (_, i) => ({
+          date: `2026-11-${String(i + 1).padStart(2, '0')}`,
+          timings: { ...TIMINGS, Fajr: `05:${String(i + 1).padStart(2, '0')}` },
+        })),
+      );
+
+      await topUpScheduledNotifications();
+
+      const [prayerWeek] = mockNotificationInstance.schedulePrayerNotifications.mock.calls[0];
+      expect(prayerWeek.map((d: { Fajr: string }) => d.Fajr)).toEqual(['05:20', '05:21', '05:22', '05:23', '05:24', '05:25', '05:26']);
+      const [cardWeek] = mockLiveActivityInstance.sync.mock.calls[0];
+      expect(cardWeek).toEqual(prayerWeek);
+      expect(mockPrayerInstance.getTimingsByCity).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('does nothing without notification permission (never prompts headless)', async () => {

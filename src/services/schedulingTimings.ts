@@ -1,8 +1,7 @@
 /**
  * The saved location's prayer timings, in the shape the schedulers take, plus
- * the saved clock format. Shared by everything that has to schedule from the
- * saved location with no screen to read it from: the background top-up task
- * and the Live Activity switch.
+ * the saved clock format. Shared by Home, the background top-up task, the Live
+ * Activity switch and the Home Screen widgets, so they all use one week.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PrayerTimesService from './prayerTimesService';
@@ -15,21 +14,16 @@ import { toWeeklyTimings } from '../utils/weeklyTimings';
 type TimeFormat = '12h' | '24h';
 
 /**
- * GPS path: per-day timings for the whole week, computed on-device — no
- * network at all, and each of the 7 scheduled days gets its own day's times.
- * City path (no coordinates on file): one day's timings from the (cached,
- * retried) API; callers repeat it across the week (`toWeeklyTimings`).
- * `!== undefined`, not truthiness — a coordinate of exactly 0 is valid.
+ * The week the prayer card and the notifications are scheduled from: the same
+ * seven days the widgets use (`loadWidgetTimings`, 2026-11-30, Ahmed: "both,
+ * card and notifications"). GPS: seven days computed on-device, no network.
+ * City: each day's own times from the cached calendar month, never day one
+ * copied across the week; filled with the last real day only if next month
+ * could not be fetched. No saved location: Dubai's day, as before (only the
+ * widget asks for a location).
  */
-export async function loadSchedulingTimings(): Promise<PrayerTimings | PrayerTimings[]> {
-  const prayerService = PrayerTimesService.getInstance();
-  const savedLocation = await getUserLocation();
-  const city = savedLocation?.city || 'Dubai';
-  const country = savedLocation?.country || 'UAE';
-
-  return savedLocation?.latitude !== undefined && savedLocation?.longitude !== undefined
-    ? prayerService.getWeeklyLocalTimings(savedLocation.latitude, savedLocation.longitude, country)
-    : (await prayerService.getTimingsByCity(city, country)).timings;
+export async function loadSchedulingTimings(): Promise<PrayerTimings[]> {
+  return (await loadWidgetTimings()).weekly;
 }
 
 /** The clock format AppContext persists, for callers with no React context. */

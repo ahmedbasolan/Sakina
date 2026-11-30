@@ -4,7 +4,7 @@
  * "Decided by Ahmed, 2026-11-29"). The prayer widget prints the time, so only
  * dated days count as real; "Your path" keeps getting a padded week.
  */
-import { loadWidgetTimings } from '../schedulingTimings';
+import { loadSchedulingTimings, loadWidgetTimings } from '../schedulingTimings';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(() => Promise.resolve(null)) }));
 jest.mock('../locationStorage', () => ({ getUserLocation: jest.fn() }));
@@ -143,5 +143,28 @@ describe('loadWidgetTimings', () => {
     expect(result.realDays).toBe(0);
     expect(result.located).toBe(true);
     expect(result.weekly).toEqual(Array(7).fill(timings('05:00')));
+  });
+});
+
+// 2026-11-30: the prayer card and notifications schedule from this, so they
+// get the same real week as the widgets.
+describe('loadSchedulingTimings', () => {
+  it('city users get the real calendar week', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 20, 10, 0), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      getUserLocation.mockResolvedValue(CITY);
+      mockService.getCalendarByCity.mockResolvedValue(month(2026, 11, 30));
+      const week = await loadSchedulingTimings();
+      expect(week).toHaveLength(7);
+      expect(week).toEqual(Array.from({ length: 7 }, (_, i) => timings(`05:${20 + i}`)));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('no saved location keeps Dubai', async () => {
+    getUserLocation.mockResolvedValue(null);
+    expect(await loadSchedulingTimings()).toEqual(Array(7).fill(timings('05:00')));
+    expect(mockService.getTimingsByCity).toHaveBeenCalledWith('Dubai', 'UAE');
   });
 });

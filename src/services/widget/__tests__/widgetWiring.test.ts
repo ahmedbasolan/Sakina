@@ -39,6 +39,20 @@ describe('the app keeps the widget current', () => {
     expect(read(file)).toContain(call);
   });
 
+  // 2026-11-30: the prayer card and notifications use the same real week as
+  // the widgets. Home must not build its own copied week for them.
+  it('Home schedules from loadSchedulingTimings', () => {
+    const home = read('src/hooks/useHomeData.ts');
+    expect(home).toContain('await loadSchedulingTimings()');
+    expect(home).not.toMatch(/getWeeklyLocalTimings\(lat, lon, country\)\s*\r?\n?\s*:\s*data\.timings;/);
+  });
+
+  it('Home falls back to the day it fetched', () => {
+    const home = read('src/hooks/useHomeData.ts').replace(/\r\n/g, '\n');
+    expect(home).toMatch(/const fetchedDay: PrayerTimings = data\.timings;/);
+    expect(home).toMatch(/await loadSchedulingTimings\(\)[\s\S]{0,400}catch[\s\S]{0,500}fetchedDay/);
+  });
+
   it('no writer hands the widget a copied week any more', () => {
     for (const file of ['src/hooks/useHomeData.ts', 'src/services/notificationTopUpTask.ts']) {
       expect([file, read(file).includes('WidgetService.getInstance().setTimings(')]).toEqual([file, false]);
