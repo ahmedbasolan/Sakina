@@ -60,7 +60,7 @@ const words = `
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S * SCALE}" height="${S * SCALE}" viewBox="0 0 ${S} ${S}">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b2038"/><stop offset="1" stop-color="#1c3a5c"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a76ad"/><stop offset="1" stop-color="#9cc4e2"/></linearGradient>
     <clipPath id="clip"><rect width="${S}" height="${S}" rx="24"/></clipPath>
   </defs>
   <g clip-path="url(#clip)">${scene}${words}

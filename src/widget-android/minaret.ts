@@ -31,8 +31,10 @@ const NOON_SHADOW = 0.25;
 type Sky = 'Fajr' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha';
 const SKIES: Record<Sky, Array<[number, string]>> = {
   Fajr: [[0, '#04080f'], [0.72, '#0c1830'], [1, '#2a3550']],
-  Dhuhr: [[0, '#0b2038'], [1, '#1c3a5c']],
-  Asr: [[0, '#0b1d35'], [1, '#263f5c']],
+  // Daytime ("B · Bright day", Ahmed 2026-11-30: the earlier navy skies "feel
+  // like it is still night time"). The words sit on the dark ground strip.
+  Dhuhr: [[0, '#3a76ad'], [1, '#9cc4e2']],
+  Asr: [[0, '#3c6c98'], [0.65, '#8fb0c8'], [1, '#e0c393']],
   Maghrib: [[0, '#08111f'], [0.65, '#1c2236'], [1, '#5a3a2a']],
   Isha: [[0, '#03070d'], [1, '#0a1628']],
 };

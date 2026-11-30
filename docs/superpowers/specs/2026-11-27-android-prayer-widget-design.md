@@ -66,6 +66,11 @@ prayer's name (left) and its time in gold (right). Nothing else.
 | Asr until Maghrib | Maghrib | Dusk; the sun half below the western horizon | Running off the left edge, fading |
 | Maghrib until Isha | Isha | Night, more stars, no sun | None |
 
+The two day skies were first drawn in deep navy and read as night. On 2026-11-30
+Ahmed picked **"B · Bright day"**: Dhuhr `#3a76ad` → `#9cc4e2`, and Asr `#3c6c98` →
+`#8fb0c8` → `#e0c393`, a warm hint low in the afternoon sky
+(`2026-11-30-city-times-and-day-sky-design.md`).
+
 - **The scene is the sky of the coming prayer, not the sky outside.** At 13:00
   the widget already shows the low western sun of Asr. That is the idea of the
   design (the picture says when the next prayer comes), and it is decided, not

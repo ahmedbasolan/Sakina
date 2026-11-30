@@ -92,6 +92,23 @@ describe('minaretSvg', () => {
     }
   });
 
+  // 2026-11-30, Ahmed: the old Dhuhr/Asr skies "feel like it is still night
+  // time"; he picked "B · Bright day".
+  it('Dhuhr and Asr are daytime skies', () => {
+    const dhuhr = minaretSvg(prayer('Dhuhr'), SAMSUNG);
+    for (const c of ['#3a76ad', '#9cc4e2']) expect(dhuhr).toContain(`stop-color="${c}"`);
+    const asr = minaretSvg(prayer('Asr'), SAMSUNG);
+    for (const c of ['#3c6c98', '#8fb0c8', '#e0c393']) expect(asr).toContain(`stop-color="${c}"`);
+    expect(minaretSvg(prayer('Isha'), SAMSUNG)).toContain('stop-color="#03070d"');
+  });
+
+  it("the picker preview uses the widget's Dhuhr sky", () => {
+    const fs = jest.requireActual<typeof import('fs')>('fs');
+    const path = jest.requireActual<typeof import('path')>('path');
+    const script = fs.readFileSync(path.resolve(__dirname, '../../../scripts/build-android-prayer-widget-preview.mjs'), 'utf8');
+    for (const c of ['#3a76ad', '#9cc4e2']) expect(script).toContain(`stop-color="${c}"`);
+  });
+
   it('no gold in a message scene', () => {
     for (const state of MESSAGES) expect(minaretSvg(state, SAMSUNG)).not.toContain(GOLD);
   });
