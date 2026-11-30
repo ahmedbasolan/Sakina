@@ -265,9 +265,11 @@ struct BoardColumnView: View {
 }
 
 /// The thin line under the next prayer: fills from the previous prayer to this
-/// one, advanced by iOS with no pushes. A plain track when the previous prayer
-/// is unknown — a line starting at an arbitrary moment would claim a progress
-/// it does not know.
+/// one, advanced by iOS with no pushes. Empty when the previous prayer is
+/// unknown — a line starting at an arbitrary moment would claim a progress it
+/// does not know. Both cases are Apple's linear bar, so the line looks the same
+/// on every prayer (2026-11-30; it used to fall back to a separate capsule).
+/// The Android widget draws a still copy of this bar (SakinaPrayerWidget.tsx).
 struct NextPrayerLine: View {
   let state: SakinaPrayerAttributes.ContentState
 
@@ -281,7 +283,9 @@ struct NextPrayerLine: View {
       .progressViewStyle(.linear)
       .tint(Palette.gold)
     } else {
-      Capsule().fill(Palette.track)
+      ProgressView(value: 0)
+        .progressViewStyle(.linear)
+        .tint(Palette.gold)
     }
   }
 }
