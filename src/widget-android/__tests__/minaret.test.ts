@@ -27,7 +27,12 @@ const INK = '#040810';
 const lines = (svg: string) =>
   [...svg.matchAll(/<line ([^>]*)\/>/g)].map((m) => {
     const a = (k: string) => Number(new RegExp(`${k}="([^"]+)"`).exec(m[1])?.[1]);
-    return { x1: a('x1'), y1: a('y1'), x2: a('x2'), y2: a('y2'), gold: m[1].includes(GOLD) };
+    return {
+      x1: a('x1'), y1: a('y1'), x2: a('x2'), y2: a('y2'),
+      gold: m[1].includes(GOLD),
+      // The minaret's shadow: a faint cream ground mark (2026-11-30, "B · Faint shadow").
+      shadow: m[1].includes('stroke="#F5EDE3" stroke-opacity="0.3"'),
+    };
   });
 
 describe('minaretSvg', () => {
@@ -52,8 +57,8 @@ describe('minaretSvg', () => {
   });
 
   it('standard Asr ends in a tick; Hanafi runs off the edge', () => {
-    const goldRules = (svg: string) => lines(svg).filter((l) => l.gold && l.y1 === l.y2);
-    const ticks = (svg: string) => lines(svg).filter((l) => l.gold && l.x1 === l.x2);
+    const goldRules = (svg: string) => lines(svg).filter((l) => l.shadow && l.y1 === l.y2);
+    const ticks = (svg: string) => lines(svg).filter((l) => l.shadow && l.x1 === l.x2);
 
     const standard = minaretSvg(prayer('Asr', 1), SAMSUNG);
     const [rule] = goldRules(standard);
@@ -69,7 +74,7 @@ describe('minaretSvg', () => {
   it('the Hanafi shadow is one minaret length longer where both fit', () => {
     const wide: WidgetBox = { width: 320, height: 180 };
     const length = (s: 1 | 2) => {
-      const [rule] = lines(minaretSvg(prayer('Asr', s), wide)).filter((l) => l.gold && l.y1 === l.y2);
+      const [rule] = lines(minaretSvg(prayer('Asr', s), wide)).filter((l) => l.shadow && l.y1 === l.y2);
       return rule.x1 - rule.x2;
     };
     // Noon shadow 0.25 + 1 (standard) or + 2 (Hanafi) minaret heights.
@@ -78,9 +83,25 @@ describe('minaretSvg', () => {
 
   it('Dhuhr marks a short noon shadow without a tick', () => {
     const svg = minaretSvg(prayer('Dhuhr'), SAMSUNG);
-    const gold = lines(svg).filter((l) => l.gold);
-    expect(gold).toHaveLength(1);
-    expect(gold[0].x1 - gold[0].x2).toBeGreaterThan(0);
+    const shadow = lines(svg).filter((l) => l.shadow);
+    expect(shadow).toHaveLength(1);
+    expect(shadow[0].x1 - shadow[0].x2).toBeGreaterThan(0);
+  });
+
+  // 2026-11-30, Ahmed: "there are 2 progress bar now. one below the mosque and
+  // pillar". He chose "B · Faint shadow": the bar under the time is the only
+  // gold line; the shadow and Fajr's first light are faint marks on the ground.
+  it('the bar is the only gold line: the scene draws no gold line', () => {
+    for (const name of NAMES) {
+      for (const s of [1, 2] as const) {
+        const svg = minaretSvg(prayer(name, s), SAMSUNG);
+        expect([name, s, lines(svg).filter((l) => l.gold).length]).toEqual([name, s, 0]);
+      }
+    }
+    // Maghrib's shadow is a fading rect, not a line: its gradient is faint cream too.
+    const maghrib = minaretSvg(prayer('Maghrib'), SAMSUNG);
+    expect(maghrib).toContain('stop-color="#F5EDE3" stop-opacity="0.3"');
+    expect(maghrib).not.toContain('stop-color="#D4AF37" stop-opacity="0.9"');
   });
 
   it('no sun before Fajr or Isha', () => {

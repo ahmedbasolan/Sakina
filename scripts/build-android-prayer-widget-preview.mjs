@@ -51,12 +51,17 @@ const scene = `
   <line x1="${x(0)}" y1="${y(60)}" x2="${x(0)}" y2="${y(66)}" stroke="${INK}" stroke-width="1"/>
   <path d="M${x(-5)} ${HZ} L${x(-5)} ${y(40)} L${x(-8)} ${y(40)} L${x(-8)} ${y(44)} L${x(8)} ${y(44)} L${x(8)} ${y(40)} L${x(5)} ${y(40)} L${x(5)} ${HZ} Z M${x(-3.5)} ${y(44)} L${x(-3.5)} ${y(52)} L${x(3.5)} ${y(52)} L${x(3.5)} ${y(44)} Z M${x(-4)} ${y(52)} Q${x(0)} ${y(62)} ${x(4)} ${y(52)} Z" fill="${INK}"/>
   <path d="M${x(-26)} ${HZ} L${x(-26)} ${y(10)} Q${x(-16)} ${y(24)} ${x(-6)} ${y(10)} L${x(-6)} ${HZ} Z" fill="${INK}"/>
-  <line x1="${f(bx)}" y1="${HZ + 3}" x2="${f(bx - NOON_SHADOW * mh)}" y2="${HZ + 3}" stroke="${GOLD}" stroke-width="1.2"/>`;
+  <line x1="${f(bx)}" y1="${HZ + 3}" x2="${f(bx - NOON_SHADOW * mh)}" y2="${HZ + 3}" stroke="${CREAM}" stroke-opacity="0.3" stroke-width="1.2"/>`;
 
-// The words, as SakinaPrayerWidget lays them out from 140 dp: name 21, time 17, one line.
+// The words, as SakinaPrayerWidget lays them out from 140 dp: name 21, time 17,
+// one line, and under them the next-prayer bar (30 × 3 dp, the only gold line),
+// shown part-filled.
+const BAR_Y = S - 14 - 3;
 const words = `
-  <text x="14" y="${S - 18}" font-family="Georgia, 'Noto Serif', serif" font-size="21" fill="${CREAM}">Dhuhr</text>
-  <text x="${S - 14}" y="${S - 18}" text-anchor="end" font-family="Georgia, 'Noto Serif', serif" font-size="17" fill="${GOLD}">12:08</text>`;
+  <text x="14" y="${BAR_Y - 7}" font-family="Georgia, 'Noto Serif', serif" font-size="21" fill="${CREAM}">Dhuhr</text>
+  <text x="${S - 14}" y="${BAR_Y - 7}" text-anchor="end" font-family="Georgia, 'Noto Serif', serif" font-size="17" fill="${GOLD}">12:08</text>
+  <rect x="${S - 14 - 30}" y="${BAR_Y}" width="30" height="3" rx="1.5" fill="${CREAM}" fill-opacity="0.14"/>
+  <rect x="${S - 14 - 30}" y="${BAR_Y}" width="17" height="3" rx="1.5" fill="${GOLD}"/>`;
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S * SCALE}" height="${S * SCALE}" viewBox="0 0 ${S} ${S}">
   <defs>

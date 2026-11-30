@@ -45,6 +45,16 @@ Nothing else on the card changes.
   The snapshot stays version 1.
 - The minaret's shadow stays in the scene above, unchanged.
 
+## Decided after the build: one gold line (2026-11-30)
+
+On the Android preview Ahmed saw "2 progress bar now. one below the mosque and
+pillar": the minaret's gold shadow beside the new bar. From three drawn options
+(`docs/superpowers/previews/live-activity/shadow-options.png`) he picked
+**"B · Faint shadow"**. The shadow (Dhuhr, Asr with its tick, Maghrib's fade) and
+Fajr's first-light edge are now faint cream marks on the ground (cream at 30%),
+and the bar under the time is the only gold line. The sun and the time stay gold.
+The Asr shadow still shows the standard or Hanafi length.
+
 ## Approaches
 
 1. **Android copies the iPhone bar (chosen).** iPhone keeps its smooth fill;

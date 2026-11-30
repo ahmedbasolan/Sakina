@@ -25,6 +25,9 @@ const INK = '#040810';
 const GROUND = '#050a13';
 /** The mockup's reference size; the scene scales from it. */
 const REF = { width: 164, height: 180 } as const;
+/** The faint ground marks (the shadow, Fajr's first-light edge): cream at 30%. */
+const SHADOW_OPACITY = 0.3;
+const SHADOW_STROKE = `stroke="${CREAM}" stroke-opacity="${SHADOW_OPACITY}"`;
 /** The noon shadow, in minaret heights (illustrative). */
 const NOON_SHADOW = 0.25;
 
@@ -95,9 +98,12 @@ export function minaretSvg(state: PrayerWidgetState, box: WidgetBox): string {
       `<circle cx="${f(sx)}" cy="${f(sy)}" r="${f(5.5 * k)}" fill="${GOLD}"/>`;
   }
 
+  // The shadow is a faint cream mark on the ground, not gold (2026-11-30,
+  // Ahmed: a gold shadow beside the next-prayer bar read as "2 progress bar";
+  // he chose "B · Faint shadow"). The bar under the time is the only gold line.
   const rule = (x1: number, x2: number, tick: boolean) =>
-    `<line x1="${f(x1)}" y1="${HZ + 3}" x2="${f(x2)}" y2="${HZ + 3}" stroke="${GOLD}" stroke-width="1.2"/>` +
-    (tick ? `<line x1="${f(x2)}" y1="${HZ}" x2="${f(x2)}" y2="${HZ + 6}" stroke="${GOLD}" stroke-width="1"/>` : '');
+    `<line x1="${f(x1)}" y1="${HZ + 3}" x2="${f(x2)}" y2="${HZ + 3}" ${SHADOW_STROKE} stroke-width="1.2"/>` +
+    (tick ? `<line x1="${f(x2)}" y1="${HZ}" x2="${f(x2)}" y2="${HZ + 6}" ${SHADOW_STROKE} stroke-width="1"/>` : '');
 
   let shadow = '';
   let dawn = '';
@@ -109,14 +115,14 @@ export function minaretSvg(state: PrayerWidgetState, box: WidgetBox): string {
       shadow = end >= 2 ? rule(bx, end, true) : rule(bx, 0, false);
     }
     if (sky === 'Maghrib') {
-      defs.push(linearGradient('dusk', [[0, GOLD, 0], [1, GOLD, 0.9]], true));
+      defs.push(linearGradient('dusk', [[0, CREAM, 0], [1, CREAM, SHADOW_OPACITY]], true));
       shadow = `<rect x="0" y="${HZ + 2.4}" width="${bx}" height="1.2" fill="url(#dusk)"/>`;
     }
     if (sky === 'Fajr') {
       defs.push(linearGradient('dawn', [[0, GOLD, 0], [1, GOLD, 0.28]]));
       dawn =
         `<rect x="0" y="${f(HZ - 14 * k)}" width="${f(w * 0.58)}" height="${f(14 * k)}" fill="url(#dawn)"/>` +
-        `<line x1="0" y1="${f(HZ - 0.6)}" x2="${f(w * 0.5)}" y2="${f(HZ - 0.6)}" stroke="${GOLD}" stroke-opacity="0.7" stroke-width="1.1"/>`;
+        `<line x1="0" y1="${f(HZ - 0.6)}" x2="${f(w * 0.5)}" y2="${f(HZ - 0.6)}" ${SHADOW_STROKE} stroke-width="1.1"/>`;
     }
   }
 
