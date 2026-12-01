@@ -58,6 +58,19 @@ DRAWN from the card's and widget's own layout, not captured (no TestFlight build
 was installed): replace them with real captures once 1.6 is on a phone. iPhone
 only; the iPad set is unchanged (iPad has no prayer card).
 
+Entered 2026-12-01 in the "iPhone with Face ID (large display)" slot (1284x2778),
+which the required medium slot scales from. Apple allows 10, so **BEGIN was
+dropped**. Order: PRAY, GLANCE, FIND, UNDERSTAND, EASE, GROW, KEEP, BUILD, SAVE,
+READ (checked by file name after upload).
+
+### Entered in App Store Connect 2026-12-01
+Version 1.6 created; promo text, description, keywords and What's New saved and
+re-read after reload, all four matching this file by SHA-1; build 18 (1.6.0)
+attached; App Review notes gained a "NEW IN 1.6" section (how to switch on the
+prayer card and add the widget); App Privacy published (Device ID linked, App
+Functionality, not tracking; Coarse Location now linked). **Submit for Review is
+Ahmed's.**
+
 ### Privacy — updated 2026-12-01 for the prayer card
 The prayer card sends our server a random device ID made by Sakina, the RevenueCat
 user ID, the time zone, the week's prayer times and Apple's push codes. Policy:
