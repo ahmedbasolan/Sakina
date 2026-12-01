@@ -400,10 +400,18 @@ describe('getCalendarByCity', () => {
   });
 
   it('serves a cached month without the network', async () => {
-    mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('27-11-2026', '05:17')] } });
-    await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
-    await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
-    expect(mockedAxios.get).toHaveBeenCalledTimes(1);
+    // Pinned to November: from December the clean-up rightly drops "last
+    // month", and this test failed on 2026-12-01 for exactly that reason.
+    jest.useFakeTimers({ now: new Date(2026, 10, 20, 10, 0), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('27-11-2026', '05:17')] } });
+      await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
+      await new Promise((r) => setImmediate(r));
+      await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
+      expect(mockedAxios.get).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('throws when the month cannot be fetched (no stale fallback)', async () => {
