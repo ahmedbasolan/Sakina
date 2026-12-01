@@ -25,24 +25,16 @@ export interface PrayerTimings {
   Isha: string;
 }
 
-export type TimeFormat = '12h' | '24h';
+/** One dated day of a calendar month (`getCalendarByCity`). */
+export interface CalendarDay {
+  /** Local calendar date, YYYY-MM-DD. */
+  date: string;
+  timings: PrayerTimings;
+}
 
-/**
- * Formats a prayer time for display. Strips any trailing timezone suffix the
- * Aladhan API appends (e.g. "05:24 (BST)" → "05:24"), then renders in the
- * requested clock format ("19:07" for 24h, "7:07 PM" for 12h).
- */
-export const formatPrayerTime = (time?: string | null, format: TimeFormat = '24h'): string => {
-  const clean = (time ?? '').split(' ')[0]; // drop "(BST)" style suffix
-  if (format === '24h' || !clean.includes(':')) return clean;
-
-  const [hStr, m] = clean.split(':');
-  let h = parseInt(hStr, 10);
-  if (Number.isNaN(h)) return clean;
-  const period = h >= 12 ? 'PM' : 'AM';
-  h = h % 12 || 12;
-  return `${h}:${m} ${period}`;
-};
+// Lives in a dependency-free module so the Android widget's background task
+// can format times without loading this service.
+export { formatPrayerTime, type TimeFormat } from '../utils/prayerTimeFormat';
 
 /** Formats minutes-remaining into a compact "2h 15m" / "45m" countdown. */
 export const formatCountdown = (minutes: number): string => {
@@ -152,6 +144,7 @@ export interface PrayerTimesData {
 class PrayerTimesService {
   private static instance: PrayerTimesService;
   private readonly BASE_URL = 'https://api.aladhan.com/v1/timingsByCity';
+  private readonly CALENDAR_URL = 'https://api.aladhan.com/v1/calendarByCity';
 
   // Concurrent callers for the same city/method/day share one in-flight
   // fetch instead of each independently retrying. getCurrentPrayerContext
@@ -293,6 +286,70 @@ class PrayerTimesService {
 
       throw new Error(error.message || 'Network error fetching prayer times');
     }
+  }
+
+  /**
+   * One calendar month of dated prayer days for a city, with the same method
+   * and Asr school as `getTimingsByCity`. Used by the Home Screen prayer widget,
+   * which prints the time and so must never show a copied or stale day: unlike
+   * the daily lookup there is **no cross-day fallback** — a month that cannot be
+   * fetched (and is not cached) throws. Cached per month under
+   * `@prayer_calendar_…`, a prefix `pruneStaleTimingCaches` does not touch;
+   * earlier months of the same city/method/school are dropped on success.
+   */
+  public async getCalendarByCity(
+    city: string,
+    country: string,
+    year: number,
+    month: number,
+  ): Promise<CalendarDay[]> {
+    const method = getCalculationMethodForCountry(country);
+    const school = resolveAsrMadhab() === 'hanafi' ? 1 : 0;
+    const safeCity = city.replace(/[^a-zA-Z0-9-]/g, '_').slice(0, 50);
+    const safeCountry = country.replace(/[^a-zA-Z0-9-]/g, '_').slice(0, 10);
+    const prefix = `@prayer_calendar_${safeCity}_${safeCountry}_m${method}_s${school}_`;
+    const monthKey = `${year}-${String(month).padStart(2, '0')}`;
+    const cacheKey = `${prefix}${monthKey}`;
+
+    const cached = await AsyncStorage.getItem(cacheKey);
+    if (cached) return JSON.parse(cached) as CalendarDay[];
+
+    const url = `${this.CALENDAR_URL}/${year}/${month}`;
+    try {
+      const raw = await withRetry(
+        async () => {
+          const response = await axios.get(url, {
+            params: { city, country, method, school },
+            timeout: 5_000,
+          });
+          if (response.data.code === 200 && Array.isArray(response.data.data)) return response.data.data;
+          throw new Error(response.data.status || 'Failed to fetch the prayer calendar');
+        },
+        'PrayerTimesService.getCalendarByCity',
+        { maxRetries: 2, retryDelayMs: 500, maxDelayMs: 3000 },
+      );
+      const days: CalendarDay[] = (raw as { date: { gregorian: { date: string } }; timings: PrayerTimings }[]).map((d) => {
+        const [dd, mm, yyyy] = d.date.gregorian.date.split('-');
+        return { date: `${yyyy}-${mm}-${dd}`, timings: d.timings };
+      });
+      await AsyncStorage.setItem(cacheKey, JSON.stringify(days));
+      // Only months before the CURRENT one: at month end the widget's loader
+      // reads this month and then fetches the next, and must keep both.
+      const now = new Date();
+      const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      this.pruneEarlierCalendarMonths(prefix, currentMonthKey).catch(() => {});
+      return days;
+    } catch (error: any) {
+      logNetworkError(url, 'GET', error instanceof Error ? error : new Error(String(error)), { city, country });
+      throw new Error(error?.message || 'Network error fetching the prayer calendar');
+    }
+  }
+
+  /** Drops this city's cached calendar months before `monthKey` (YYYY-MM). Best effort. */
+  private async pruneEarlierCalendarMonths(prefix: string, monthKey: string): Promise<void> {
+    const keys = await AsyncStorage.getAllKeys();
+    const stale = keys.filter((k) => k.startsWith(prefix) && k.slice(prefix.length) < monthKey);
+    if (stale.length) await AsyncStorage.multiRemove(stale);
   }
 
   /**

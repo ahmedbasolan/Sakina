@@ -367,3 +367,85 @@ describe('PrayerTimesService Hijri budget', () => {
     expect(result.date.hijri.month.en).toBe('Muharram');
   });
 });
+
+describe('getCalendarByCity', () => {
+  let service: PrayerTimesService;
+  const day = (dmy: string, fajr: string) => ({
+    date: { gregorian: { date: dmy } },
+    timings: { Fajr: `${fajr} (+04)`, Sunrise: '06:30 (+04)', Dhuhr: '12:06 (+04)', Asr: '15:08 (+04)', Maghrib: '17:28 (+04)', Isha: '18:58 (+04)' },
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockedAxios.get.mockReset();
+    Object.keys(mockStore).forEach((k) => delete mockStore[k]);
+    (PrayerTimesService as any).instance = null;
+    service = PrayerTimesService.getInstance();
+  });
+
+  it('requests the calendar month with the same method and Asr school as the daily lookup', async () => {
+    mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('27-11-2026', '05:17')] } });
+    await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
+    expect(mockedAxios.get).toHaveBeenCalledWith(
+      'https://api.aladhan.com/v1/calendarByCity/2026/11',
+      expect.objectContaining({ params: expect.objectContaining({ city: 'Dubai', country: 'UAE', method: 8, school: 0 }) }),
+    );
+  });
+
+  it('returns dated days, YYYY-MM-DD', async () => {
+    mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('27-11-2026', '05:17')] } });
+    expect(await service.getCalendarByCity('Dubai', 'UAE', 2026, 11)).toEqual([
+      { date: '2026-11-27', timings: expect.objectContaining({ Fajr: '05:17 (+04)' }) },
+    ]);
+  });
+
+  it('serves a cached month without the network', async () => {
+    // Pinned to November: from December the clean-up rightly drops "last
+    // month", and this test failed on 2026-12-01 for exactly that reason.
+    jest.useFakeTimers({ now: new Date(2026, 10, 20, 10, 0), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('27-11-2026', '05:17')] } });
+      await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
+      await new Promise((r) => setImmediate(r));
+      await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
+      expect(mockedAxios.get).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('throws when the month cannot be fetched (no stale fallback)', async () => {
+    mockStore['@prayer_timings_Dubai_UAE_m8_s0_fallback'] = JSON.stringify({ timings: {} });
+    mockedAxios.get.mockRejectedValue(new Error('offline'));
+    await expect(service.getCalendarByCity('Dubai', 'UAE', 2026, 11)).rejects.toThrow();
+  });
+
+  // Review 2026-11-29: at month end the loader reads this month then fetches
+  // next month; pruning "everything before the fetched month" deleted this
+  // month, so the next offline refresh lost every real day.
+  it('fetching next month keeps this month', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 28, 10, 0), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-11'] = JSON.stringify([{ date: '2026-11-28', timings: {} }]);
+      mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('01-12-2026', '05:30')] } });
+      await service.getCalendarByCity('Dubai', 'UAE', 2026, 12);
+      await new Promise((r) => setImmediate(r));
+      expect(mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-11']).toBeDefined();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('drops earlier months of the same city once a month is fetched', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 20, 10, 0), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-10'] = '[]';
+    mockStore['@prayer_calendar_Paris_France_m3_s0_2026-10'] = '[]';
+    mockedAxios.get.mockResolvedValueOnce({ data: { code: 200, data: [day('27-11-2026', '05:17')] } });
+    await service.getCalendarByCity('Dubai', 'UAE', 2026, 11);
+    await new Promise((r) => setImmediate(r));
+    jest.useRealTimers();
+    expect(mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-10']).toBeUndefined();
+    expect(mockStore['@prayer_calendar_Paris_France_m3_s0_2026-10']).toBe('[]');
+    expect(mockStore['@prayer_calendar_Dubai_UAE_m8_s0_2026-11']).toBeDefined();
+  });
+});

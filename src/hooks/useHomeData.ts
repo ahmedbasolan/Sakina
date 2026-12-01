@@ -12,7 +12,7 @@
  *   • Content — active path, daily verse, last-open date, pull-to-refresh
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatDateYMD, subtractDays } from '../utils/date';
@@ -25,6 +25,11 @@ import NotificationService from '../services/notificationService';
 import { getDailyVerse, getDailyVerseSync, DailyVerse } from '../services/dailyVerseService';
 import { logServiceError } from '../services/errorLoggingService';
 import { FreemiumService } from '../services/freemiumService';
+import { LiveActivityService } from '../services/liveActivity/liveActivityService';
+import { useSession } from '../context/AppContext';
+import { toWeeklyTimings } from '../utils/weeklyTimings';
+import { WidgetService } from '../services/widget/widgetService';
+import { loadSchedulingTimings } from '../services/schedulingTimings';
 import { loadSeenStreakMilestones, saveSeenStreakMilestones } from '../services/streakMilestoneStore';
 import { STREAK_MILESTONES } from '../constants';
 
@@ -61,6 +66,9 @@ interface UseHomeDataOptions {
 export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
   const prayerService = PrayerTimesService.getInstance();
   const freemiumService = FreemiumService.getInstance();
+  const { timeFormat } = useSession();
+  const timeFormatRef = useRef(timeFormat);
+  timeFormatRef.current = timeFormat;
 
   // ── Prayer state ─────────────────────────────────────────────────────────
   const [prayerTimings, setPrayerTimings] = useState<PrayerTimings | null>(null);
@@ -141,21 +149,45 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
       // category's notifications that may have just scheduled successfully
       // (the previous `.catch(() => cancelPrayerAndSpiritual())` did exactly
       // that, silencing a healthy category whenever its sibling call failed).
-      // GPS users get per-day weekly timings so all 7 scheduled days fire at
-      // their own day's times; city-lookup users repeat today's timings.
-      const schedulingTimings: PrayerTimings | PrayerTimings[] =
-        lat !== undefined && lon !== undefined
-          ? prayerService.getWeeklyLocalTimings(lat, lon, country)
-          : data.timings;
-      const notifications = NotificationService.getInstance();
-      notifications.scheduleSpiritualReminders(schedulingTimings)
-        .then(() => notifications.schedulePrayerNotifications(schedulingTimings))
-        .then(() => notifications.scheduleMoodCheckinNotifications(schedulingTimings))
-        .catch((error) => logServiceError(
-          'useHomeData',
-          'scheduleNotifications',
-          error instanceof Error ? error : new Error(String(error)),
-        ));
+      // The notifications and the Pro Live Activity are scheduled from the same
+      // week as the widgets (loadSchedulingTimings): GPS users' computed days,
+      // and for city-lookup users each day's own times from the cached
+      // calendar month — not today's copied across the week (2026-11-30).
+      // Fire-and-forget, so the prayer UI never waits on the calendar fetch.
+      // If that week cannot be loaded, schedule from the day fetched above.
+      const fetchedDay: PrayerTimings = data.timings;
+      void (async () => {
+        let schedulingTimings: PrayerTimings[];
+        try {
+          schedulingTimings = await loadSchedulingTimings();
+        } catch (error) {
+          logServiceError('useHomeData', 'loadSchedulingTimings', error instanceof Error ? error : new Error(String(error)));
+          schedulingTimings = toWeeklyTimings(
+            lat !== undefined && lon !== undefined
+              ? prayerService.getWeeklyLocalTimings(lat, lon, country)
+              : fetchedDay,
+          );
+        }
+        const notifications = NotificationService.getInstance();
+        notifications.scheduleSpiritualReminders(schedulingTimings)
+          .then(() => notifications.schedulePrayerNotifications(schedulingTimings))
+          .then(() => notifications.scheduleMoodCheckinNotifications(schedulingTimings))
+          .catch((error) => logServiceError(
+            'useHomeData',
+            'scheduleNotifications',
+            error instanceof Error ? error : new Error(String(error)),
+          ));
+
+        // Pro Live Activity: the same week, fire-and-forget. The service never
+        // throws and no-ops unless the switch is on and the user is Pro. The
+        // clock format is read from a ref at call time so a late hydration of
+        // it never changes loadPrayerData's identity (which would re-run the load).
+        LiveActivityService.getInstance().sync(schedulingTimings, timeFormatRef.current);
+      })();
+      // The Home Screen widgets load their own prayer days (real calendar days
+      // for city users; the prayer widget prints the time, so it never gets a
+      // copied day or Dubai's times). Never throws.
+      void WidgetService.getInstance().refreshTimings();
     } catch (error) {
       logServiceError('useHomeData', 'loadPrayerData', error instanceof Error ? error : new Error(String(error)));
     } finally {
@@ -358,6 +390,8 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
       loadActivePath();
       checkTodayMood();
       getDailyVerse().then(setDailyVerse).catch(() => {});
+      // Rebuild the widget's timeline from today (a new day, a lapsed check-in).
+      void WidgetService.getInstance().refresh();
     });
     const tick = setInterval(() => { if (mounted) setNow(Date.now()); }, 60_000);
     return () => {

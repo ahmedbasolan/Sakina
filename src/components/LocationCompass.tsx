@@ -33,6 +33,7 @@ import { saveUserLocation, formatLocation, UserLocation } from '../services/loca
 import { logServiceError } from '../services/errorLoggingService';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { qiblaBearing, formatBearing } from '../utils/qibla';
+import { WidgetService } from '../services/widget/widgetService';
 
 const HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
@@ -286,6 +287,7 @@ export function LocationCompass({
   const completeLocation = useCallback(
     async (location: UserLocation, longitude?: number) => {
       await saveUserLocation(location);
+      void WidgetService.getInstance().refreshTimings();
       if (!mountedRef.current) return;
 
       setResolved({ city: location.city, country: location.country });
