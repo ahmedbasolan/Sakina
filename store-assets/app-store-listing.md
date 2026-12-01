@@ -33,7 +33,7 @@ the name, subtitle and keywords. Nothing for dynamic island prayer, prayer live
 activity, adhan widget or salah widget. "quran reflection" has almost no demand.
 A competitor, "Sakina – Islamic Widgets", shows for "islamic widget".
 
-### Promotional text  (limit 170 — editable any time, not indexed) — 133
+### Promotional text  (limit 170 — editable any time, not indexed) — 134
 Your next prayer on your Lock Screen, your day on your Home Screen, and a verse for how you feel. 12 guided journeys, 10 of them free.
 
 ### Description
