@@ -9,27 +9,94 @@
 > promo text until 1.6 is live. Name, subtitle, keywords and description
 > change only with a new version.
 
-## 1.6 — drafted 2026-11-20, NOT entered in App Store Connect
+## 1.6 — approved by Ahmed 2026-12-01 (build 18, `main` at 349b165)
 
-Carries Ramadan Reset and Career Choice (the new Pro-only journeys) and frees
-Marriage Seeker and Death Awareness. Name, subtitle and keywords unchanged from
-1.5. Nothing below has been entered in App Store Connect.
+Carries the iPhone prayer card (Lock Screen + Dynamic Island) and the "Your
+path" Home Screen widget (both Sakina Pro), Ramadan Reset and Career Choice (new
+Pro-only journeys), frees Marriage Seeker and Death Awareness, and gives typed-city
+users each day's own prayer times. Ahmed: "no test flight. go straight for a new
+update. also keep aso consider" — so 1.6 went to review without TestFlight testing.
 
-### Promotional text  (limit 170 — editable any time, not indexed) — 110
-A verse for how you feel, the meaning behind it, and journeys to live it. 12 guided journeys, 10 of them free.
+### App name / subtitle — unchanged from 1.5
+`Sakina: Quran Verses by Mood` / `Daily Ayah, Journeys & Tafsir`. "Quran Verse
+Widget" was considered and NOT used: the widget mostly shows the check-in, the
+Journey day and the reflection, not a verse every day.
+
+### Keywords  (limit 100) — 96
+day,dua,dhikr,hadith,islamic,muslim,prayer,times,salah,journal,widget,reminder,surah,lock,screen
+
+`reflection` → `widget`. App Store autocomplete (US, 2026-12-01) returns real
+searches for quran widget, quran verse widget, ayah widget, islamic widget, muslim
+widget, prayer times widget, daily quran verses widget and quran lock screen; Apple
+joins `widget` with quran / verses / ayah / islamic / muslim / prayer / times from
+the name, subtitle and keywords. Nothing for dynamic island prayer, prayer live
+activity, adhan widget or salah widget. "quran reflection" has almost no demand.
+A competitor, "Sakina – Islamic Widgets", shows for "islamic widget".
+
+### Promotional text  (limit 170 — editable any time, not indexed) — 134
+Your next prayer on your Lock Screen, your day on your Home Screen, and a verse for how you feel. 12 guided journeys, 10 of them free.
 
 ### Description
 The "Full description" in `play-listing.md`, verbatim (updated 2026-11-20:
 twelve journeys, ten free; topics now include Ramadan and career decisions).
 
 ### What's New
+• New for Sakina Pro on iPhone: a prayer card on your Lock Screen and in the Dynamic Island, with the next prayer, today's prayer times, a verse, and a lantern to light as you remember Allah. Turn it on in Settings.
+• New for Sakina Pro: a Home Screen widget that follows your day: a check-in in the morning, your Journey day in the afternoon, and a question to reflect on in the evening.
 • Two new journeys for Sakina Pro: Ramadan Reset, seven days to ready your heart for Ramadan, and Career Choice, seven days for a decision about your work.
 • Marriage Seeker and Death Awareness are now free for everyone. That makes 10 of the 12 journeys free.
+• If you typed in your city instead of sharing your location, prayer times and reminders now use each day's own times all week.
 
 Add any other change in this release only after checking it against the
 1.5 build's commit, as the rule under "Release-note claims, checked" says.
 
-### Localizations — drafted 2026-11-20, not entered
+### Screenshots — two added at the front of the iPhone set
+`00a-pray-lock-screen` (PRAY · YOUR NEXT PRAYER ON YOUR LOCK SCREEN · WITH SAKINA
+PRO) and `00b-path-home-screen` (GLANCE · AT YOUR DAY FROM YOUR HOME SCREEN · WITH
+SAKINA PRO), by `store-assets/app-store/_compose-features.js`. The screens are
+DRAWN from the card's and widget's own layout, not captured (no TestFlight build
+was installed): replace them with real captures once 1.6 is on a phone. iPhone
+only; the iPad set is unchanged (iPad has no prayer card).
+
+Entered 2026-12-01 in the "iPhone with Face ID (large display)" slot (1284x2778),
+which the required medium slot scales from. Apple allows 10, so **BEGIN was
+dropped**. Order: PRAY, GLANCE, FIND, UNDERSTAND, EASE, GROW, KEEP, BUILD, SAVE,
+READ (checked by file name after upload).
+
+### Entered in App Store Connect 2026-12-01
+Version 1.6 created; promo text, description, keywords and What's New saved and
+re-read after reload, all four matching this file by SHA-1; build 18 (1.6.0)
+attached; App Review notes gained a "NEW IN 1.6" section (how to switch on the
+prayer card and add the widget); App Privacy published (Device ID linked, App
+Functionality, not tracking; Coarse Location now linked). **Submit for Review is
+Ahmed's.**
+
+### Privacy — updated 2026-12-01 for the prayer card
+The prayer card sends our server a random device ID made by Sakina, the RevenueCat
+user ID, the time zone, the week's prayer times and Apple's push codes. Policy:
+sakina-legal 1deee68 adds "Prayer card on iPhone", "Home Screen widgets", Apple
+Push Notification service, and the card's retention. App Privacy in App Store
+Connect: add Device ID (linked, App Functionality); Coarse Location → linked.
+
+### Localizations — entered and verified 2026-12-01
+Updated the same day to match the approved en-US 1.6 listing, then entered in all
+eight languages (en-GB, id, tr, ur-PK, ms, ar-SA, fr-FR, fr-CA):
+- **Promo text** in every language now leads with the prayer card and the widget
+  (en-GB uses the en-US text).
+- **Keywords:** "widget" added everywhere. App Store autocomplete on 2026-12-01 showed
+  widget searches in every one of these storefronts (GB "quran widget", ID "widget
+  sholat", TR "namaz vakti widget", MY "waktu solat widget", SA ويدجت, FR "widget
+  coran"). To make room: en-GB dropped `ayat` (the subtitle already says Ayah), id
+  dropped `renungan`, tr dropped `dualar` (`dua` stays), fr dropped `duaa` (`douaa`
+  stays). ar-SA added both spellings, ويدجت and ودجت.
+- **What's New** gained the prayer card and widget lines at the top and the city-times
+  line at the end, like en-US.
+
+Checked by reading the saved localizations back from App Store Connect after a reload:
+all nine (en-US included, unchanged) match the file by SHA-1. Written by an AI
+assistant; still not reviewed by native speakers.
+
+Drafted 2026-11-20:
 `store-assets/app-store-localizations-1.6.json`, built from the live-1.5 record
 (`app-store-localizations.json`, left unchanged). Only the journey counts change
 (12, 10 free), plus Ramadan and career decisions in each topic list and a new
@@ -47,6 +114,9 @@ Once 1.6 is live, make the 1.6 file the record and retire the 1.5 one.
 | "ready your heart for Ramadan" | the path's own `description` |
 | Marriage Seeker and Death Awareness now free | 0209df4: both moved from `pro_exclusive` to `free` |
 | 10 of the 12 journeys free | `AVAILABLE_PATHS` on `main` (ac4cce6): 12 entries, 2 `pro_exclusive`, 3 `free`, 7 `early_access` all past their 30-day window |
+| Prayer card: next prayer, today's prayer times, a verse, a lantern; Pro; on in Settings | PR #20 (merged 349b165): `SakinaLiveActivity.swift` (board of five prayers, verse, LightLanternIntent); `liveActivityService` requires Pro and the Settings switch |
+| Home Screen widget: check-in morning, Journey afternoon, reflection evening; Pro | `widgetState.ts` (`widgetStateFor` by moment), spec 2026-11-11 "States"; locked without Pro |
+| Typed-city users get each day's own times, prayer times and reminders | c88f165: `loadSchedulingTimings` = `loadWidgetTimings().weekly` (calendar days) for the card, notifications and widgets |
 
 ## 1.5 — chosen 2026-10-13 (Option A)
 
