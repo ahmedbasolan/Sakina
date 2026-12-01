@@ -78,7 +78,25 @@ sakina-legal 1deee68 adds "Prayer card on iPhone", "Home Screen widgets", Apple
 Push Notification service, and the card's retention. App Privacy in App Store
 Connect: add Device ID (linked, App Functionality); Coarse Location → linked.
 
-### Localizations — drafted 2026-11-20, not entered
+### Localizations — entered and verified 2026-12-01
+Updated the same day to match the approved en-US 1.6 listing, then entered in all
+eight languages (en-GB, id, tr, ur-PK, ms, ar-SA, fr-FR, fr-CA):
+- **Promo text** in every language now leads with the prayer card and the widget
+  (en-GB uses the en-US text).
+- **Keywords:** "widget" added everywhere. App Store autocomplete on 2026-12-01 showed
+  widget searches in every one of these storefronts (GB "quran widget", ID "widget
+  sholat", TR "namaz vakti widget", MY "waktu solat widget", SA ويدجت, FR "widget
+  coran"). To make room: en-GB dropped `ayat` (the subtitle already says Ayah), id
+  dropped `renungan`, tr dropped `dualar` (`dua` stays), fr dropped `duaa` (`douaa`
+  stays). ar-SA added both spellings, ويدجت and ودجت.
+- **What's New** gained the prayer card and widget lines at the top and the city-times
+  line at the end, like en-US.
+
+Checked by reading the saved localizations back from App Store Connect after a reload:
+all nine (en-US included, unchanged) match the file by SHA-1. Written by an AI
+assistant; still not reviewed by native speakers.
+
+Drafted 2026-11-20:
 `store-assets/app-store-localizations-1.6.json`, built from the live-1.5 record
 (`app-store-localizations.json`, left unchanged). Only the journey counts change
 (12, 10 free), plus Ramadan and career decisions in each topic list and a new
