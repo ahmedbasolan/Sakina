@@ -33,14 +33,14 @@ describe('android widget assets', () => {
   });
 
   it('font file names match the fontFamily names the layout asks for', () => {
-    const layout = fs.readFileSync(path.join(ROOT, 'src/widget-android/SakinaPathWidget.tsx'), 'utf8');
+    const layout = fs.readFileSync(path.join(ROOT, 'src/widget-android/SakinaWidget.tsx'), 'utf8');
     for (const file of plugin[1].fonts) {
       expect(layout).toContain(`'${path.basename(file, '.ttf')}'`);
     }
   });
 
-  it('the prayer widget asks only for bundled fonts', () => {
-    const layout = fs.readFileSync(path.join(ROOT, 'src/widget-android/SakinaPrayerWidget.tsx'), 'utf8');
+  it('the widget asks only for bundled fonts', () => {
+    const layout = fs.readFileSync(path.join(ROOT, 'src/widget-android/SakinaWidget.tsx'), 'utf8');
     const bundled = plugin[1].fonts.map((f) => path.basename(f, '.ttf'));
     const asked = [...layout.matchAll(/'(NotoSerif-[A-Za-z]+|AmiriQuran-[A-Za-z]+)'/g)].map((m) => m[1]);
     expect(asked.length).toBeGreaterThan(0);

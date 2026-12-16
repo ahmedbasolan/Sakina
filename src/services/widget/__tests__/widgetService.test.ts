@@ -545,7 +545,7 @@ describe('WidgetService', () => {
       mockPlaced.value = false;
       await service.setTimings(WEEK, { realDays: 7, located: true });
       expect(mockNative.writeWidgetSnapshot).not.toHaveBeenCalled();
-      expect(stateNow()).toMatchObject({ kind: 'prayer', name: 'Dhuhr', time: '12:08', asrShadow: 1, url: 'sakina://prayer-times' });
+      expect(stateNow()).toMatchObject({ kind: 'prayer', name: 'Dhuhr', time: '12:08', url: 'sakina://prayer-times' });
     });
 
     it('Your path only: writes Your path, not the prayer timeline', async () => {
@@ -597,19 +597,6 @@ describe('WidgetService', () => {
     it('not located: the location line', async () => {
       await service.setTimings(WEEK, { realDays: 0, located: false });
       expect(stateNow()).toEqual({ kind: 'noLocation', text: 'Set your location in Sakina.' });
-    });
-
-    it('Hanafi setting draws the longer shadow', async () => {
-      mockPrefs.asrMadhab = 'hanafi';
-      await service.setTimings(WEEK, { realDays: 7, located: true });
-      expect(prayerWritten().entries.find((e) => e.state.kind === 'prayer' && e.state.name === 'Asr')!.state).toMatchObject({ asrShadow: 2 });
-    });
-
-    it('reads the saved Asr setting even when nothing has loaded preferences yet', async () => {
-      mockPrefs.asrMadhab = 'hanafi';
-      mockPrefsState.loaded = false;
-      await service.setTimings(WEEK, { realDays: 7, located: true });
-      expect(prayerWritten().entries.find((e) => e.state.kind === 'prayer' && e.state.name === 'Asr')!.state).toMatchObject({ asrShadow: 2 });
     });
 
     it('12-hour setting prints 3:22 PM', async () => {

@@ -23,7 +23,7 @@ const TALL = box(357, 372);
 const BOXES = [MIN, box(128, 150), SMALL, box(250, 110), box(250, 186), WIDE, box(357, 110), TALL, box(168, 372)];
 
 const prayer = (name: Salah, time: string): PrayerWidgetState =>
-  ({ kind: 'prayer', name, time, asrShadow: 1, url: 'sakina://prayer-times' });
+  ({ kind: 'prayer', name, time, url: 'sakina://prayer-times' });
 const TIMES = ['05:01', '12:08', '15:22', '23:59', '12:08 PM', '10:58 PM', '5:44 PM'];
 const buttons = (over: Partial<WidgetButtons> = {}): WidgetButtons => ({ ...DEFAULT_BUTTONS, ...over });
 const asPrayer = (plan: WidgetPlan) => {

@@ -3,9 +3,10 @@
  * module, which also reloads the WidgetKit timeline. Android: AsyncStorage,
  * read by the widget's background task, followed by an immediate redraw.
  *
- * Two widgets on Android, each with its own key and redrawn by its own name:
- * "Your path" (`SakinaPath`) and the next prayer (`SakinaPrayer`, Android
- * only — iPhone has the prayer card).
+ * One widget on Android (2026-12-16), fed by two timelines under their own
+ * keys: the prayer timeline (`SakinaPrayer`, Android only — iPhone has the
+ * prayer card) and "Your path" (buttons, verse). `SakinaPath` stays as an alias
+ * provider name for earlier installs, so a redraw asks for both names.
  *
  * Nothing here throws: the widget is a convenience and must never break the
  * screen that triggered the write.
@@ -26,26 +27,27 @@ import { lockedSnapshot } from './widgetTimeline';
 /** Loaded only behind the gate: importing the library throws on an app built without it. */
 const androidWidget = (): typeof import('../../widget-android/redraw') => require('../../widget-android/redraw');
 
-async function storeAndRedraw(key: string, name: string, json: string): Promise<void> {
+async function storeAndRedraw(key: string, json: string): Promise<void> {
   // An app built without the widget has no widget to draw.
   if (!hasAndroidWidgetModule()) return;
   try {
     await AsyncStorage.setItem(key, json);
-    await androidWidget().redrawAndroidWidget(name);
+    // One widget under two provider names: redrawing draws every placed one.
+    await androidWidget().redrawAndroidWidget();
   } catch {
     // The 30-minute update draws from whatever was stored.
   }
 }
 
 export async function writeSnapshot(json: string): Promise<void> {
-  if (Platform.OS === 'android') return storeAndRedraw(WIDGET_ANDROID_SNAPSHOT_KEY, ANDROID_WIDGET_NAME, json);
+  if (Platform.OS === 'android') return storeAndRedraw(WIDGET_ANDROID_SNAPSHOT_KEY, json);
   native.writeWidgetSnapshot(json);
 }
 
 /** The next-prayer widget's timeline. Android only: nothing is written on iPhone. */
 export async function writePrayerSnapshot(json: string): Promise<void> {
   if (Platform.OS !== 'android') return;
-  return storeAndRedraw(PRAYER_WIDGET_SNAPSHOT_KEY, ANDROID_PRAYER_WIDGET_NAME, json);
+  return storeAndRedraw(PRAYER_WIDGET_SNAPSHOT_KEY, json);
 }
 
 /**
@@ -73,8 +75,8 @@ export async function forgetPrayerSnapshot(): Promise<void> {
  */
 export async function clearSnapshot(): Promise<void> {
   if (Platform.OS === 'android') {
-    await storeAndRedraw(WIDGET_ANDROID_SNAPSHOT_KEY, ANDROID_WIDGET_NAME, JSON.stringify(lockedSnapshot()));
-    await storeAndRedraw(PRAYER_WIDGET_SNAPSHOT_KEY, ANDROID_PRAYER_WIDGET_NAME, JSON.stringify(lockedPrayerSnapshot()));
+    await storeAndRedraw(WIDGET_ANDROID_SNAPSHOT_KEY, JSON.stringify(lockedSnapshot()));
+    await storeAndRedraw(PRAYER_WIDGET_SNAPSHOT_KEY, JSON.stringify(lockedPrayerSnapshot()));
     return;
   }
   native.clearWidgetSnapshot();

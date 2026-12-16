@@ -90,15 +90,15 @@ describe('on Android', () => {
   it('stores the timeline and redraws the widget', async () => {
     await writeSnapshot('{"version":1,"entries":[]}');
     expect(mockStore[WIDGET_ANDROID_SNAPSHOT_KEY]).toBe('{"version":1,"entries":[]}');
-    expect(mockRedraw.mock.calls).toEqual([['SakinaPath']]);
+    expect(mockRedraw).toHaveBeenCalledTimes(1);
     expect(mockNative.writeWidgetSnapshot).not.toHaveBeenCalled();
   });
 
-  it('stores the prayer timeline under its own key and redraws only the prayer widget', async () => {
+  it('stores the prayer timeline under its own key and redraws the widget', async () => {
     await writePrayerSnapshot('{"version":1,"entries":[]}');
     expect(mockStore[PRAYER_WIDGET_SNAPSHOT_KEY]).toBe('{"version":1,"entries":[]}');
     expect(mockStore[WIDGET_ANDROID_SNAPSHOT_KEY]).toBeUndefined();
-    expect(mockRedraw.mock.calls).toEqual([['SakinaPrayer']]);
+    expect(mockRedraw).toHaveBeenCalledTimes(1);
   });
 
   it('clearing stores the locked state of both widgets (no personal data) and redraws both', async () => {
@@ -107,7 +107,7 @@ describe('on Android', () => {
     await clearSnapshot();
     expect(JSON.parse(mockStore[WIDGET_ANDROID_SNAPSHOT_KEY])).toEqual(lockedSnapshot());
     expect(JSON.parse(mockStore[PRAYER_WIDGET_SNAPSHOT_KEY])).toEqual(lockedPrayerSnapshot());
-    expect(mockRedraw.mock.calls.map((c) => c[0]).sort()).toEqual(['SakinaPath', 'SakinaPrayer']);
+    expect(mockRedraw).toHaveBeenCalledTimes(2);
   });
 
   it('reports whether a prayer widget is placed, asking by its own name', async () => {

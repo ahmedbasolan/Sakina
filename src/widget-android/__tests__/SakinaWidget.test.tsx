@@ -20,7 +20,7 @@ import { planWidget } from '../widgetLayout';
 const { buildWidgetTree } = require('react-native-android-widget/lib/commonjs/api/build-widget-tree');
 
 const prayer = (name: Salah, time = '3:14 PM'): PrayerWidgetState =>
-  ({ kind: 'prayer', name, time, asrShadow: 1, url: PRAYER_URLS.prayer });
+  ({ kind: 'prayer', name, time, url: PRAYER_URLS.prayer });
 const LOCKED: PrayerWidgetState = { kind: 'locked', kicker: PRAYER_COPY.lockedKicker, text: PRAYER_COPY.lockedText, url: PRAYER_URLS.pro };
 const NO_TIMES: PrayerWidgetState = { kind: 'noTimes', text: PRAYER_COPY.noTimes };
 const NO_LOCATION: PrayerWidgetState = { kind: 'noLocation', text: PRAYER_COPY.noLocation };
