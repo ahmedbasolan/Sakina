@@ -8,11 +8,12 @@
  */
 import type { ScheduledPrayer } from '../../../../supabase/functions/_shared/liveActivityPlan';
 import type { CardVerse } from '../../liveActivity/verseSnapshot';
-import { LOCKED_STATE, WIDGET_COPY, type WidgetInputs } from '../widgetState';
+import { DEFAULT_BUTTONS, LOCKED_STATE, WIDGET_COPY, widgetButtonsFor, type WidgetInputs } from '../widgetState';
 import {
   WIDGET_SNAPSHOT_KEY,
   addDays,
   buildWidgetSnapshot,
+  buttonsAt,
   dateKeyOf,
   entryAt,
   clockDayTimes,
@@ -238,5 +239,59 @@ describe('widget timeline', () => {
       NONE,
     );
     expect(JSON.stringify(s).length).toBeLessThan(60_000);
+  });
+});
+
+// Spec: docs/superpowers/specs/2026-12-16-android-widget-redesign-design.md, "Data".
+describe('the buttons in the timeline (Android only)', () => {
+  const withButtons = () => buildWidgetSnapshot(base, TODAY, NONE, { buttons: true });
+
+  it('stores each boundary entry\'s button set, as widgetButtonsFor computes it', () => {
+    const s = withButtons();
+    (['night', 'morning', 'afternoon', 'evening'] as const).forEach((moment, i) => {
+      expect(s.entries[i].buttons).toEqual(widgetButtonsFor(base, TODAY, moment));
+    });
+  });
+
+  it('has no verse, Journey day or check-in beyond the real days', () => {
+    const s = withButtons();
+    const dayEight = s.entries[8 * 4 + 2];
+    expect(dayEight.buttons).toMatchObject({ first: 'checkIn', journeyDay: null, verse: null });
+  });
+
+  it('leaves the closing entry without buttons', () => {
+    const s = withButtons();
+    expect(s.entries[s.entries.length - 1].buttons).toBeUndefined();
+  });
+
+  it('writes no buttons unless asked, so the iPhone snapshot is unchanged', () => {
+    const s = buildWidgetSnapshot(base, TODAY, NONE);
+    expect(JSON.stringify(s)).not.toContain('buttons');
+    expect(JSON.stringify(buildWidgetSnapshot(base, TODAY, NONE, {}))).toBe(JSON.stringify(s));
+  });
+
+  it('is locked, without buttons, when not Pro', () => {
+    expect(buildWidgetSnapshot({ ...base, pro: false }, TODAY, NONE, { buttons: true })).toEqual(lockedSnapshot());
+  });
+
+  describe('buttonsAt', () => {
+    const s = withButtons();
+    const m = localMidnight(TODAY);
+
+    it('is the neutral default with no snapshot, an unknown version or no entry yet', () => {
+      expect(buttonsAt(null, m)).toEqual(DEFAULT_BUTTONS);
+      expect(buttonsAt({ ...s, version: 2 } as unknown as WidgetSnapshot, m + 3600)).toEqual(DEFAULT_BUTTONS);
+      expect(buttonsAt(s, m - 1)).toEqual(DEFAULT_BUTTONS);
+    });
+
+    it('is the default for a snapshot stored before buttons existed', () => {
+      expect(buttonsAt(buildWidgetSnapshot(base, TODAY, NONE), m + 3600)).toEqual(DEFAULT_BUTTONS);
+      expect(buttonsAt(lockedSnapshot(), m)).toEqual(DEFAULT_BUTTONS);
+    });
+
+    it('is the entry in force at the instant, like entryAt', () => {
+      expect(buttonsAt(s, s.entries[2].at + 60)).toEqual(s.entries[2].buttons);
+      expect(buttonsAt(s, s.entries[2].at)).toEqual(s.entries[2].buttons);
+    });
   });
 });
