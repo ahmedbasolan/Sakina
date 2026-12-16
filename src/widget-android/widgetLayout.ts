@@ -30,10 +30,11 @@ const metricsFor = (box: WidgetBox) => ({
   gap: box.height < 130 ? 4 : 6,
 });
 const BUTTON_GAP = 8;
-/** The lantern row: the lit lantern 18 tall, a 2 gap, the initial's line. */
-export const LANTERN_ROW_HEIGHT = 34;
-const NAME_LINE = 1.15;
-const TIME_LINE = 1.15;
+/** The lantern row: the lit lantern's 18 dp slot, a 2 dp gap, the initial's 14 dp line, a 2 dp rule. */
+export const LANTERN_ROW_HEIGHT = 36;
+export const NAME_LINE = 1.15;
+/** Digits have no descenders, so the time's line can be tighter than the name's (it is set explicitly, not the font's own). */
+export const TIME_LINE = 1.1;
 const KICKER = { size: 11, line: 1.3, gap: 4 } as const;
 /** Noto Serif digits are about 0.57 em; the colon is narrow; capitals about 0.7 em. */
 const DIGIT_EM = 0.62;

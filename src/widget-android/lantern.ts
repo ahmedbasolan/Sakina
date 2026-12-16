@@ -22,7 +22,7 @@ export const LANTERN_INITIALS: Record<Salah, string> = { Fajr: 'F', Dhuhr: 'D', 
 export const LANTERN_ASPECT = 12 / 15;
 
 const GOLD = '#D4AF37';
-const CREAM = '#F3EBDD';
+const CREAM = '#F5EDE3';
 const NAVY = '#07111E';
 const WINDOW = '#FFF1C2';
 
