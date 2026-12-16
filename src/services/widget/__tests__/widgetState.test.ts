@@ -9,9 +9,11 @@
  */
 import type { CardVerse } from '../../liveActivity/verseSnapshot';
 import {
+  DEFAULT_BUTTONS,
   LOCKED_STATE,
   WIDGET_COPY,
   WIDGET_URLS,
+  widgetButtonsFor,
   widgetStateFor,
   type Moment,
   type WidgetInputs,
@@ -205,5 +207,72 @@ describe('widgetStateFor', () => {
 
   it('every tap target is a sakina:// link', () => {
     for (const url of Object.values(WIDGET_URLS)) expect(url).toMatch(/^sakina:\/\/[a-z/-]+$/);
+  });
+});
+
+// Spec: docs/superpowers/specs/2026-12-16-android-widget-redesign-design.md, "Buttons".
+describe('widgetButtonsFor', () => {
+  const buttons = (over: Partial<WidgetInputs>, moment: Moment) => widgetButtonsFor({ ...base, ...over }, TODAY, moment);
+  const unchecked = { checkIn: null };
+  const noQuestion = { checkIn: { ...checkIn, question: null } };
+
+  it('leads with Check in on a morning without a check-in, and still carries the Journey day', () => {
+    expect(buttons(unchecked, 'morning')).toMatchObject({ first: 'checkIn', primary: 'checkIn', journeyDay: 3 });
+  });
+
+  it('never makes Check in the primary after Dhuhr', () => {
+    expect(buttons({ ...unchecked, journey: null }, 'afternoon')).toMatchObject({ first: 'checkIn', primary: 'verse' });
+    expect(buttons(unchecked, 'afternoon').primary).toBe('journey');
+  });
+
+  it('hides the Journey day at night and in the evening', () => {
+    expect(buttons(unchecked, 'evening')).toMatchObject({ primary: 'verse', journeyDay: null });
+    expect(buttons(unchecked, 'night')).toMatchObject({ primary: 'verse', journeyDay: null });
+  });
+
+  it.each(['evening', 'night'] as Moment[])('makes Reflect the primary at %s after a check-in with a question', (moment) => {
+    expect(buttons({}, moment)).toMatchObject({ first: 'reflect', primary: 'reflect' });
+  });
+
+  it('shows Reflect in slot 1 by day but keeps the Journey as the primary', () => {
+    expect(buttons({}, 'afternoon')).toMatchObject({ first: 'reflect', primary: 'journey', journeyDay: 3 });
+  });
+
+  it('keeps Check in in slot 1 when the check-in has no question', () => {
+    expect(buttons({ ...noQuestion, journey: null }, 'afternoon')).toMatchObject({ first: 'checkIn', primary: 'verse' });
+    expect(buttons(noQuestion, 'evening').first).toBe('checkIn');
+  });
+
+  it('drops the Journey day once today\'s day is done', () => {
+    expect(buttons({ journey: { ...journey, doneOn: TODAY } }, 'afternoon').journeyDay).toBeNull();
+  });
+
+  it('still carries the day number for a sensitive Journey, never its names, question or mood', () => {
+    const sensitive = { journey: { ...journey, title: null, dayTitle: null } };
+    const result = buttons(sensitive, 'afternoon');
+    expect(result.journeyDay).toBe(3);
+    const stored = JSON.stringify(result);
+    expect(stored).not.toContain('QUESTION?');
+    expect(stored).not.toContain('Name the Fear');
+    expect(stored).not.toContain('Trusting the Results');
+  });
+
+  it("carries today's mood verse, finished, with the invitation as its fallback", () => {
+    expect(buttons({}, 'afternoon').verse).toEqual({
+      arabic: 'ARABIC',
+      english: 'ENGLISH',
+      ref: '— Ad-Duha 93:4',
+      fallback: WIDGET_COPY.verseFallback,
+    });
+  });
+
+  it('falls back to the daily verse, and to none', () => {
+    expect(buttons({ mood: null }, 'afternoon').verse?.english).toBe('D-EN');
+    expect(buttons({ mood: null, daily: [] }, 'afternoon').verse).toBeNull();
+    expect(buttons({ mood: { ...verse, dateKey: '2026-11-11' }, daily: [] }, 'afternoon').verse).toBeNull();
+  });
+
+  it('has a neutral default for entries stored before the buttons existed', () => {
+    expect(DEFAULT_BUTTONS).toEqual({ first: 'checkIn', journeyDay: null, primary: 'journey', verse: null });
   });
 });
