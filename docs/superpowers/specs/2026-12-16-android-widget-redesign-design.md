@@ -184,8 +184,11 @@ moment asks for; the others are outlined (cream hairline, 7% fill).
 | 3 | **Verse** | `sakina://widget/verse` | See below |
 
 - **2×2 primary** is the first of: Reflect (evening/night, check-in done, has a
-  question); Journey while a Journey day is showing; Check in (between Fajr and
-  Dhuhr only, see "Check in after Dhuhr"); Verse. Its label on the
+  question); Check in (between Fajr and Dhuhr only, and only while today's
+  check-in is not done, see "Check in after Dhuhr"); Journey while a Journey day
+  is showing; Verse. (Corrected while building: an earlier draft listed Journey
+  before Check in, which contradicted `widgetStateFor`, where an unchecked
+  morning leads with the check-in.) Its label on the
   2×2 is "Journey · Day N" when the day number is shown, plain "Journey"
   otherwise. The day number follows the existing rule in `widgetStateFor`: shown
   only while a Journey day is the state in force (not at night, not after
@@ -245,8 +248,11 @@ Celestial Night only: background gradient `#112439` → `#07111E`, cream `#F3EBD
 for words (the app's `Colors.text.primary`; the mockup used an approximation, the
 builder takes the real token), the one gold `#D4AF37`. Hairlines and flat fills; no
 glow, blur or shadow. Corner radius 24 dp (follow the system radius if the library
-exposes it). Noto Serif for name and time, Noto Sans for button labels (needs
-adding to the bundled fonts; today only Noto Serif and Amiri Quran are bundled).
+exposes it). Noto Serif for name and time. Button labels are Noto Sans in the
+mockup; **built in Noto Serif** because no static Noto Sans TTF is bundled and the
+library cannot use a variable font (swap in later by adding the TTF and changing
+`FONT.serif` for the labels in `SakinaWidget.tsx`). The picker preview image is
+rendered from the mockup, so it shows Noto Sans.
 Always dark, as before.
 
 ## Data

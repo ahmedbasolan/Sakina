@@ -812,7 +812,12 @@ uploaded under an account that did not write them. Both shipped broken.
   latch the next refresh drew the departed account's day. On Android the timeline
   lives in AsyncStorage `@widget_snapshot` instead of the App Group, and `forget()`
   overwrites it with the locked state (not removed: with nothing stored the Android
-  widget shows a neutral line, `src/widget-android/taskHandler.tsx`). `clearAllLocalUserData` and
+  widget shows "no times" and neutral buttons, `src/widget-android/taskHandler.tsx`).
+  On Android each entry of `@widget_snapshot` also carries the widget's button set
+  (first button, Journey day number, primary button) and today's verse text
+  (`WidgetEntry.buttons`; never the reflection question or the mood), so that key is
+  personal data too and the locked overwrite removes it; the iPhone snapshot has no
+  `buttons`. `clearAllLocalUserData` and
   `verify-local-wipe.mjs` see none of it. It is cleared by `WidgetService.forget()`,
   called from `authService.ts`'s `resetLiveActivity` on sign-out and account deletion,
   covered by `widgetService.test.ts` and `authService.liveActivity.test.ts`. Switching
@@ -820,7 +825,12 @@ uploaded under an account that did not write them. Both shipped broken.
   `markSwitchedOff()` leave the widget key alone on purpose. The mood never goes into
   the App Group; only finished text does, and a sensitive Journey's names never do
   (`src/constants/journeyPrivacy.ts`, default sensitive).
-- **The Android next-prayer widget (`SakinaPrayer`) adds one more AsyncStorage key**,
+- **The Android widget is ONE widget** ("Sakina": the next prayer, five lanterns, feature
+  buttons; `SakinaWidget.tsx`, spec `docs/superpowers/specs/2026-12-16-android-widget-redesign-design.md`)
+  **under two provider names**: `SakinaPrayer`, and `SakinaPath` kept as an alias so
+  earlier installs keep working. `widgetSink.hasPlacedWidget` and `hasPlacedPrayerWidget`
+  count either name; checking only `SakinaPrayer` would delete an alias-only user's prayer
+  timeline on every write. Its prayer timeline is one more AsyncStorage key,
   `@widget_prayer_snapshot`: its timeline of prayer names and formatted times. That
   is personal data — prayer times say roughly where someone lives — even though it
   holds no coordinates or city. `WidgetService.forget()` (through
@@ -828,8 +838,9 @@ uploaded under an account that did not write them. Both shipped broken.
   `@widget_snapshot`; `clearAllLocalUserData` and `verify-local-wipe.mjs` do not see
   it, and `widgetSink.test.ts` covers the overwrite. Nothing writes it on iPhone.
   `@widget_timings` now also records `realDays` and `located`: the prayer widget
-  prints only the leading days that are that day's own times (spec:
-  `docs/superpowers/specs/2026-11-27-android-prayer-widget-design.md`).
+  prints only the leading days that are that day's own times. Its picker preview
+  (`assets/widget/widget-preview.png`) is rendered by
+  `node scripts/build-android-widget-preview.mjs` from the mockup.
 
 ## Background Photos — sourcing, spec & adding one
 

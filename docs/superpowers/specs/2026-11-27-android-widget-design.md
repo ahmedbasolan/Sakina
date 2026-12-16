@@ -1,5 +1,7 @@
 # Square Home Screen Widget on Android (Samsung) — Design
 
+> **Superseded 2026-12-16** by `2026-12-16-android-widget-redesign-design.md`: one widget replaced the two described here.
+
 Date: 2026-11-27 · Status: draft, awaiting Ahmed's approval
 
 Companion to `2026-11-11-square-widget-design.md` (the iPhone widget, "Your
