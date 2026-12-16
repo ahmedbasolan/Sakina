@@ -60,18 +60,23 @@ describe('planWidget: layout and buttons', () => {
     const label = (b: WidgetButtons, at: WidgetBox) => asPrayer(planWidget(prayer('Asr', '3:14 PM'), b, at)).buttons.specs[0].label;
     expect(label(buttons({ primary: 'journey' }), SMALL)).toBe('Journey');
     expect(label(buttons({ journeyDay: 3, primary: 'journey' }), SMALL)).toBe('Journey · Day 3');
-    // Two digits no longer fit the 168 dp pill by the estimate: the day goes, the word stays.
-    expect(label(buttons({ journeyDay: 14, primary: 'journey' }), SMALL)).toBe('Journey');
+    // Two digits: the compass icon goes before the day does (the spec names "Journey · Day 14" as a worst case).
+    expect(label(buttons({ journeyDay: 14, primary: 'journey' }), SMALL)).toBe('Journey · Day 14');
+    expect(asPrayer(planWidget(prayer('Asr', '3:14 PM'), buttons({ journeyDay: 14, primary: 'journey' }), SMALL)).buttons.icons).toBe(false);
     expect(label(buttons({ journeyDay: 3, primary: 'journey' }), box(128, 186))).toBe('Journey');
   });
 
-  it('leaves the lantern row and the type size alone at the two reference sizes', () => {
+  // Android's setLineHeight does not shrink a single line below the font's own (~1.36 em), so the
+  // estimate uses 1.25 and the planner shrinks the time one step before it gives the lanterns up.
+  it('keeps the lantern row at the two reference sizes, the time at 38 on the wide one only if it fits', () => {
     for (const ref of [SMALL, WIDE]) {
       const plan = asPrayer(planWidget(prayer('Maghrib', '12:08 PM'), buttons(), ref));
       expect(plan.lanterns).toBe(true);
-      expect(plan.timeSize).toBe(ref === SMALL ? 38 : 40);
       expect(plan.stacked).toBe(ref === SMALL);
+      expect(estimatePlan(plan).height).toBeLessThanOrEqual(ref.height);
     }
+    expect(asPrayer(planWidget(prayer('Maghrib', '12:08 PM'), buttons(), WIDE)).timeSize).toBe(40);
+    expect(asPrayer(planWidget(prayer('Maghrib', '12:08 PM'), buttons(), SMALL)).timeSize).toBe(32);
   });
 
   it('gives way in the spec order at 110 × 110: mandala, then lanterns, then type — never the name, time or primary button', () => {

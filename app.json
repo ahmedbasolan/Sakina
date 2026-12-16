@@ -105,7 +105,7 @@
             {
               "name": "SakinaPath",
               "label": "Sakina (earlier version)",
-              "description": "The next prayer, and your day with Sakina.",
+              "description": "For widgets added before this update. Add 'Sakina' instead.",
               "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,

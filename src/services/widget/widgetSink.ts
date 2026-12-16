@@ -85,12 +85,10 @@ export async function clearSnapshot(): Promise<void> {
 /** Whether any widget of these provider names is on the Home Screen; false when the launcher cannot say. */
 async function isPlaced(...names: string[]): Promise<boolean> {
   if (!hasAndroidWidgetModule()) return false;
-  try {
-    const found = await Promise.all(names.map((name) => androidWidget().placedAndroidWidgets(name)));
-    return found.some((widgets) => widgets.length > 0);
-  } catch {
-    return false;
-  }
+  // allSettled: one name's query failing must not hide a widget placed under the other, or the
+  // service would delete the prayer timeline that widget draws from.
+  const found = await Promise.allSettled(names.map((name) => androidWidget().placedAndroidWidgets(name)));
+  return found.some((r) => r.status === 'fulfilled' && r.value.length > 0);
 }
 
 /**

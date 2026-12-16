@@ -463,3 +463,11 @@ name `SakinaPrayer`; the `SakinaPath` alias for one release; the 360 dp threshol
 rule (Check in → Reflect → Check in); locked state shows no buttons and uses "Your day with Sakina, on your Home Screen." (the old "Your path" copy) rather than the prayer copy; "no times"
 keeps the buttons; no-countdown wording removed from screen-reader labels too;
 the shell gradient and corner radius follow the mockup, not the system.
+
+## Built differently from the above (recorded 2026-12-16, final review)
+
+- Name and time are Noto Serif Regular (no 600/500 weights bundled).
+- Button heights step down to 36 dp at the smallest sizes (the table's 40–44 is the first choice); a "no times" / "no location" message drops its buttons at the very smallest sizes; the locked state never has buttons.
+- Line heights are estimated at 1.25 em for the time (Android's `setLineHeight` does not shrink a single line below the font's own, ~1.36 em); the 2×2 therefore shows its time at 32 sp to keep the lantern row.
+- `SakinaPath` stays in the picker as "Sakina (earlier version)": the config plugin has no hide option. A widget placed from that entry in this release will have to be re-added when the alias is dropped, so dropping it must be announced, not silent.
+

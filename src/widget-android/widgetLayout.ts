@@ -33,8 +33,8 @@ const BUTTON_GAP = 8;
 /** The lantern row: the lit lantern's 18 dp slot, a 2 dp gap, the initial's 14 dp line, a 2 dp rule. */
 export const LANTERN_ROW_HEIGHT = 36;
 export const NAME_LINE = 1.15;
-/** Digits have no descenders, so the time's line can be tighter than the name's (it is set explicitly, not the font's own). */
-export const TIME_LINE = 1.1;
+/** Noto Serif's own line is about 1.36 em; android's setLineHeight does not shrink a single line below it, so 1.25 (the old prayer widget's value, drawn on a Samsung) is the least to assume. */
+export const TIME_LINE = 1.25;
 const KICKER = { size: 11, line: 1.3, gap: 4 } as const;
 /** Noto Serif digits are about 0.57 em; the colon is narrow; capitals about 0.7 em. */
 const DIGIT_EM = 0.62;
@@ -47,8 +47,8 @@ const BUTTON_ICON = 14 + 5;
 
 interface TypeStep { name: number; time: number; ampm: number }
 const TYPE_STEPS: Record<'wide' | 'small', TypeStep[]> = {
-  wide: [{ name: 20, time: 40, ampm: 14 }, { name: 20, time: 30, ampm: 13 }, { name: 18, time: 26, ampm: 12 }, { name: 16, time: 22, ampm: 11 }],
-  small: [{ name: 20, time: 38, ampm: 14 }, { name: 20, time: 30, ampm: 13 }, { name: 18, time: 26, ampm: 12 }, { name: 16, time: 22, ampm: 11 }],
+  wide: [{ name: 20, time: 40, ampm: 14 }, { name: 20, time: 34, ampm: 13 }, { name: 20, time: 30, ampm: 13 }, { name: 18, time: 26, ampm: 12 }, { name: 16, time: 22, ampm: 11 }],
+  small: [{ name: 20, time: 38, ampm: 14 }, { name: 20, time: 32, ampm: 13 }, { name: 20, time: 30, ampm: 13 }, { name: 18, time: 26, ampm: 12 }, { name: 16, time: 22, ampm: 11 }],
 };
 const BUTTON_HEIGHTS = { wide: [48, 44, 40, 36], small: [44, 40, 36] } as const;
 const MESSAGE_SIZES = [15, 13, 12] as const;
@@ -137,18 +137,25 @@ function buttonRow(layout: 'wide' | 'small', b: WidgetButtons, contentWidth: num
   const base =
     id === 'checkIn' ? FIRST_LABEL.checkIn : id === 'reflect' ? FIRST_LABEL.reflect : id === 'journey' ? 'Journey' : 'Verse';
   const url = id === 'checkIn' ? WIDGET_URLS.checkIn : id === 'reflect' ? WIDGET_URLS.reflect : id === 'journey' ? WIDGET_URLS.journey : WIDGET_URLS.verse;
-  const room = contentWidth - BUTTON_PAD - BUTTON_ICON;
   const withDay = id === 'journey' && b.journeyDay !== null ? `Journey · Day ${b.journeyDay}` : null;
-  const label = withDay && labelWidth(withDay, 13) <= room ? withDay : base;
-  return { specs: [{ id, label, url, primary: true }], height, textSize: 13, icons: labelWidth(label, 13) <= room };
+  // Give way in this order: the icon, then the type size, then the day. The icon is decoration; the day is content.
+  const tries: { label: string; size: number; icons: boolean }[] = [];
+  if (withDay) for (const size of [13, 12]) for (const icons of [true, false]) tries.push({ label: withDay, size, icons });
+  tries.push({ label: base, size: 13, icons: true }, { label: base, size: 13, icons: false });
+  const pick =
+    tries.find((t) => labelWidth(t.label, t.size) <= contentWidth - BUTTON_PAD - (t.icons ? BUTTON_ICON : 0)) ??
+    tries[tries.length - 1];
+  return { specs: [{ id, label: pick.label, url, primary: true }], height, textSize: pick.size, icons: pick.icons };
 }
 
 /** Candidate (type step, lanterns on, button height), richest first. */
 function prayerCandidates(layout: 'wide' | 'small') {
   const steps = TYPE_STEPS[layout];
   const heights = BUTTON_HEIGHTS[layout];
+  // The lantern row is half the design: shrink the time one step before giving the row up.
   const list: { step: TypeStep; lanterns: boolean; bh: number }[] = [
     { step: steps[0], lanterns: true, bh: heights[0] },
+    { step: steps[1], lanterns: true, bh: heights[0] },
     { step: steps[0], lanterns: false, bh: heights[0] },
   ];
   for (const step of steps.slice(1)) list.push({ step, lanterns: false, bh: heights[0] });

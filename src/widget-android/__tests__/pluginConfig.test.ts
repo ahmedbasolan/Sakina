@@ -52,7 +52,13 @@ describe('android widget plugin config', () => {
   // An earlier install may have placed "Your path" (SakinaPath) or the prayer widget. The plugin
   // cannot hide a provider from the picker, so the alias is the same widget under an honest label.
   it('keeps SakinaPath as the same widget, labelled as the earlier version', () => {
-    expect(widgetPlugin()?.widgets[1]).toEqual({ ...SAKINA, name: 'SakinaPath', label: 'Sakina (earlier version)' });
+    expect(widgetPlugin()?.widgets[1]).toEqual({
+      ...SAKINA,
+      name: 'SakinaPath',
+      label: 'Sakina (earlier version)',
+      // Anyone who adds this from the picker would lose it when the alias is dropped: steer them to the other entry.
+      description: "For widgets added before this update. Add 'Sakina' instead.",
+    });
   });
 
   it('bundles the Quran and serif fonts', () => {

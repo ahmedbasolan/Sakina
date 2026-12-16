@@ -138,6 +138,16 @@ describe('on Android', () => {
     await expect(hasPlacedPrayerWidget()).resolves.toBe(false);
   });
 
+  // Review finding: with Promise.all one failing query made a placed widget look absent, and the
+  // service then deleted the prayer timeline on every write.
+  it('a failing query for one name does not hide a widget placed under the other', async () => {
+    mockGetWidgetInfo.mockImplementation((name?: string) =>
+      name === 'SakinaPath' ? Promise.reject(new Error('native')) : Promise.resolve([{ widgetId: 1 }]),
+    );
+    await expect(hasPlacedPrayerWidget()).resolves.toBe(true);
+    await expect(hasPlacedWidget()).resolves.toBe(true);
+  });
+
   it('asks the launcher by both provider names', async () => {
     placedOnly();
     await hasPlacedPrayerWidget();
