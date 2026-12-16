@@ -25,11 +25,17 @@ describe('android widget assets', () => {
     expect(bytes.toString('ascii', 1, 4)).toBe('PNG');
   });
 
-  it('the prayer preview is a 510 x 510 PNG (170 dp at 3x)', () => {
-    const bytes = fs.readFileSync(path.join(ROOT, 'assets/widget/prayer-preview.png'));
+  // 357 x 186 dp, the 4×2's reference size, at 3x.
+  it('the widget preview is a 1071 x 558 PNG', () => {
+    const bytes = fs.readFileSync(path.join(ROOT, 'assets/widget/widget-preview.png'));
     expect(bytes.toString('ascii', 1, 4)).toBe('PNG');
     // IHDR: width and height are the big-endian words at bytes 16 and 20.
-    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([510, 510]);
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1071, 558]);
+  });
+
+  it('keeps no preview image the widget no longer uses', () => {
+    expect(fs.existsSync(path.join(ROOT, 'assets/widget/preview.png'))).toBe(false);
+    expect(fs.existsSync(path.join(ROOT, 'assets/widget/prayer-preview.png'))).toBe(false);
   });
 
   it('font file names match the fontFamily names the layout asks for', () => {

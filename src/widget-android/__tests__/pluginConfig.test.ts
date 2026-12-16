@@ -21,51 +21,38 @@ function widgetPlugin() {
   return entry?.[1];
 }
 
+// Spec: docs/superpowers/specs/2026-12-16-android-widget-redesign-design.md, "Widget identity and existing installs".
+const SAKINA = {
+  name: 'SakinaPrayer',
+  label: 'Sakina',
+  description: 'The next prayer, and your day with Sakina.',
+  minWidth: '110dp',
+  minHeight: '110dp',
+  targetCellWidth: 4,
+  targetCellHeight: 2,
+  resizeMode: 'horizontal|vertical',
+  // Prayer times and the user's day say roughly where and how someone lives: never on the Lock Screen.
+  // widgetCategory is a set of FLAGS: 'not_keyguard' alone (0x8) carries no home-screen
+  // bit (0x1), and launchers list only providers with that bit, so the widget would never appear.
+  widgetCategory: 'home_screen|not_keyguard',
+  // Android's minimum: prayer-time switches can be up to ~30 min late (Ahmed, 2026-11-27).
+  updatePeriodMillis: 1800000,
+  previewImage: './assets/widget/widget-preview.png',
+};
+
 describe('android widget plugin config', () => {
-  it('declares exactly two widgets: Your path, then the next prayer', () => {
-    expect(widgetPlugin()?.widgets.map((w) => w.name)).toEqual(['SakinaPath', 'SakinaPrayer']);
+  it('declares the one widget, then the earlier name kept as an alias', () => {
+    expect(widgetPlugin()?.widgets.map((w) => w.name)).toEqual(['SakinaPrayer', 'SakinaPath']);
   });
 
-  // spec: docs/superpowers/specs/2026-11-27-android-prayer-widget-design.md, "Wiring".
-  it('declares the next-prayer widget with the agreed options', () => {
-    expect(widgetPlugin()?.widgets[1]).toEqual({
-      name: 'SakinaPrayer',
-      label: 'Sakina prayer',
-      description: 'The next prayer and its time.',
-      minWidth: '110dp',
-      minHeight: '110dp',
-      targetCellWidth: 2,
-      targetCellHeight: 2,
-      resizeMode: 'none',
-      // Prayer times say roughly where someone lives: never on the Lock Screen.
-      widgetCategory: 'home_screen|not_keyguard',
-      updatePeriodMillis: 1800000,
-      previewImage: './assets/widget/prayer-preview.png',
-    });
+  it('declares the resizable widget, 4×2 by default, with the agreed options', () => {
+    expect(widgetPlugin()?.widgets[0]).toEqual(SAKINA);
   });
 
-  it('declares Your path with the agreed options', () => {
-    const options = widgetPlugin();
-    expect(options?.widgets.slice(0, 1)).toEqual([
-      {
-        name: 'SakinaPath',
-        label: 'Sakina',
-        description: 'Your day with Sakina: check-in, Journey and reflection.',
-        minWidth: '110dp',
-        minHeight: '110dp',
-        targetCellWidth: 2,
-        targetCellHeight: 2,
-        resizeMode: 'none',
-        // On the Home Screen, never on the Lock Screen (it would show the user's day
-        // to anyone holding the phone). widgetCategory is a set of FLAGS:
-        // 'not_keyguard' alone (0x8) carries no home-screen bit (0x1), and launchers
-        // list only providers with that bit — the widget would never appear.
-        widgetCategory: 'home_screen|not_keyguard',
-        // Android's minimum: prayer-time switches can be up to ~30 min late (Ahmed, 2026-11-27).
-        updatePeriodMillis: 1800000,
-        previewImage: './assets/widget/preview.png',
-      },
-    ]);
+  // An earlier install may have placed "Your path" (SakinaPath) or the prayer widget. The plugin
+  // cannot hide a provider from the picker, so the alias is the same widget under an honest label.
+  it('keeps SakinaPath as the same widget, labelled as the earlier version', () => {
+    expect(widgetPlugin()?.widgets[1]).toEqual({ ...SAKINA, name: 'SakinaPath', label: 'Sakina (earlier version)' });
   });
 
   it('bundles the Quran and serif fonts', () => {
