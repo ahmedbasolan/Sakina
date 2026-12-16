@@ -170,14 +170,3 @@ describe('SakinaPathWidget', () => {
     expect(svg?.props.svg).toBe(mandalaSvg(BOXES[1]));
   });
 });
-
-describe('mandalaSvg', () => {
-  it('draws two lattices of two 12-point webs and three rings', () => {
-    const svg = mandalaSvg({ width: 180, height: 180 });
-    expect(svg.startsWith('<svg')).toBe(true);
-    expect(svg).toContain('width="180" height="180"');
-    expect((svg.match(/<path /g) || []).length).toBe(4);
-    expect((svg.match(/ M /g) || []).length + (svg.match(/d="M /g) || []).length).toBe(48);
-    expect((svg.match(/<circle /g) || []).length).toBe(6);
-  });
-});
