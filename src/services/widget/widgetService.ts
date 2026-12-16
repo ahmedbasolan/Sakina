@@ -327,7 +327,7 @@ export class WidgetService {
       const todayKey = today();
       const inputs = await this.gather(todayKey);
       const real = await this.prayerDays();
-      await sink.writeSnapshot(JSON.stringify(buildWidgetSnapshot(inputs, todayKey, real)));
+      await sink.writeSnapshot(JSON.stringify(buildWidgetSnapshot(inputs, todayKey, real, { buttons: sink.wantsButtons() })));
     }
     if (prayer) await sink.writePrayerSnapshot(JSON.stringify(await this.prayerTimeline()));
   }

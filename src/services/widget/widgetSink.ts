@@ -82,28 +82,41 @@ export async function clearSnapshot(): Promise<void> {
   native.clearWidgetSnapshot();
 }
 
-async function isPlaced(name: string): Promise<boolean> {
+/** Whether any widget of these provider names is on the Home Screen; false when the launcher cannot say. */
+async function isPlaced(...names: string[]): Promise<boolean> {
   if (!hasAndroidWidgetModule()) return false;
   try {
-    return (await androidWidget().placedAndroidWidgets(name)).length > 0;
+    const found = await Promise.all(names.map((name) => androidWidget().placedAndroidWidgets(name)));
+    return found.some((widgets) => widgets.length > 0);
   } catch {
     return false;
   }
 }
 
 /**
- * Whether a "Your path" widget is on the Home Screen. iPhone: always true
- * (WidgetKit offers no cheap check through our bridge). Android: asks the
- * launcher; false when the check fails, so a broken check costs a skipped
- * write, not a gathering on every foreground.
+ * Whether the widget is on the Home Screen. iPhone: always true (WidgetKit
+ * offers no cheap check through our bridge). Android: asks the launcher for
+ * either provider name (`SakinaPrayer`, or the earlier `SakinaPath`, which is
+ * the same widget); false when the check fails, so a broken check costs a
+ * skipped write, not a gathering on every foreground.
  */
 export async function hasPlacedWidget(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
-  return isPlaced(ANDROID_WIDGET_NAME);
+  return isPlaced(ANDROID_PRAYER_WIDGET_NAME, ANDROID_WIDGET_NAME);
 }
 
-/** Whether a next-prayer widget is on the Home Screen. Always false on iPhone. */
+/**
+ * Whether the prayer timeline is wanted: always false on iPhone. On Android it
+ * is the same answer as `hasPlacedWidget`. Asking for the alias too matters:
+ * with only `SakinaPath` placed, a "no" here made every write delete the prayer
+ * timeline the widget draws its name and time from.
+ */
 export async function hasPlacedPrayerWidget(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
-  return isPlaced(ANDROID_PRAYER_WIDGET_NAME);
+  return isPlaced(ANDROID_PRAYER_WIDGET_NAME, ANDROID_WIDGET_NAME);
+}
+
+/** Whether the "Your path" timeline carries the Android buttons and verse. Never on iPhone: its Swift reads the existing shape. */
+export function wantsButtons(): boolean {
+  return Platform.OS === 'android';
 }

@@ -46,7 +46,7 @@ jest.mock('react-native', () => ({
 import { PRAYER_WIDGET_SNAPSHOT_KEY, WIDGET_ANDROID_SNAPSHOT_KEY } from '../../../widget-android/constants';
 import { lockedPrayerSnapshot } from '../prayerTimeline';
 import { lockedSnapshot } from '../widgetTimeline';
-import { clearSnapshot, forgetPrayerSnapshot, hasPlacedPrayerWidget, hasPlacedWidget, writePrayerSnapshot, writeSnapshot } from '../widgetSink';
+import { clearSnapshot, forgetPrayerSnapshot, hasPlacedPrayerWidget, hasPlacedWidget, wantsButtons, writePrayerSnapshot, writeSnapshot } from '../widgetSink';
 
 beforeEach(() => {
   for (const k of Object.keys(mockStore)) delete mockStore[k];
@@ -69,6 +69,10 @@ describe('on iPhone', () => {
 
   it('always reports a widget as placed (no cheap check through the bridge)', async () => {
     await expect(hasPlacedWidget()).resolves.toBe(true);
+  });
+
+  it('writes no buttons into the iPhone timeline', () => {
+    expect(wantsButtons()).toBe(false);
   });
 
   // The prayer widget is Android only: iPhone has the prayer card.
@@ -110,20 +114,55 @@ describe('on Android', () => {
     expect(mockRedraw).toHaveBeenCalledTimes(2);
   });
 
-  it('reports whether a prayer widget is placed, asking by its own name', async () => {
-    mockGetWidgetInfo.mockResolvedValueOnce([{ widgetId: 2 }]);
+  // 2026-12-16: one widget under two provider names. `SakinaPath` stays for
+  // earlier installs; if only it is placed, both timelines must still be kept
+  // (Review Focus 2) or the prayer one is forgotten on every write.
+  const placedOnly = (...names: string[]) =>
+    mockGetWidgetInfo.mockImplementation((name?: string) => Promise.resolve(names.includes(name ?? '') ? [{ widgetId: 1 }] : []));
+
+  it.each([
+    ['SakinaPrayer'],
+    ['SakinaPath'],
+  ])('a widget placed as %s alone counts for both timelines', async (name) => {
+    placedOnly(name);
+    await expect(hasPlacedWidget()).resolves.toBe(true);
     await expect(hasPlacedPrayerWidget()).resolves.toBe(true);
-    expect(mockGetWidgetInfo).toHaveBeenLastCalledWith('SakinaPrayer');
-    mockGetWidgetInfo.mockResolvedValueOnce([]);
+  });
+
+  it('neither name placed counts for neither, and a failing check counts as not placed', async () => {
+    placedOnly();
+    await expect(hasPlacedWidget()).resolves.toBe(false);
     await expect(hasPlacedPrayerWidget()).resolves.toBe(false);
-    mockGetWidgetInfo.mockRejectedValueOnce(new Error('native'));
+    mockGetWidgetInfo.mockImplementation(() => Promise.reject(new Error('native')));
+    await expect(hasPlacedWidget()).resolves.toBe(false);
     await expect(hasPlacedPrayerWidget()).resolves.toBe(false);
   });
 
-  it('Your path asks by its own name', async () => {
-    mockGetWidgetInfo.mockResolvedValueOnce([{ widgetId: 1 }]);
-    await hasPlacedWidget();
-    expect(mockGetWidgetInfo).toHaveBeenLastCalledWith('SakinaPath');
+  it('asks the launcher by both provider names', async () => {
+    placedOnly();
+    await hasPlacedPrayerWidget();
+    expect(mockGetWidgetInfo.mock.calls.map((c) => c[0]).sort()).toEqual(['SakinaPath', 'SakinaPrayer']);
+  });
+
+  it('writes buttons on Android', () => {
+    expect(wantsButtons()).toBe(true);
+  });
+
+  // Review Focus 5: the verse, the Journey day and the buttons are personal.
+  it('clearing leaves no verse, Journey day or buttons in either key', async () => {
+    mockStore[WIDGET_ANDROID_SNAPSHOT_KEY] = JSON.stringify({
+      version: 1,
+      entries: [
+        {
+          at: 0,
+          state: { kind: 'gentle', text: 'x' },
+          buttons: { first: 'reflect', journeyDay: 4, primary: 'reflect', verse: { arabic: 'AR-TEXT', english: 'EN-TEXT', ref: '— 1:1', fallback: 'f' } },
+        },
+      ],
+    });
+    await clearSnapshot();
+    const stored = `${mockStore[WIDGET_ANDROID_SNAPSHOT_KEY]} ${mockStore[PRAYER_WIDGET_SNAPSHOT_KEY]}`;
+    for (const leak of ['EN-TEXT', 'AR-TEXT', 'journeyDay', 'buttons', 'verse']) expect(stored).not.toContain(leak);
   });
 
   it('forgetting the prayer timeline removes it and touches nothing else', async () => {
