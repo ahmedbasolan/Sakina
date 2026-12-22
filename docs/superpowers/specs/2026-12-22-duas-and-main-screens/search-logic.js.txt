@@ -1,0 +1,38 @@
+norm(q) { return q.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u0640'’‘`]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^a-z0-9\u0621-\u064a ]+/g, ' ').replace(/ +/g, ' ').trim(); }
+bare(w) { return /^[\u0621-\u064a]/.test(w) && w.length > 4 ? w.replace(/^(وال|بال|لل|ال)/, '') : w; }
+has(t, w) { return (' ' + t + ' ').includes(' ' + w + ' '); }
+near(a, b) {
+if (a === b) return true;
+const lim = b.length >= 8 ? 2 : b.length >= 5 ? 1 : 0;
+if (!lim || a.length < 5 || Math.abs(a.length - b.length) > lim || a[0] !== b[0]) return false;
+const m = [];
+for (let i = 0; i <= a.length; i++) { m[i] = [i]; for (let j = 1; j <= b.length; j++) { m[i][j] = !i ? j : Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) m[i][j] = Math.min(m[i][j], m[i - 2][j - 2] + 1); } }
+return m[a.length][b.length] <= lim;
+}
+care(t) {
+const S = this.safety(), any = (l) => l.some((w) => this.has(t, this.norm(w)));
+const words = t.split(' ');
+if (any(S.crisis) || words.some((w) => this.near(w, 'suicidal') || this.near(w, 'suicide'))) return 'crisis';
+const who = /\b(husband|wife|spouse|partner|fiance|boyfriend|girlfriend|father|mother|dad|mum|mom|brother|sister|son|uncle|he|she|they|someone|family|parents|in laws)\b/, act = /\b(hits?|hitting|beats?|beating|slaps?|slapped|punch(es|ed)?|kicks?|kicked|chok(es|ed|ing)|strangl(es|ed)|abus(es|ed|ive|ing)|violent|threatens?|threatened|threatening|hurts?|hurting|raped?|assault(s|ed)?|forces?|forced|locks?) ?(me|us|my kids|my children)?\b/;
+const by = /\b(hit|slapped|beaten|beat|punched|kicked|hurt|abused|threatened|choked|assaulted|attacked) by (my |his |her |their |the )?(ex )?(husband|wife|spouse|partner|fiance|boyfriend|girlfriend|father|mother|dad|mum|mom|brother|sister|son|uncle|family|parents|in laws)\b/;
+if (any(S.unsafe) || by.test(t) || (who.test(t) && act.test(t) && (/\b(me|us|my kids|my children)\b/.test(t) || /\b(abusive|violent)\b/.test(t)))) return 'unsafe';
+return any(S.heavy) ? 'heavy' : '';
+}
+find(q) {
+let t = this.norm(q);
+const kin = 'baby|babies|child|children|son|daughter|pregnancy|twins|husband|wife|spouse|mother|father|mom|mum|dad|parents|brother|sister|friend|grandmother|grandfather|grandma|grandpa|uncle|aunt|cousin';
+t = t.replace(new RegExp('\\b(lost|losing|lose|buried|death of|passing of) (my |our |a |the |his |her )?(' + kin + ')\\b', 'g'), 'grief $3');
+t = t.replace(/\b(single|solo) (mother|father|mom|mum|dad|parent)\b/g, 'solo');
+t = t.replace(/\b(blood |medical |hospital |scan )?(test results|blood test|medical test|scan results)\b/g, 'illness');
+if (/\b(marriage|married|husband|wife|spouse)\b/.test(t) && /\b(fail|failing|failed|problem|problems|trouble|fight|fights|fighting|argue|arguing|argument|arguments|ending|over|left|leaving|cheated|cheating|struggling|falling apart|distant|unhappy|broken)\b/.test(t)) t += ' divorce';
+const words = t.split(' ').filter(Boolean), known = new Set(), topics = this.topics();
+topics.forEach((x) => [...x.kw, ...x.weak].forEach((k) => known.add(this.norm(k))));
+const hit = (k) => { const n = this.norm(k); if (this.has(t, n)) return true; if (n.includes(' ')) return false; const b = this.bare(n); return words.some((w) => this.bare(w) === b || (!known.has(w) && !['sacred', 'heath', 'house', 'horse', 'money'].includes(w) && this.near(w, n))); };
+let r = topics.map((x) => ({ t: x, n: x.kw.filter(hit).length, w: x.weak.filter(hit).length }));
+const strong = r.filter((x) => x.n);
+r = strong.length ? strong : r.filter((x) => x.w);
+const on = (id) => r.some((x) => x.t.id === id);
+if (on('grief')) r = r.filter((x) => !['children', 'marriage', 'hard'].includes(x.t.id));
+if (on('hard')) r = r.filter((x) => x.t.id !== 'marriage');
+return r.sort((a, b) => b.n - a.n || b.w - a.w || (a.t.id === 'parents') - (b.t.id === 'parents')).map((x) => x.t);
+}

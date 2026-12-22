@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dua after a mood check-in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Serif:ital,wght@0,400;0,600;1,400&family=Roboto:wght@400;500;700&display=swap">
+<style>
+body{margin:0}a{color:#D4AF37;text-decoration:none}a:hover{color:#F0D27A}
+@keyframes swapA{from{opacity:0}to{opacity:1}}
+@keyframes swapB{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes push{from{opacity:0;transform:translateX(56px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:translateX(-32px)}to{opacity:1;transform:none}}
+@keyframes star{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
+@keyframes breathe{0%,100%{opacity:.15}45%{opacity:.75}}
+[aria-hidden="true"]{pointer-events:none}
+button,a{transition:transform .12s ease-out}
+button:active,a:active{transform:scale(.97)}
+.arch path{transition:fill .3s ease-out,stroke .3s ease-out}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}button,a{transition:none}button:active,a:active{transform:none}}
+
+</style>
+</helmet>
+<div style="position:relative;width:390px;height:844px;box-sizing:border-box;padding:44px 24px 24px;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#07111E,#0C1A2E 55%,#0F1F30);color:#F5EDE3;font-family:Roboto,system-ui,sans-serif;display:flex;flex-direction:column;gap:16px"><svg aria-hidden="true" width="390" height="500" viewBox="0 0 390 500" fill="#CDBBFA" style="position:absolute;left:0;top:0;z-index:-1;pointer-events:none"><path d="M14 80L15.3 85.7L21 87L15.3 88.3L14 94L12.7 88.3L7 87L12.7 85.7Z" opacity=".8"></path><circle cx="58" cy="197" r="1.3" opacity="0.4"></circle><circle cx="269" cy="119" r="0.7" opacity="0.4"></circle><circle cx="232" cy="224" r="0.7" opacity="0.4"></circle><path d="M14 288L14.7 291.3L18 292L14.7 292.7L14 296L13.3 292.7L10 292L13.3 291.3Z" opacity=".8"></path><circle cx="332" cy="331" r="1.3" opacity="0.4"></circle><circle cx="305" cy="309" r="1" opacity="0.4"></circle><circle cx="123" cy="33" r="1.3" opacity="0.4"></circle><path d="M10 217L11.3 222.7L17 224L11.3 225.3L10 231L8.7 225.3L3 224L8.7 222.7Z" opacity=".8"></path><circle cx="167" cy="296" r="1.3" opacity="0.4"></circle><circle cx="62" cy="307" r="1.3" opacity="0.4"></circle><circle cx="200" cy="59" r="1.3" opacity="0.4"></circle><path d="M376 33L377.3 38.7L383 40L377.3 41.3L376 47L374.7 41.3L369 40L374.7 38.7Z" opacity=".8"></path><circle cx="282" cy="228" r="1" opacity="0.6"></circle><circle cx="309" cy="482" r="1" opacity="0.6"></circle><circle cx="163" cy="137" r="0.7" opacity="0.4"></circle><path d="M381 299L381.9 303.1L386 304L381.9 304.9L381 309L380.1 304.9L376 304L380.1 303.1Z" opacity=".8"></path><circle cx="239" cy="157" r="1.3" opacity="0.4"></circle><circle cx="70" cy="272" r="1" opacity="0.4"></circle><circle cx="185" cy="87" r="1" opacity="0.6"></circle><path d="M381 347L381.9 351.1L386 352L381.9 352.9L381 357L380.1 352.9L376 352L380.1 351.1Z" opacity=".8"></path><circle cx="365" cy="189" r="1.3" opacity="0.6"></circle><circle cx="306" cy="418" r="1" opacity="0.4"></circle><circle cx="57" cy="148" r="1" opacity="0.4"></circle><path d="M382 379L382.9 383.1L387 384L382.9 384.9L382 389L381.1 384.9L377 384L381.1 383.1Z" opacity=".8"></path><circle cx="376" cy="207" r="1.3" opacity="0.6"></circle><circle cx="21" cy="246" r="1" opacity="0.4"></circle><circle cx="322" cy="69" r="1" opacity="0.4"></circle><path d="M12 398L12.9 402.1L17 403L12.9 403.9L12 408L11.1 403.9L7 403L11.1 402.1Z" opacity=".8"></path><circle cx="210" cy="479" r="1" opacity="0.4"></circle><circle cx="95" cy="239" r="1" opacity="0.6"></circle><circle cx="80" cy="429" r="1" opacity="0.6"></circle><path d="M13 218L13.7 221.3L17 222L13.7 222.7L13 226L12.3 222.7L9 222L12.3 221.3Z" opacity=".8"></path><circle cx="52" cy="100" r="0.7" opacity="0.4"></circle></svg><div aria-hidden="true" style="position:absolute;left:45px;top:20px;width:300px;height:300px;background:radial-gradient(circle,rgba(183,154,247,0.3),rgba(183,154,247,0) 68%);pointer-events:none"></div>
+<div style="position:relative;display:flex;gap:6px" aria-hidden="true"><div style="flex:1;height:4px;border-radius:2px;background:#4B4470"></div><div style="flex:1;height:4px;border-radius:2px;background:#4B4470"></div><div style="flex:1;height:4px;border-radius:2px;background:#4B4470"></div><div style="flex:1;height:4px;border-radius:2px;background:#B79AF7"></div></div>
+<div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center"><img src="/_blob/9e4ba543f78795869afa1748bcef7789" alt="" style="height:96px;width:49px;"><div style="font-size:14px;font-weight:500;color:#C4ACFA">You felt lonely today</div><h1 style="margin:0;font-family:'Noto Serif',Georgia,serif;font-weight:400;font-size:24px;line-height:1.3">Words for a heart like yours</h1></div>
+<div style="position:relative"><svg aria-hidden="true" viewBox="0 0 100 80" preserveAspectRatio="none" style="display:block;width:100%;height:80px"><path d="M.4 80C.4 40 34 36 50 1C66 36 99.600 40 99.600 80" fill="#191A3A" stroke="#B79AF7" stroke-width="1.5" vector-effect="non-scaling-stroke"></path></svg><div style="margin-top:-1px;box-sizing:border-box;padding:0 20px 24px;background:#191A3A;border:1.5px solid #B79AF7;border-top:0;border-radius:0 0 8px 8px;display:flex;flex-direction:column;gap:16px;text-align:center"><p lang="ar" dir="rtl" style="margin:-16px 0 0;font-family:'Amiri Quran',serif;font-size:25px;line-height:2.1"><span style="color:#A5A9CC">قَالَ </span><span>إِنَّمَآ أَشْكُوا۟ بَثِّى وَحُزْنِىٓ إِلَى ٱللَّهِ وَأَعْلَمُ مِنَ ٱللَّهِ مَا لَا تَعْلَمُونَ</span></p><p style="margin:0;font-family:'Noto Serif',Georgia,serif;font-size:16px;line-height:1.6"><span style="color:#A5A9CC">He said, </span><span>I only complain of my suffering and my grief to Allah, and I know from Allah that which you do not know.</span></p><div style="font-size:14px;color:#C4ACFA">Yaqub (peace be upon him) · Quran 12:86</div></div></div>
+<p style="position:relative;margin:0;font-size:14px;line-height:1.5;text-align:center;color:#DDE2E6">His words about taking sorrow to Allah, more than a request.</p>
+<div style="position:relative;margin-top:auto;display:flex;flex-direction:column;gap:8px"><button type="button" aria-pressed="{{ saved }}" onClick="{{ save }}" style="font:inherit;cursor:pointer;min-height:48px;border-radius:24px;font-size:16px;font-weight:700;border:0;background:#D4AF37;color:#07111E;padding:0 24px;display:flex;align-items:center;justify-content:center;gap:10px"><sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="20" height="20" viewBox="14 14 72 72" fill="#07111E" style="flex:none;animation:star .4s ease-out"><path d="M50 14L55 45L86 50L55 55L50 86L45 55L14 50L45 45Z"></path></svg></sc-if><span>{{ saveLabel }}</span></button><a href="Lonely.dc.html" style="height:44px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:500">Two more duas go with this one</a></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+state = { saved: false };
+renderVals() { const s = this.state; return { saved: s.saved, save: () => this.setState({ saved: !s.saved }), saveLabel: s.saved ? 'Kept in My duas' : 'Keep this dua' }; }
+}
+</script>
+</body>
+</html>
