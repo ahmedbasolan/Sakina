@@ -22,6 +22,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { FrostedSurface } from '../components/FrostedSurface';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AnimatedMandala } from '../components/AnimatedMandala';
+import { HeaderStars } from '../components/HeaderStars';
 import { MainScreenHeader } from '../components/MainScreenHeader';
 import { PressScale } from '../components/PressScale';
 import { UnderlineTabs } from '../components/UnderlineTabs';
@@ -437,6 +438,7 @@ export default function LibraryScreen({ navigation }: any) {
         end={{ x: 0.5, y: 1 }}
       />
 
+      <HeaderStars />
       <View style={styles.mandalaWrap} pointerEvents="none">
         <AnimatedMandala size={260} color={Colors.accent.primary} opacity={0.10} />
       </View>

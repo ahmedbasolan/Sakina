@@ -29,6 +29,7 @@ import { SpiritualPath, UserPathProgress } from '../types';
 import { PathsService } from '../services/pathsService';
 import { SubscriptionService } from '../services/subscriptionService';
 import { AnimatedMandala } from '../components/AnimatedMandala';
+import { HeaderStars } from '../components/HeaderStars';
 import { MainScreenHeader } from '../components/MainScreenHeader';
 import { PressScale } from '../components/PressScale';
 import { UnderlineTabs } from '../components/UnderlineTabs';
@@ -218,6 +219,7 @@ export default function PathsScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient colors={Colors.celestialWash} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+      <HeaderStars />
       <View style={styles.mandalaWrap} pointerEvents="none">
         <AnimatedMandala size={MANDALA_SIZE} color={Colors.accent.primary} opacity={0.12} />
       </View>

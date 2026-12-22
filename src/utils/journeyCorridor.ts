@@ -19,6 +19,7 @@ const NEAR_WIDTH = 318;
 const ABOVE = 146;
 const BELOW = 92;
 const LIGHT_SIZE = 0.74; // the light, relative to the last arch
+const BEAM_HALF = 62; // half the beam's width at the front
 
 /** Each arch relative to the one before; longer journeys narrow more slowly. */
 const ratio = (total: number) => (total <= 7 ? 0.76 : 0.872);
@@ -51,7 +52,18 @@ export function corridorArches(total: number, done: number): Arch[] {
   }));
 }
 
+const lightScale = (total: number) => ratio(total) ** (total - 1) * LIGHT_SIZE;
+
 /** The light at the end, inside the last arch. */
 export function corridorLight(total: number): string {
-  return archPath(ratio(total) ** (total - 1) * LIGHT_SIZE);
+  return archPath(lightScale(total));
+}
+
+/** The light falling along the floor, widening towards the reader. */
+export function corridorBeam(total: number): string {
+  const q = lightScale(total);
+  const half = (NEAR_WIDTH * q) / 2;
+  const base = (HORIZON_Y + BELOW * q).toFixed(1);
+  const x = (offset: number) => (CENTRE_X + offset).toFixed(1);
+  return `M${x(-half)} ${base}L${x(half)} ${base}L${x(BEAM_HALF)} ${CORRIDOR.height}L${x(-BEAM_HALF)} ${CORRIDOR.height}Z`;
 }

@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { AnimatedMandala } from '../components/AnimatedMandala';
+import { HeaderStars } from '../components/HeaderStars';
 import { MainScreenHeader } from '../components/MainScreenHeader';
 import { PressScale } from '../components/PressScale';
 import {
@@ -545,6 +546,7 @@ export default function ReflectionHistoryScreen() {
         end={{ x: 0.5, y: 1 }}
       />
 
+      <HeaderStars />
       <View style={styles.mandalaWrap} pointerEvents="none">
         <AnimatedMandala size={270} color={Colors.accent.primary} opacity={0.12} />
       </View>

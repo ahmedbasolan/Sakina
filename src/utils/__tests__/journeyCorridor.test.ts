@@ -1,4 +1,4 @@
-import { corridorArches } from '../journeyCorridor';
+import { CORRIDOR, corridorArches, corridorBeam, corridorLight } from '../journeyCorridor';
 
 it('has one arch per day: done, then today, then ahead', () => {
   expect(corridorArches(7, 5).map((a) => a.state)).toEqual([
@@ -24,4 +24,14 @@ it.each([1, 7, 10, 14, 30])('draws %i days without NaN', (n) => {
     expect(a.depth).toBeGreaterThanOrEqual(0);
     expect(a.depth).toBeLessThanOrEqual(1);
   });
+});
+
+it.each([7, 14])('casts the light from its own base to the front of a %i-day corridor', (total) => {
+  const nums = (d: string) => d.match(/-?[\d.]+/g)!.map(Number);
+  const [lightLeft, lightBase] = nums(corridorLight(total));
+  const [ax, ay, bx, by, cx, cy, dx, dy] = nums(corridorBeam(total));
+  expect([ax, ay]).toEqual([lightLeft, lightBase]);
+  expect(by).toBe(lightBase);
+  expect([cy, dy]).toEqual([CORRIDOR.height, CORRIDOR.height]);
+  expect(cx - dx).toBeGreaterThan(bx - ax);
 });

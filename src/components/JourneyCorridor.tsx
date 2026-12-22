@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { Arch, CORRIDOR, clampDone, corridorArches, corridorLight } from '../utils/journeyCorridor';
+import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Arch, CORRIDOR, clampDone, corridorArches, corridorBeam, corridorLight } from '../utils/journeyCorridor';
 
 const DONE_STROKE = '#8FF0CB';
 const TODAY_FILL = '#0D2C30';
@@ -41,11 +41,16 @@ export function JourneyCorridor({ total, done }: JourneyCorridorProps) {
             <Stop offset="0" stopColor={LIGHT} stopOpacity={0.5} />
             <Stop offset="1" stopColor={LIGHT} stopOpacity={0} />
           </RadialGradient>
+          <LinearGradient id="corridorBeam" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={LIGHT} stopOpacity={0.6} />
+            <Stop offset="1" stopColor={LIGHT} stopOpacity={0.12} />
+          </LinearGradient>
         </Defs>
         {corridorArches(total, done).map((arch, i) => (
           <Path key={i} d={arch.d} {...paint(arch)} />
         ))}
         <Rect width={CORRIDOR.width} height={CORRIDOR.height} fill="url(#corridorGlow)" />
+        <Path d={corridorBeam(total)} fill="url(#corridorBeam)" />
         <Path d={corridorLight(total)} fill={LIGHT} />
       </Svg>
     </View>
