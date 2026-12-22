@@ -88,11 +88,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
  */
 const ALLOW = new Map([
   [
-    'src/screens/PathsScreen.tsx::JourneyCard-entrance',
-    'Entrance is mount-only by design; a second effect on [isLocked] owns the ' +
-      'dim so the card updates when a path unlocks. Both are commented there.',
-  ],
-  [
     'src/components/PathCompletionCelebration.tsx::ConfettiItem-entrance',
     'Its toValue reads SCREEN_HEIGHT, a module-level constant, so it cannot ' +
       'change under the effect. (That it is a module-scope Dimensions snapshot ' +

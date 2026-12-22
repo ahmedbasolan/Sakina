@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Spacing, Typography, BorderRadius } from '../theme/DesignSystem';
 import { Mood } from '../types';
 import { formatDateYMD } from '../utils/date';
+import { HELPLINE_URL } from '../constants/support';
 import { STORAGE_KEYS } from '../constants';
 
 /**
@@ -25,8 +26,6 @@ import { STORAGE_KEYS } from '../constants';
  * getting it wrong here costs more than a flat sentence.
  */
 const CRISIS_ELIGIBLE_MOODS: ReadonlySet<Mood> = new Set(['Sad', 'Overwhelmed']);
-
-const HELPLINE_URL = 'https://findahelpline.com';
 
 interface CrisisResourceLineProps {
   mood: Mood;
