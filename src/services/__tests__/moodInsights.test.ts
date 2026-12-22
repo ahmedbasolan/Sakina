@@ -74,12 +74,12 @@ describe('computeInsights — day dedup (taps never inflate counts)', () => {
     // 5 Grateful taps, all TODAY. gratefulDays must be 1, so Shukr (≥3 days)
     // must NOT fire. Under the old tap-counting logic this wrongly fired.
     const rows = Array.from({ length: 5 }, () => row(0, 'Grateful' as Mood));
-    expect(titles(rows)).not.toContain('Shukr Champion');
+    expect(titles(rows)).not.toContain('Days of Gratitude');
   });
 
   it('counts gratitude by distinct days and reports them verifiably', () => {
     const rows = [0, 1, 2, 3].map((age) => row(age, 'Grateful'));
-    const card = find(rows, 'Shukr Champion');
+    const card = find(rows, 'Days of Gratitude');
     expect(card).toBeDefined();
     // The user's own numbers, checkable on screen.
     expect(card!.description).toContain('4 days you checked in, you met 4');
@@ -91,7 +91,7 @@ describe('computeInsights — day dedup (taps never inflate counts)', () => {
     // user they were grateful every recent day. The old copy passed the test
     // above only because those four ages (0,1,2,3) happen to be consecutive.
     const rows = [0, 9, 18, 27].map((age) => row(age, 'Grateful'));
-    const card = find(rows, 'Shukr Champion');
+    const card = find(rows, 'Days of Gratitude');
     expect(card).toBeDefined();
     expect(card!.description).not.toMatch(/your last \d+ days/i);
     expect(card!.description).toContain('4 days you checked in');
@@ -170,14 +170,14 @@ describe('computeInsights — the 30-day claim is self-enforced', () => {
       ...[0, 1, 2].map((a) => row(a, 'Grateful' as Mood)),
       row(45, 'Sad'), row(60, 'Sad'), // far outside the window
     ];
-    const card = find(rows, 'Shukr Champion');
+    const card = find(rows, 'Days of Gratitude');
     expect(card).toBeDefined();
     expect(card!.description).toContain('3 days you checked in');
   });
 
   it('ignores future-dated rows from the caller\'s boundary padding', () => {
     const rows = [...[0, 1, 2].map((a) => row(a, 'Grateful' as Mood)), row(-1, 'Sad')];
-    expect(find(rows, 'Shukr Champion')!.description).toContain('3 days you checked in');
+    expect(find(rows, 'Days of Gratitude')!.description).toContain('3 days you checked in');
   });
 });
 
@@ -197,7 +197,7 @@ describe('computeInsights — copy honesty', () => {
     // "Quoting Quran Text" rule 1 forbids exactly this; rule 3 says swap the
     // verse rather than cut it, which is why the card now carries 2:152 whole.
     const rows = [0, 1, 2, 3].map((age) => row(age, 'Grateful' as Mood));
-    const card = find(rows, 'Shukr Champion')!;
+    const card = find(rows, 'Days of Gratitude')!;
     expect(card.description).not.toContain('I will surely increase you');
     expect(card.description).not.toMatch(/\[14:7\]/);
   });
@@ -291,14 +291,14 @@ describe('computeInsights — ranking', () => {
     expect(streakIdx).toBe(list.length - 1);
   });
 
-  it('keeps Shukr Champion ahead of the restatements when cards compete', () => {
+  it('keeps Days of Gratitude ahead of the restatements when cards compete', () => {
     const rows = [
       row(0, 'Grateful'), row(1, 'Grateful'), row(2, 'Grateful'),
       row(3, 'Calm'), row(4, 'Hopeful'), row(5, 'Sad'), row(6, 'Tired'),
     ];
     const list = titles(rows, 7);
-    expect(list).toContain('Shukr Champion');
-    expect(list.indexOf('Shukr Champion')).toBeLessThan(
+    expect(list).toContain('Days of Gratitude');
+    expect(list.indexOf('Days of Gratitude')).toBeLessThan(
       list.findIndex((t) => t.endsWith('-Day Streak')),
     );
   });

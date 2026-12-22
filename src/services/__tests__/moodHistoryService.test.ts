@@ -106,6 +106,14 @@ const newestFirst = (rows: ReturnType<typeof at>[]) =>
 const statsOf = (rows: ReturnType<typeof at>[]) => computeStats(newestFirst(rows), NOW);
 
 describe('computeStats', () => {
+  it('marks this week Sunday to Saturday and leaves last Saturday out', () => {
+    const tuesday = new Date('2026-07-07T10:00:00');
+    const rows = newestFirst([at('2026-07-07', 'Calm'), at('2026-07-06', 'Sad'), at('2026-07-04', 'Sad')]);
+    expect(computeStats(rows, tuesday).loggedThisWeek).toEqual([
+      false, true, true, false, false, false, false,
+    ]);
+  });
+
   it('returns zeroed stats when there is no history', () => {
     expect(computeStats([], NOW)).toEqual({
       totalDaysTracked: 0,
@@ -114,6 +122,7 @@ describe('computeStats', () => {
       mostCommonMood: null,
       positivePercentage: 0,
       moodCounts: {},
+      loggedThisWeek: [false, false, false, false, false, false, false],
     });
   });
 

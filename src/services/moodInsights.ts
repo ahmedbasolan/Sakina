@@ -55,7 +55,7 @@ const MIN_RECOVERY_PAIRS = 3; // heavy day + next calendar day both logged
 const MIN_RECOVERY_LIFTED = 2;
 const RECOVERY_SHARE = 0.5;
 
-// At most this many cards. Was 4, which dropped Shukr Champion — the warmest
+// At most this many cards. Was 4, which dropped Days of Gratitude — the warmest
 // card — first whenever everything qualified.
 const MAX_CARDS = 5;
 
@@ -295,7 +295,7 @@ export function computeInsights(
   if (gratefulDays >= GRATITUDE_MIN_DAYS) {
     insights.push({
       type: 'tip',
-      title: 'Shukr Champion',
+      title: 'Days of Gratitude',
       // "your last N days" was wrong: totalDays counts LOGGED days, not calendar
       // days, so 4 grateful check-ins spread over a month read as "4 of your
       // last 4 days". And the old 14:7 line quoted one clause of the ayah under

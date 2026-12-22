@@ -44,6 +44,8 @@ export interface MoodStats {
   mostCommonMood: Mood | null;
   positivePercentage: number;
   moodCounts: Record<string, number>;
+  /** Sunday to Saturday of the current local week. */
+  loggedThisWeek: boolean[];
 }
 
 // LIGHT_MOODS is the canonical "positive" bucket; getStats' positive-day math
@@ -127,6 +129,11 @@ export function computeStreaks(
   return { currentStreak, longestStreak };
 }
 
+function weekDots(daySet: Set<string>, now: Date): boolean[] {
+  const sunday = subtractDays(now, now.getDay());
+  return Array.from({ length: 7 }, (_, i) => daySet.has(formatDateYMD(subtractDays(sunday, -i))));
+}
+
 /**
  * Reduce raw mood-history rows to the MoodStats the Streak screen renders.
  * Exported pure for direct unit testing (see `__tests__/moodHistoryService.test.ts`).
@@ -145,6 +152,7 @@ export function computeStats(
       mostCommonMood: null,
       positivePercentage: 0,
       moodCounts: {},
+      loggedThisWeek: weekDots(new Set(), now),
     };
   }
 
@@ -198,6 +206,7 @@ export function computeStats(
     mostCommonMood,
     positivePercentage,
     moodCounts,
+    loggedThisWeek: weekDots(uniqueDays, now),
   };
 }
 
