@@ -3,6 +3,7 @@
  * Does not catch: keyboard behaviour, or whether SQLite really stored the row.
  */
 import React from 'react';
+import { Modal } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { formatDateYMD } from '../../utils/date';
 
@@ -144,4 +145,22 @@ it('never replaces unsaved writing with a new start, but does replace an untouch
   fireEvent.press(s.getByText('Something I am grateful for'));
   expect(s.getByPlaceholderText('TITLE…').props.value).toBe('Something I am asking for');
   expect(s.getByPlaceholderText(BODY).props.value).toBe('Guide me');
+});
+
+it('holds the sheet still while a save is running, so nothing is lost or hidden', async () => {
+  let fail: (e: Error) => void = () => {};
+  mockInsert.mockReturnValue(new Promise<void>((_, reject) => { fail = reject; }));
+  const s = await open();
+  fireEvent.press(s.getByText('A blank page'));
+  fireEvent.changeText(s.getByPlaceholderText(BODY), 'Ya Allah');
+  fireEvent.press(s.getByLabelText('Save reflection'));
+  s.getByText('SAVING…');
+  expect(s.getByPlaceholderText(BODY).props.editable).toBe(false);
+  expect(s.getByPlaceholderText('TITLE…').props.editable).toBe(false);
+  fireEvent.press(s.getByLabelText('Close'));
+  fireEvent.press(s.getByLabelText('Dismiss new reflection'));
+  act(() => s.UNSAFE_getAllByType(Modal)[0].props.onRequestClose());
+  await act(async () => { fail(new Error('disk full')); });
+  s.getByText(/^This could not be saved/);
+  expect(s.getByPlaceholderText(BODY).props).toMatchObject({ value: 'Ya Allah', editable: true });
 });

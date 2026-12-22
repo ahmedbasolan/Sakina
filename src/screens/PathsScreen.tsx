@@ -30,6 +30,7 @@ import { PathsService } from '../services/pathsService';
 import { SubscriptionService } from '../services/subscriptionService';
 import { AnimatedMandala } from '../components/AnimatedMandala';
 import { HeaderStars } from '../components/HeaderStars';
+import { useHeaderPinned } from '../hooks/useHeaderPinned';
 import { MainScreenHeader } from '../components/MainScreenHeader';
 import { PressScale } from '../components/PressScale';
 import { UnderlineTabs } from '../components/UnderlineTabs';
@@ -38,7 +39,7 @@ import { HopeJourneyCard } from '../components/journeys/HopeJourneyCard';
 import { JourneyRow } from '../components/journeys/JourneyRow';
 import { AVAILABLE_PATH_IDS } from '../constants/journeyAvailability';
 import { compareExploreOrder, getJourneyAccess } from '../utils/journeyAccess';
-import { splitShelf } from '../utils/journeyShelf';
+import { matchesJourney, splitShelf } from '../utils/journeyShelf';
 import { formatDateYMD } from '../utils/date';
 
 type FilterTab = 'all' | 'active' | 'completed';
@@ -65,6 +66,7 @@ export default function PathsScreen() {
   const [showAll, setShowAll] = useState(false);
   const [searchActive, setSearchActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const headerPinned = useHeaderPinned();
 
   const closeSearch = () => {
     setSearchActive(false);
@@ -176,13 +178,18 @@ export default function PathsScreen() {
     });
   }, [PATHS, userProgressList, activeFilter]);
 
-  // Search narrows within whatever tab is currently selected, rather than
-  // overriding it — typing "salah" while on "Active" only searches active paths.
+  // Search covers every journey, whichever tab is open: the screen opens on
+  // Active for anyone with a journey under way, and most searches are for
+  // something not started. Journeys with progress come first.
   const filteredPaths = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return tabFilteredPaths;
-    return tabFilteredPaths.filter((path) => path.title.toLowerCase().includes(query));
-  }, [tabFilteredPaths, searchQuery]);
+    if (!searchQuery.trim()) return tabFilteredPaths;
+    const order = new Map(PATHS.map((p, i) => [p.id, i]));
+    const rank = (id: string) => (userProgressList.some((p) => p.pathId === id) ? 0 : 1);
+    return PATHS.filter((path) => matchesJourney(path, searchQuery)).sort(
+      (a, b) =>
+        rank(a.id) - rank(b.id) || compareExploreOrder(a.id, b.id, (id) => order.get(id) ?? 0),
+    );
+  }, [PATHS, userProgressList, tabFilteredPaths, searchQuery]);
 
   const filterCounts = useMemo(() => ({
     // Counts must match what each tab actually renders — with the tabs now
@@ -214,34 +221,63 @@ export default function PathsScreen() {
 
   // Only Active folds: it opens on one journey, and the rest are a glance away.
   const folded = activeFilter === 'active' && !searching && !showAll && rows.length > ROWS_BEFORE_MORE;
-  const visibleRows = folded ? rows.slice(0, ROWS_BEFORE_MORE) : rows;
+  // Elsewhere the card sits under the list. Browsing or searching, that would
+  // bury it below journeys that do not exist yet.
+  const hopeInList = !!hope && (searching || activeFilter === 'all');
+  let visibleRows = folded ? rows.slice(0, ROWS_BEFORE_MORE) : rows;
+  if (hope && hopeInList) {
+    const firstStub = rows.findIndex((p) => !AVAILABLE_PATH_IDS.has(p.id));
+    const at = searching ? 0 : firstStub === -1 ? rows.length : firstStub;
+    visibleRows = [...rows.slice(0, at), hope, ...rows.slice(at)];
+  }
 
-  return (
-    <View style={styles.container}>
-      <LinearGradient colors={Colors.celestialWash} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
-      <HeaderStars />
-      <View style={styles.mandalaWrap} pointerEvents="none">
-        <AnimatedMandala size={MANDALA_SIZE} color={Colors.accent.primary} opacity={0.12} />
-      </View>
-
-      {/* Pinned, so the tabs and search stay reachable down a long list. */}
-      <View style={[styles.header, { paddingTop: insets.top + Spacing.lg }]}>
-        <MainScreenHeader
-          eyebrow="GUIDED PROGRAMS"
-          title="Sacred Journeys"
-          right={
-            searchActive ? null : (
-              <PressScale
-                onPress={() => setSearchActive(true)}
-                style={styles.iconButton}
-                accessibilityRole="button"
-                accessibilityLabel="Search journeys"
-              >
-                <MaterialCommunityIcons name="magnify" size={24} color={Colors.text.secondary} />
-              </PressScale>
-            )
-          }
-        />
+  const header = (
+    <View
+      style={[
+        styles.header,
+        { paddingTop: insets.top + Spacing.lg },
+        !headerPinned && styles.headerInList,
+      ]}
+    >
+      <MainScreenHeader
+        eyebrow="GUIDED PROGRAMS"
+        title="Sacred Journeys"
+        right={
+          searchActive ? null : (
+            <PressScale
+              onPress={() => setSearchActive(true)}
+              style={styles.iconButton}
+              accessibilityRole="button"
+              accessibilityLabel="Search journeys"
+            >
+              <MaterialCommunityIcons name="magnify" size={24} color={Colors.text.secondary} />
+            </PressScale>
+          )
+        }
+      />
+      {/* Search covers every tab, so the tabs step aside for it. */}
+      {searchActive ? (
+        <View style={styles.searchRow}>
+          <MaterialCommunityIcons name="magnify" size={18} color={Colors.text.secondary} />
+          <TextInput
+            autoFocus
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search journeys"
+            placeholderTextColor={Colors.text.muted}
+            style={styles.searchInput}
+            returnKeyType="search"
+          />
+          <PressScale
+            onPress={closeSearch}
+            style={styles.iconButton}
+            accessibilityRole="button"
+            accessibilityLabel="Close search"
+          >
+            <MaterialCommunityIcons name="close" size={20} color={Colors.text.secondary} />
+          </PressScale>
+        </View>
+      ) : (
         <UnderlineTabs
           tabs={[
             { key: 'active', label: 'Active', count: filterCounts.active },
@@ -251,29 +287,19 @@ export default function PathsScreen() {
           active={activeFilter as FilterTab}
           onChange={setActiveFilter}
         />
-        {searchActive && (
-          <View style={styles.searchRow}>
-            <MaterialCommunityIcons name="magnify" size={18} color={Colors.text.secondary} />
-            <TextInput
-              autoFocus
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Search journeys"
-              placeholderTextColor={Colors.text.muted}
-              style={styles.searchInput}
-              returnKeyType="search"
-            />
-            <PressScale
-              onPress={closeSearch}
-              style={styles.iconButton}
-              accessibilityRole="button"
-              accessibilityLabel="Close search"
-            >
-              <MaterialCommunityIcons name="close" size={20} color={Colors.text.secondary} />
-            </PressScale>
-          </View>
-        )}
+      )}
+    </View>
+  );
+
+  return (
+    <View style={styles.container}>
+      <LinearGradient colors={Colors.celestialWash} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+      <HeaderStars />
+      <View style={styles.mandalaWrap} pointerEvents="none">
+        <AnimatedMandala size={MANDALA_SIZE} color={Colors.accent.primary} opacity={0.12} />
       </View>
+
+      {headerPinned && header}
 
       <FlatList
         style={styles.list}
@@ -287,15 +313,18 @@ export default function PathsScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Layout.tabBarClearance }]}
         ItemSeparatorComponent={RowSeparator}
         ListHeaderComponent={
-          featured && featuredProgress ? (
-            <View style={styles.featured}>
-              <FeaturedJourney
-                path={featured}
-                progress={featuredProgress}
-                onOpen={() => onPathSelected(featured.id)}
-              />
-            </View>
-          ) : null
+          <>
+            {!headerPinned && header}
+            {featured && featuredProgress && (
+              <View style={styles.featured}>
+                <FeaturedJourney
+                  path={featured}
+                  progress={featuredProgress}
+                  onOpen={() => onPathSelected(featured.id)}
+                />
+              </View>
+            )}
+          </>
         }
         ListFooterComponent={
           <>
@@ -304,7 +333,7 @@ export default function PathsScreen() {
                 <Text style={styles.moreText}>Show {rows.length - ROWS_BEFORE_MORE} more</Text>
               </PressScale>
             )}
-            {hope && <HopeJourneyCard title={hope.title} onOpen={() => onPathSelected(hope.id)} />}
+            {hope && !hopeInList && <HopeJourneyCard title={hope.title} onOpen={() => onPathSelected(hope.id)} />}
           </>
         }
         ListEmptyComponent={
@@ -337,6 +366,9 @@ export default function PathsScreen() {
           )
         }
         renderItem={({ item }) => {
+          if (item === hope) {
+            return <HopeJourneyCard title={item.title} onOpen={() => onPathSelected(item.id)} />;
+          }
           const access = accessFor(item.id);
           return (
             <JourneyRow
@@ -379,6 +411,8 @@ const styles = StyleSheet.create({
     fontSize: Typography.sizes.body,
     color: Colors.text.primary,
   },
+  // The list already has the side padding.
+  headerInList: { paddingHorizontal: 0, paddingBottom: Spacing.lg },
   list: { flex: 1 },
   content: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.lg },
   featured: { marginBottom: Spacing.lg },

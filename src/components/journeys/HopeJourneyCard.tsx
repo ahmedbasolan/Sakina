@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { BorderRadius, Colors, Spacing, Typography } from '../../theme/DesignSystem';
 import { HELPLINE_URL } from '../../constants/support';
@@ -13,6 +13,12 @@ interface HopeJourneyCardProps {
 
 /** Still, uncounted, and one tap from a person. */
 export function HopeJourneyCard({ title, onOpen }: HopeJourneyCardProps) {
+  const [failed, setFailed] = useState(false);
+  const callForHelp = () => {
+    setFailed(false);
+    Linking.openURL(HELPLINE_URL).catch(() => setFailed(true));
+  };
+
   return (
     <View style={styles.card}>
       <PressScale onPress={onOpen} style={styles.open} accessibilityRole="button">
@@ -20,7 +26,7 @@ export function HopeJourneyCard({ title, onOpen }: HopeJourneyCardProps) {
         <Text style={styles.body}>For when life feels too heavy. Go at any pace.</Text>
       </PressScale>
       <PressScale
-        onPress={() => Linking.openURL(HELPLINE_URL).catch(() => {})}
+        onPress={callForHelp}
         style={styles.link}
         accessibilityRole="link"
         accessibilityLabel="Talk to someone now"
@@ -28,6 +34,11 @@ export function HopeJourneyCard({ title, onOpen }: HopeJourneyCardProps) {
       >
         <Text style={styles.linkText}>Talk to someone now</Text>
       </PressScale>
+      {failed && (
+        <Text style={styles.body} accessibilityRole="alert" selectable>
+          This could not open. In any browser, go to {HELPLINE_URL.replace('https://', '')}
+        </Text>
+      )}
     </View>
   );
 }

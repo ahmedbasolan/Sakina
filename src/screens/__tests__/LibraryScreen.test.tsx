@@ -3,8 +3,8 @@
  * Does not catch: how the Arabic looks, or clipping by a parent on a device.
  */
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { Dimensions, ScrollView, StyleSheet } from 'react-native';
 
 const mockBookmarks = jest.fn();
 const mockReflections = jest.fn();
@@ -49,7 +49,11 @@ const guidance = (over = {}) => ({
   mood: 'Sad', reflection: '', timestamp: new Date(2025, 8, 23).getTime(), ...over,
 });
 
+const setTextSize = (fontScale: number) =>
+  act(() => Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale } }));
+
 beforeEach(() => {
+  setTextSize(1);
   jest.useFakeTimers({
     now: new Date(2026, 11, 22, 12),
     doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate',
@@ -127,4 +131,16 @@ it('keeps saved verses on screen when a reload fails', async () => {
   mockBookmarks.mockRejectedValue(new Error('busy'));
   await act(async () => { mockFocus.forEach((cb) => cb()); });
   s.getByText('Only the meaning');
+});
+
+it.each([['with verses', true], ['with nothing saved', false]])('scrolls the header with the list at large text sizes, %s', async (_, full) => {
+  if (!full) {
+    mockBookmarks.mockResolvedValue([]);
+    mockReflections.mockResolvedValue([]);
+  }
+  const s = await open();
+  const inList = () => within(s.UNSAFE_getByType(ScrollView)).queryByText('Sacred Words');
+  expect(inList()).toBeNull();
+  setTextSize(2);
+  expect(inList()).not.toBeNull();
 });

@@ -21,6 +21,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FrostedSurface } from '../components/FrostedSurface';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useHeaderPinned } from '../hooks/useHeaderPinned';
 import { AnimatedMandala } from '../components/AnimatedMandala';
 import { HeaderStars } from '../components/HeaderStars';
 import { MainScreenHeader } from '../components/MainScreenHeader';
@@ -293,6 +294,7 @@ export default function LibraryScreen({ navigation }: any) {
   // plain tab change must not raise the keyboard.
   const [focusSearch, setFocusSearch] = useState(false);
   const searchRef = useRef<TextInput>(null);
+  const headerPinned = useHeaderPinned();
   // Guard so prefetchAllSurahs callbacks don't setState on an unmounted component
   const isMountedRef = useRef(true);
 
@@ -429,6 +431,78 @@ export default function LibraryScreen({ navigation }: any) {
     [],
   );
 
+  const header = (
+    <View
+      style={[
+        styles.header,
+        { paddingTop: insets.top + Spacing.lg },
+        !headerPinned && styles.headerInList,
+      ]}
+    >
+      <MainScreenHeader
+        eyebrow="YOUR LIBRARY"
+        title="Sacred Words"
+        right={
+          <PressScale
+            onPress={openSearch}
+            style={styles.searchButton}
+            accessibilityRole="button"
+            accessibilityLabel="Search surahs"
+          >
+            <MaterialCommunityIcons name="magnify" size={26} color={Colors.accent.primary} />
+          </PressScale>
+        }
+      />
+      <UnderlineTabs
+        tabs={[
+          { key: 'saved', label: 'Saved', count: savedVerses.length },
+          { key: 'surahs', label: 'Surahs', count: SURAH_LIST.length },
+        ]}
+        active={activeTab}
+        onChange={switchTab}
+      />
+
+      {activeTab === 'surahs' && (
+        <FrostedSurface
+          intensity={14}
+          androidFill="rgba(255, 255, 255, 0.065)"
+          style={styles.searchBar}
+        >
+          <MaterialCommunityIcons
+            name="magnify"
+            size={18}
+            color="rgba(212,175,55,0.5)"
+          />
+          <TextInput
+            ref={searchRef}
+            autoFocus={focusSearch}
+            accessibilityLabel="Search surahs by name, number or meaning"
+            style={styles.searchInput}
+            placeholder="Search surahs, number, meaning…"
+            placeholderTextColor="rgba(176,196,215,0.35)"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+            >
+              <MaterialCommunityIcons
+                name="close-circle"
+                size={16}
+                color="rgba(176,196,215,0.4)"
+              />
+            </TouchableOpacity>
+          )}
+        </FrostedSurface>
+      )}
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       <LinearGradient
@@ -444,121 +518,59 @@ export default function LibraryScreen({ navigation }: any) {
       </View>
 
       {/* ── Header ──────────────────────────────────────────────── */}
-      <View style={[styles.header, { paddingTop: insets.top + Spacing.lg }]}>
-        <MainScreenHeader
-          eyebrow="YOUR LIBRARY"
-          title="Sacred Words"
-          right={
-            <PressScale
-              onPress={openSearch}
-              style={styles.searchButton}
-              accessibilityRole="button"
-              accessibilityLabel="Search surahs"
-            >
-              <MaterialCommunityIcons name="magnify" size={26} color={Colors.accent.primary} />
-            </PressScale>
-          }
-        />
-        <UnderlineTabs
-          tabs={[
-            { key: 'saved', label: 'Saved', count: savedVerses.length },
-            { key: 'surahs', label: 'Surahs', count: SURAH_LIST.length },
-          ]}
-          active={activeTab}
-          onChange={switchTab}
-        />
-
-        {activeTab === 'surahs' && (
-          <FrostedSurface
-            intensity={14}
-            androidFill="rgba(255, 255, 255, 0.065)"
-            style={styles.searchBar}
-          >
-            <MaterialCommunityIcons
-              name="magnify"
-              size={18}
-              color="rgba(212,175,55,0.5)"
-            />
-            <TextInput
-              ref={searchRef}
-              autoFocus={focusSearch}
-              accessibilityLabel="Search surahs by name, number or meaning"
-              style={styles.searchInput}
-              placeholder="Search surahs, number, meaning…"
-              placeholderTextColor="rgba(176,196,215,0.35)"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              returnKeyType="search"
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity
-                onPress={() => setSearchQuery('')}
-                accessibilityRole="button"
-                accessibilityLabel="Clear search"
-                hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
-              >
-                <MaterialCommunityIcons
-                  name="close-circle"
-                  size={16}
-                  color="rgba(176,196,215,0.4)"
-                />
-              </TouchableOpacity>
-            )}
-          </FrostedSurface>
-        )}
-      </View>
+      {headerPinned && header}
 
       {/* ── Content ─────────────────────────────────────────────── */}
       {activeTab === 'saved' ? (
-        loadingSaved ? (
-          <View style={styles.emptyWrap}>
-            <ActivityIndicator color={Colors.accent.primary} style={{ marginTop: 60 }} />
-          </View>
-        ) : savedVerses.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <View style={styles.emptyState}>
-              <MaterialCommunityIcons
-                name="bookmark-outline"
-                size={52}
-                color="rgba(212,175,55,0.25)"
-              />
-              <Text style={styles.emptyTitle}>No saved verses yet</Text>
-              <Text style={styles.emptySub}>
-                Bookmark a verse while reading, or save one{'\n'}from Guidance or a Journey — it lands here
-              </Text>
-              <TouchableOpacity
-                style={styles.emptyAction}
-                onPress={() => switchTab('surahs')}
-                accessibilityRole="button"
-                accessibilityLabel="Browse all surahs"
-              >
-                <Text style={styles.emptyActionText}>Browse All Surahs</Text>
+        <FlatList
+          key="saved"
+          data={savedVerses}
+          keyExtractor={(item) => item.id}
+          renderItem={renderSavedVerse}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: insets.bottom + Layout.tabBarClearance },
+          ]}
+          showsVerticalScrollIndicator={false}
+          ListHeaderComponent={headerPinned ? null : header}
+          ListEmptyComponent={
+            loadingSaved ? (
+              <ActivityIndicator color={Colors.accent.primary} style={styles.loading} />
+            ) : (
+              <View style={styles.emptyState}>
                 <MaterialCommunityIcons
-                  name="arrow-right"
-                  size={14}
-                  color={Colors.accent.primary}
+                  name="bookmark-outline"
+                  size={52}
+                  color="rgba(212,175,55,0.25)"
                 />
-              </TouchableOpacity>
-              </View>
-            </View>
-        ) : (
-          <FlatList
-            data={savedVerses}
-            keyExtractor={(item) => item.id}
-            renderItem={renderSavedVerse}
-            contentContainerStyle={[
-              styles.listContent,
-              { paddingBottom: insets.bottom + Layout.tabBarClearance },
-            ]}
-            showsVerticalScrollIndicator={false}
-            ItemSeparatorComponent={VerseDivider}
-            // Verses can run to a full page each, so mount few at a time.
-            initialNumToRender={6}
-            windowSize={7}
-          />
-        )
+                <Text style={styles.emptyTitle}>No saved verses yet</Text>
+                <Text style={styles.emptySub}>
+                  Bookmark a verse while reading, or save one{'\n'}from Guidance or a Journey — it lands here
+                </Text>
+                <TouchableOpacity
+                  style={styles.emptyAction}
+                  onPress={() => switchTab('surahs')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Browse all surahs"
+                >
+                  <Text style={styles.emptyActionText}>Browse All Surahs</Text>
+                  <MaterialCommunityIcons
+                    name="arrow-right"
+                    size={14}
+                    color={Colors.accent.primary}
+                  />
+                </TouchableOpacity>
+                </View>
+            )
+          }
+          ItemSeparatorComponent={VerseDivider}
+          // Verses can run to a full page each, so mount few at a time.
+          initialNumToRender={6}
+          windowSize={7}
+        />
       ) : (
         <FlatList
+          key="surahs"
           data={filteredSurahs}
           keyExtractor={(item) => item.number.toString()}
           renderItem={renderSurahItem}
@@ -594,6 +606,7 @@ export default function LibraryScreen({ navigation }: any) {
           }
           ListHeaderComponent={
             <>
+              {!headerPinned && header}
               {/* Download progress banner — shown until all 114 surahs are cached */}
               {dlProgress && !dlProgress.done && (
                 <TouchableOpacity
@@ -705,6 +718,9 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     zIndex: 2,
   },
+  // The list already has the side padding.
+  headerInList: { paddingHorizontal: 0 },
+  loading: { marginTop: Spacing.xxxl },
   searchButton: {
     width: MIN_TOUCH,
     height: MIN_TOUCH,
@@ -880,11 +896,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   // Empty state
-  emptyWrap: {
-    flex: 1,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
-  },
   emptyState: {
     flex: 1,
     alignItems: 'center',

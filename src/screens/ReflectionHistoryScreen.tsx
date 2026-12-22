@@ -280,13 +280,18 @@ function NewReflectionModal({ visible, start, onClose, onSave }: {
     onClose();
   };
   const canSave = !!bodyText.trim() && !saving;
+  // The sheet holds still while a save runs: closing it would hide a failure,
+  // and words typed meanwhile would be cleared with the saved ones.
+  const close = () => {
+    if (!saving) onClose();
+  };
 
   return (
     <Modal
       visible={visible}
       animationType="none"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={close}
       onShow={() => bodyRef.current?.focus()}
     >
       {/*
@@ -311,7 +316,7 @@ function NewReflectionModal({ visible, start, onClose, onSave }: {
         <TouchableOpacity
           style={StyleSheet.absoluteFillObject}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={close}
           accessibilityRole="button"
           accessibilityLabel="Dismiss new reflection"
         />
@@ -326,7 +331,7 @@ function NewReflectionModal({ visible, start, onClose, onSave }: {
           <View style={styles.sheetHeader}>
             <Text style={[styles.sheetTitle, { color: themeColor }]}>NEW REFLECTION</Text>
             <TouchableOpacity
-              onPress={onClose}
+              onPress={close}
               style={styles.sheetClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
@@ -388,6 +393,7 @@ function NewReflectionModal({ visible, start, onClose, onSave }: {
             contentContainerStyle={styles.sheetScrollContent}
           >
             <TextInput
+              editable={!saving}
               style={[styles.sheetTitleInput, { color: themeColor }]}
               placeholder="TITLE…"
               placeholderTextColor={`${themeColor}55`}
@@ -398,6 +404,7 @@ function NewReflectionModal({ visible, start, onClose, onSave }: {
               blurOnSubmit={false}
             />
             <TextInput
+              editable={!saving}
               ref={bodyRef}
               style={[styles.sheetBodyInput, keyboardVisible && { minHeight: 90 }]}
               placeholder="Write freely — even a few words count"
@@ -426,9 +433,9 @@ function NewReflectionModal({ visible, start, onClose, onSave }: {
             ]}
             accessibilityRole="button"
             accessibilityLabel="Save reflection"
-            accessibilityState={{ disabled: !canSave }}
+            accessibilityState={{ disabled: !canSave, busy: saving }}
           >
-            <Text style={styles.sheetSaveText}>SAVE REFLECTION</Text>
+            <Text style={styles.sheetSaveText}>{saving ? 'SAVING…' : 'SAVE REFLECTION'}</Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -533,7 +540,7 @@ export default function ReflectionHistoryScreen() {
       logServiceError('ReflectionHistoryScreen', 'saveReflection', e instanceof Error ? e : new Error(String(e)));
       return false;
     }
-    await loadReflections();
+    loadReflections(); // handles its own errors; the sheet need not wait for it
     return true;
   };
 

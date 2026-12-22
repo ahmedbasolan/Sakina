@@ -6,6 +6,20 @@ import { UserPathProgress } from '../types';
  */
 export const HOPE_PATH_ID = 'path_hope_after_crisis';
 
+/** Words someone in crisis may type. The title alone would never match them. */
+const HOPE_SEARCH_TERMS = [
+  'suicide', 'suicidal', 'crisis', 'self harm', 'hurt myself', 'kill myself',
+  'end my life', 'want to die', 'hopeless',
+];
+
+/** Whether a journey answers a search. `query` is what was typed, as typed. */
+export function matchesJourney(path: { id: string; title: string }, query: string): boolean {
+  const typed = query.trim().toLowerCase().replace(/-/g, ' ');
+  if (path.title.toLowerCase().includes(query.trim().toLowerCase())) return true;
+  if (path.id !== HOPE_PATH_ID || typed.length < 3) return false;
+  return HOPE_SEARCH_TERMS.some((term) => term.includes(typed) || typed.includes(term));
+}
+
 interface ShelfOptions {
   /** Only the Active tab features a journey. */
   feature: boolean;

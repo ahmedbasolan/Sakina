@@ -3,7 +3,8 @@
  * Does not catch: layout, or the access rule itself (journeyAccess.test.ts).
  */
 import React from 'react';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Dimensions, FlatList, ScrollView } from 'react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { STATIC_SPIRITUAL_PATHS } from '../../data/staticPaths';
 
 const mockNavigate = jest.fn();
@@ -41,6 +42,7 @@ jest.mock('../../services/subscriptionService', () => ({
 }));
 
 import PathsScreen from '../PathsScreen';
+import { AVAILABLE_PATH_IDS } from '../../constants/journeyAvailability';
 
 const started = (pathId: string, startDate: number, days = 1) => ({
   pathId, startDate, currentDay: days + 1, isCompleted: false,
@@ -58,10 +60,14 @@ const title = (id: string) => STATIC_SPIRITUAL_PATHS.find((p) => p.id === id)!.t
 
 beforeEach(() => {
   jest.clearAllMocks();
+  setTextSize(1);
   mockFocus = [];
   mockProgress.mockResolvedValue([]);
   mockLastOpened.mockResolvedValue(null);
 });
+
+const setTextSize = (fontScale: number) =>
+  act(() => Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale } }));
 
 async function open() {
   const screen = render(<PathsScreen />);
@@ -124,4 +130,48 @@ it('sends a Pro-locked journey to Support and leaves a stub where it is', async 
   );
   fireEvent.press(s.getByText(title('path_grief_loss')));
   expect(mockNavigate).not.toHaveBeenCalled();
+});
+
+const search = (s: Awaited<ReturnType<typeof open>>, text: string) => {
+  fireEvent.press(s.getByLabelText('Search journeys'));
+  fireEvent.changeText(s.getByPlaceholderText('Search journeys'), text);
+};
+
+it('finds a journey that is under another tab', async () => {
+  mockProgress.mockResolvedValue(SIX);
+  const s = await open();
+  search(s, title('path_career_choice'));
+  s.getByText(title('path_career_choice'));
+});
+
+it.each(['suicidal', 'Suicide', 'self harm', 'i want to die'])('reaches Holding On to Hope by searching "%s"', async (text) => {
+  mockProgress.mockResolvedValue(SIX);
+  const s = await open();
+  search(s, text);
+  s.getByText('Holding On to Hope');
+  s.getByText('Talk to someone now');
+});
+
+it('does not offer it for an unrelated or half-typed search', async () => {
+  const s = await open();
+  search(s, 'sa');
+  expect(s.queryByText('Holding On to Hope')).toBeNull();
+});
+
+it('lists Holding On to Hope above every coming-soon journey in Explore', async () => {
+  const s = await open();
+  const ids = s.UNSAFE_getByType(FlatList).props.data.map((p: { id: string }) => p.id);
+  const firstStub = ids.findIndex((id: string) => !AVAILABLE_PATH_IDS.has(id));
+  expect(firstStub).toBeGreaterThan(0);
+  expect(ids.indexOf('path_hope_after_crisis')).toBe(firstStub - 1);
+  // It sits past the first rows rendered, so any copy found here would be a second one under the list.
+  expect(s.queryByText('Holding On to Hope')).toBeNull();
+});
+
+it('scrolls the header with the list at large text sizes, and pins it otherwise', async () => {
+  const s = await open();
+  const inList = () => within(s.UNSAFE_getByType(ScrollView)).queryByText('Sacred Journeys');
+  expect(inList()).toBeNull();
+  setTextSize(2);
+  expect(inList()).not.toBeNull();
 });
