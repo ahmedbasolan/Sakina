@@ -2,13 +2,11 @@
  * LibraryScreen
  *
  * Two-tab library:
- *   SAVED VERSES  — bookmarked verses from the Surah Reader (bookmarked_verses table)
- *   ALL SURAHS    — complete 114-surah index with search + "Continue Reading" banner
- *
- * Background: #07111E → #0C1A2E, twinkling stars, gold mandala.
+ *   Saved  — every verse the user kept, always in full
+ *   Surahs — complete 114-surah index with search + "Continue Reading" banner
  */
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Colors, Spacing, BorderRadius, Typography } from '../theme/DesignSystem';
+import { Colors, Spacing, BorderRadius, Typography, Layout } from '../theme/DesignSystem';
 import {
   View,
   Text,
@@ -16,17 +14,17 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
-  useWindowDimensions,
-  Animated,
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FrostedSurface } from '../components/FrostedSurface';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AnimatedMandala } from '../components/AnimatedMandala';
-import { TwinklingStar } from '../components/TwinklingStar';
+import { MainScreenHeader } from '../components/MainScreenHeader';
+import { PressScale } from '../components/PressScale';
+import { UnderlineTabs } from '../components/UnderlineTabs';
 import {
   loadReadingProgress,
   getAllBookmarks,
@@ -38,26 +36,8 @@ import {
   type DownloadProgress,
 } from '../services/quranService';
 import { ReflectionRepository } from '../services/reflectionRepository';
-import { MoodColors } from '../theme/DesignSystem';
-import { MOOD_ICON } from '../constants/moodIcons';
-import { Mood } from '../types';
 
-// Same derivation ReflectionHistoryScreen/QuranLibraryScreen use — one
-// source of truth (MoodColors) so a mood reads identically everywhere it
-// shows up, whether that's a reflection card or a saved verse.
-const MOOD_COLORS: Record<string, string> = Object.fromEntries(
-  Object.entries(MoodColors).map(([k, v]) => [k, v.accent]),
-);
-
-// ─── Stars ────────────────────────────────────────────────────────────────────
-
-const STARS = [
-  { x: '5%',  y: '5%',  size: 2.5, delay: 0 },
-  { x: '91%', y: '4%',  size: 2,   delay: 500 },
-  { x: '16%', y: '14%', size: 1.5, delay: 250 },
-  { x: '82%', y: '10%', size: 2,   delay: 750 },
-  { x: '48%', y: '7%',  size: 1.5, delay: 100 },
-];
+const MIN_TOUCH = 44;
 
 // ─── Complete 114-surah list ──────────────────────────────────────────────────
 
@@ -186,7 +166,7 @@ const SURAH_LIST: SurahEntry[] = [
   { number: 114, arabic: 'الناس',      english: 'An-Nas',          meaning: 'Mankind',                 verses: 6   },
 ];
 
-// ─── SavedVerseCard ───────────────────────────────────────────────────────────
+// ─── SavedVerse ───────────────────────────────────────────────────────────
 // One unified shape for every verse a user has saved, wherever the save
 // happened — the bookmark icon in the Quran reader, or "save" while sitting
 // with a verse in Guidance/a Journey. See SavedVerseEntry below.
@@ -196,78 +176,38 @@ interface SavedVerseEntry {
   arabicText: string;
   translation: string;
   source: string; // "Al-Baqarah · 255" (reader) or "Surah Al-Baqarah 2:255" (guidance)
-  mood?: Mood; // only guidance-saved verses carry a mood
   savedAt: number;
 }
 
-const SavedVerseCard = React.memo(function SavedVerseCard({ verse, index }: { verse: SavedVerseEntry; index: number }) {
-  // Expand-on-tap rather than a hard clamp — same pattern as
-  // QuranLibraryScreen's VerseCard, so a bookmarked ayah longer than 2/3
-  // lines is never permanently clipped with no way to read the rest.
-  const [expanded, setExpanded] = useState(false);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(16)).current;
+function savedOn(ts: number): string {
+  const d = new Date(ts);
+  const day = `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })}`;
+  return d.getFullYear() === new Date().getFullYear() ? `Saved ${day}` : `Saved ${day} ${d.getFullYear()}`;
+}
 
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 400, delay: 60 + index * 60, useNativeDriver: true }),
-      Animated.timing(slideAnim, { toValue: 0, duration: 400, delay: 60 + index * 60, useNativeDriver: true }),
-    ]).start();
-  }, []);
-
-  const formatDate = (ts: number) => {
-    const d = new Date(ts);
-    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  };
-
-  // Same rule as ReflectionCard: mood color when there is one (a verse saved
-  // from Guidance/a Journey), gold otherwise (a verse bookmarked while
-  // reading has no mood attached) — one tinting rule everywhere a saved
-  // item shows up, no separate "reader" vs "guidance" look.
-  const moodColor = verse.mood ? MOOD_COLORS[verse.mood] : null;
-  const moodIcon = verse.mood ? MOOD_ICON[verse.mood] : null;
-  const tintColor = moodColor || Colors.accent.primary;
-
+/** The complete ayah, always: no clamp and nothing to tap. */
+const SavedVerse = React.memo(function SavedVerse({ verse }: { verse: SavedVerseEntry }) {
   return (
-    <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => setExpanded(!expanded)}
-        style={[styles.savedCard, { borderColor: `${tintColor}40` }]}
-        accessibilityRole="button"
-        accessibilityLabel={verse.source}
-        accessibilityState={{ expanded }}
-      >
-        <LinearGradient colors={[Colors.background.secondary, Colors.background.primary]} style={StyleSheet.absoluteFill} />
-        <LinearGradient
-          colors={[`${tintColor}1F`, `${tintColor}05`]}
-          style={StyleSheet.absoluteFill}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          pointerEvents="none"
-        />
-        <View style={styles.savedCardTop}>
-          <View style={styles.savedCardHeader}>
-            <MaterialCommunityIcons name="bookmark" size={12} color={tintColor} />
-            <Text style={[styles.savedCardSource, { color: `${tintColor}CC` }]}>{verse.source}</Text>
-          </View>
-          {moodColor && moodIcon && (
-            <View style={[styles.savedCardMoodBadge, { backgroundColor: `${moodColor}26` }]}>
-              <Ionicons name={moodIcon as any} size={13} color={moodColor} />
-            </View>
-          )}
-        </View>
-        <Text style={styles.savedCardDate}>{formatDate(verse.savedAt)}</Text>
-        <Text style={styles.savedCardArabic} numberOfLines={expanded ? undefined : 1}>
-          {verse.arabicText}
-        </Text>
-        <Text style={styles.savedCardTranslation} numberOfLines={expanded ? undefined : 2}>
-          {verse.translation}
-        </Text>
-      </TouchableOpacity>
-    </Animated.View>
+    <View style={styles.savedVerse}>
+      {verse.arabicText ? (
+        <Text style={styles.savedArabic} accessibilityLanguage="ar">{verse.arabicText}</Text>
+      ) : null}
+      <Text style={styles.savedTranslation}>{verse.translation}</Text>
+      <View style={styles.savedMeta}>
+        <Text style={styles.savedSource}>{verse.source}</Text>
+        <Text style={styles.savedDate}>{savedOn(verse.savedAt)}</Text>
+      </View>
+    </View>
   );
 });
+
+const VerseDivider = () => (
+  <View style={styles.divider} accessible={false}>
+    <View style={styles.dividerLine} />
+    <MaterialCommunityIcons name="star-four-points" size={10} color={Colors.accent.primary} />
+    <View style={styles.dividerLine} />
+  </View>
+);
 
 // ─── SurahRow ─────────────────────────────────────────────────────────────────
 
@@ -348,18 +288,15 @@ export default function LibraryScreen({ navigation }: any) {
   const [loadingSaved, setLoadingSaved] = useState(true);
   const [readingProgress, setReadingProgress] = useState<ReadingProgress | null>(null);
   const [dlProgress, setDlProgress] = useState<DownloadProgress | null>(null);
-  const headerOpacity = useRef(new Animated.Value(0)).current;
-  const tabIndicator = useRef(new Animated.Value(0)).current;
+  // Set by the header's search button, so the field opens ready to type; a
+  // plain tab change must not raise the keyboard.
+  const [focusSearch, setFocusSearch] = useState(false);
+  const searchRef = useRef<TextInput>(null);
   // Guard so prefetchAllSurahs callbacks don't setState on an unmounted component
   const isMountedRef = useRef(true);
 
   useEffect(() => {
     isMountedRef.current = true;
-    Animated.timing(headerOpacity, {
-      toValue: 1,
-      duration: 600,
-      useNativeDriver: true,
-    }).start();
     loadSavedVerses();
     loadProgress();
     startQuranDownload().catch(() => {}); // guard — unhandled rejection crashes the dev overlay
@@ -421,14 +358,13 @@ export default function LibraryScreen({ navigation }: any) {
           arabicText: r.arabicText || '',
           translation: r.englishTranslation,
           source: r.source,
-          mood: r.mood as Mood,
           savedAt: r.timestamp,
         }));
 
       const merged = [...readerEntries, ...guidanceEntries].sort((a, b) => b.savedAt - a.savedAt);
       setSavedVerses(merged);
     } catch {
-      setSavedVerses([]);
+      // Keep what is on screen: a failed reload is not an empty library.
     } finally {
       setLoadingSaved(false);
     }
@@ -442,13 +378,14 @@ export default function LibraryScreen({ navigation }: any) {
   };
 
   const switchTab = useCallback((tab: Tab) => {
+    setFocusSearch(false);
     setActiveTab(tab);
-    Animated.spring(tabIndicator, {
-      toValue: tab === 'saved' ? 0 : 1,
-      friction: 8,
-      tension: 100,
-      useNativeDriver: false,
-    }).start();
+  }, []);
+
+  const openSearch = useCallback(() => {
+    setFocusSearch(true);
+    setActiveTab('surahs');
+    searchRef.current?.focus(); // already on Surahs: the field is mounted
   }, []);
 
   const filteredSurahs = useMemo(() => {
@@ -462,11 +399,6 @@ export default function LibraryScreen({ navigation }: any) {
         s.number.toString().includes(q),
     );
   }, [searchQuery]);
-
-  const indicatorLeft = tabIndicator.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['3%', '52%'],
-  });
 
   const openSurah = useCallback((surah: SurahEntry) => {
     navigation.navigate('SurahReader', {
@@ -491,29 +423,9 @@ export default function LibraryScreen({ navigation }: any) {
     />
   ), [openSurah, readingProgress]);
 
-  const renderSavedVerse = useCallback(({ item, index }: { item: SavedVerseEntry; index: number }) => (
-    <SavedVerseCard key={item.id} verse={item} index={index} />
-  ), []);
-
-  // Scrolls with the list rather than sitting in the pinned header, so the
-  // search bar and the SAVED/ALL SURAHS tabs stay reachable while it moves up
-  // and out of the way. Rendered in three places: both lists, and the
-  // saved-empty branch, which is not a list.
-  const titleBlock = (
-    <View style={styles.headerTop}>
-      <View>
-        <Text style={styles.headerPretitle}>QURANIC LIBRARY</Text>
-        <Text style={styles.headerTitle}>Sacred Words</Text>
-        <Text style={styles.headerSub}>Complete Quran · Saved Verses · Offline</Text>
-      </View>
-      <View style={styles.headerIcon}>
-        <MaterialCommunityIcons
-          name="book-open-variant"
-          size={22}
-          color={Colors.accent.primary}
-        />
-      </View>
-    </View>
+  const renderSavedVerse = useCallback(
+    ({ item }: { item: SavedVerseEntry }) => <SavedVerse verse={item} />,
+    [],
   );
 
   return (
@@ -525,112 +437,83 @@ export default function LibraryScreen({ navigation }: any) {
         end={{ x: 0.5, y: 1 }}
       />
 
-      {STARS.map((star, i) => (
-        <TwinklingStar
-          key={i}
-          x={star.x}
-          y={star.y}
-          size={star.size}
-          delay={star.delay}
-          color={Colors.accent.primary}
-        />
-      ))}
-
       <View style={styles.mandalaWrap} pointerEvents="none">
         <AnimatedMandala size={260} color={Colors.accent.primary} opacity={0.10} />
       </View>
 
       {/* ── Header ──────────────────────────────────────────────── */}
-      <Animated.View
-        style={[styles.header, { paddingTop: insets.top + Spacing.lg, opacity: headerOpacity }]}
-      >
-        {/* Search — frosted so the mandala backdrop blends instead of showing a
-            hard-edged tint. This header sits above two FlatLists, so on
-            Android the old dimezisBlurView re-blurred the whole screen on
-            every scroll frame; the glass wash below carries it instead.
-            See FrostedSurface. */}
-        <FrostedSurface
-          intensity={14}
-          androidFill="rgba(255, 255, 255, 0.065)"
-          style={styles.searchBar}
-        >
-          <MaterialCommunityIcons
-            name="magnify"
-            size={18}
-            color="rgba(212,175,55,0.5)"
-          />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search surahs, number, meaning…"
-            placeholderTextColor="rgba(176,196,215,0.35)"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            returnKeyType="search"
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity
-              onPress={() => setSearchQuery('')}
+      <View style={[styles.header, { paddingTop: insets.top + Spacing.lg }]}>
+        <MainScreenHeader
+          eyebrow="YOUR LIBRARY"
+          title="Sacred Words"
+          right={
+            <PressScale
+              onPress={openSearch}
+              style={styles.searchButton}
               accessibilityRole="button"
-              accessibilityLabel="Clear search"
-              hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+              accessibilityLabel="Search surahs"
             >
-              <MaterialCommunityIcons
-                name="close-circle"
-                size={16}
-                color="rgba(176,196,215,0.4)"
-              />
-            </TouchableOpacity>
-          )}
-        </FrostedSurface>
+              <MaterialCommunityIcons name="magnify" size={26} color={Colors.accent.primary} />
+            </PressScale>
+          }
+        />
+        <UnderlineTabs
+          tabs={[
+            { key: 'saved', label: 'Saved', count: savedVerses.length },
+            { key: 'surahs', label: 'Surahs', count: SURAH_LIST.length },
+          ]}
+          active={activeTab}
+          onChange={switchTab}
+        />
 
-        {/* Tab switcher — same frosted treatment as the bottom nav pill,
-            which now means the same platform split: real blur on iOS, a
-            tuned glass wash on Android. See FrostedSurface. */}
-        <FrostedSurface
-          intensity={14}
-          androidFill="rgba(255, 255, 255, 0.055)"
-          style={styles.tabSwitcher}
-        >
-          <Animated.View style={[styles.tabIndicator, { left: indicatorLeft }]} />
-          <TouchableOpacity
-            style={styles.tabBtn}
-            onPress={() => switchTab('saved')}
-            accessibilityRole="tab"
-            accessibilityLabel="Saved verses"
-            accessibilityState={{ selected: activeTab === 'saved' }}
+        {activeTab === 'surahs' && (
+          <FrostedSurface
+            intensity={14}
+            androidFill="rgba(255, 255, 255, 0.065)"
+            style={styles.searchBar}
           >
-            <Text style={[styles.tabText, activeTab === 'saved' && styles.tabTextActive]}>
-              SAVED VERSES
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.tabBtn}
-            onPress={() => switchTab('surahs')}
-            accessibilityRole="tab"
-            accessibilityLabel="All surahs"
-            accessibilityState={{ selected: activeTab === 'surahs' }}
-          >
-            <Text style={[styles.tabText, activeTab === 'surahs' && styles.tabTextActive]}>
-              ALL SURAHS
-            </Text>
-          </TouchableOpacity>
-        </FrostedSurface>
-      </Animated.View>
+            <MaterialCommunityIcons
+              name="magnify"
+              size={18}
+              color="rgba(212,175,55,0.5)"
+            />
+            <TextInput
+              ref={searchRef}
+              autoFocus={focusSearch}
+              accessibilityLabel="Search surahs by name, number or meaning"
+              style={styles.searchInput}
+              placeholder="Search surahs, number, meaning…"
+              placeholderTextColor="rgba(176,196,215,0.35)"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setSearchQuery('')}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+              >
+                <MaterialCommunityIcons
+                  name="close-circle"
+                  size={16}
+                  color="rgba(176,196,215,0.4)"
+                />
+              </TouchableOpacity>
+            )}
+          </FrostedSurface>
+        )}
+      </View>
 
       {/* ── Content ─────────────────────────────────────────────── */}
       {activeTab === 'saved' ? (
         loadingSaved ? (
-          // 'saved' is the default tab and loadingSaved starts true, so this is
-          // the first frame of every fresh visit to the screen. Without the
-          // title here it was a bare spinner under the search bar and tabs —
-          // no indication of what screen this even is.
           <View style={styles.emptyWrap}>
-            {titleBlock}
             <ActivityIndicator color={Colors.accent.primary} style={{ marginTop: 60 }} />
           </View>
         ) : savedVerses.length === 0 ? (
           <View style={styles.emptyWrap}>
-            {titleBlock}
             <View style={styles.emptyState}>
               <MaterialCommunityIcons
                 name="bookmark-outline"
@@ -663,11 +546,13 @@ export default function LibraryScreen({ navigation }: any) {
             renderItem={renderSavedVerse}
             contentContainerStyle={[
               styles.listContent,
-              { paddingBottom: insets.bottom + 100 },
+              { paddingBottom: insets.bottom + Layout.tabBarClearance },
             ]}
             showsVerticalScrollIndicator={false}
-            ItemSeparatorComponent={() => <View style={styles.savedCardGap} />}
-            ListHeaderComponent={titleBlock}
+            ItemSeparatorComponent={VerseDivider}
+            // Verses can run to a full page each, so mount few at a time.
+            initialNumToRender={6}
+            windowSize={7}
           />
         )
       ) : (
@@ -677,7 +562,7 @@ export default function LibraryScreen({ navigation }: any) {
           renderItem={renderSurahItem}
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: insets.bottom + 100 },
+            { paddingBottom: insets.bottom + Layout.tabBarClearance },
           ]}
           showsVerticalScrollIndicator={false}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
@@ -707,7 +592,6 @@ export default function LibraryScreen({ navigation }: any) {
           }
           ListHeaderComponent={
             <>
-              {titleBlock}
               {/* Download progress banner — shown until all 114 surahs are cached */}
               {dlProgress && !dlProgress.done && (
                 <TouchableOpacity
@@ -816,42 +700,14 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: Spacing.xl,
     paddingBottom: Spacing.sm,
+    gap: Spacing.md,
     zIndex: 2,
   },
-  headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: Spacing.lg,
-  },
-  headerIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: 'rgba(212,175,55,0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(212,175,55,0.2)',
+  searchButton: {
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  headerPretitle: {
-    fontSize: Typography.sizes.label,
-    color: 'rgba(212,175,55,0.6)',
-    letterSpacing: 2.5,
-    marginBottom: 3,
-    fontFamily: Typography.fonts.serif,
-  },
-  headerTitle: {
-    fontSize: 26,
-    color: Colors.text.primary,
-    fontFamily: Typography.fonts.serif,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  headerSub: {
-    fontSize: 12,
-    color: 'rgba(176,196,215,0.65)',
   },
 
   searchBar: {
@@ -863,8 +719,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(212,175,55,0.15)',
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 10,
-    marginBottom: Spacing.md,
+    minHeight: MIN_TOUCH,
     gap: Spacing.sm,
   },
   searchInput: {
@@ -872,36 +727,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.text.primary,
   },
-
-  tabSwitcher: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.07)',
-    padding: 4,
-    position: 'relative',
-    overflow: 'hidden',
-    marginBottom: 4,
-  },
-  tabIndicator: {
-    position: 'absolute',
-    top: 4,
-    bottom: 4,
-    width: '46%',
-    backgroundColor: 'rgba(212,175,55,0.14)',
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(212,175,55,0.3)',
-  },
-  tabBtn: { flex: 1, paddingVertical: 9, alignItems: 'center', zIndex: 1 },
-  tabText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: 'rgba(176,196,215,0.45)',
-    letterSpacing: 1.2,
-  },
-  tabTextActive: { color: Colors.accent.primary },
 
   listContent: {
     paddingHorizontal: Spacing.xl,
@@ -946,62 +771,28 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  // Saved verse cards — same tinted-gradient/border formula and top-down
-  // structure (header+badge / date / body) as ReflectionHistoryScreen's
-  // ReflectionCard, so the two screens read as one consistent design
-  // language rather than two different card systems.
-  savedCard: {
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    overflow: 'hidden',
-    padding: Spacing.lg,
-    gap: Spacing.xs,
-  },
-  savedCardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  savedCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    flex: 1,
-    marginRight: Spacing.sm,
-  },
-  savedCardSource: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-    flexShrink: 1,
-  },
-  savedCardMoodBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  savedCardDate: {
-    fontSize: Typography.sizes.detail - 1,
-    color: Colors.text.muted,
-    letterSpacing: 0.3,
-  },
-  savedCardArabic: {
+  // Saved verses: no box, the words carry the page
+  savedVerse: { paddingVertical: Spacing.xl, gap: Spacing.lg },
+  savedArabic: {
     fontFamily: Typography.fonts.arabic,
-    fontSize: 17,
-    color: '#EDD9A3',
-    textAlign: 'right',
-    lineHeight: 30,
-    marginTop: Spacing.xs,
+    fontSize: 28,
+    lineHeight: 56,
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    color: Colors.text.primary,
   },
-  savedCardTranslation: {
-    fontSize: 13,
-    color: 'rgba(176,196,215,0.65)',
-    lineHeight: 20,
-    fontStyle: 'italic',
+  savedTranslation: {
+    fontFamily: Typography.fonts.serif,
+    fontSize: Typography.sizes.body,
+    lineHeight: 26,
+    textAlign: 'center',
+    color: Colors.text.secondary,
   },
+  savedMeta: { alignItems: 'center', gap: Spacing.xs },
+  savedSource: { fontSize: Typography.sizes.small, textAlign: 'center', color: Colors.accent.primary },
+  savedDate: { fontSize: Typography.sizes.detail, color: Colors.text.muted },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: Colors.glass.heavy },
 
   // Surah rows
   surahRow: {
@@ -1086,17 +877,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.04)',
     marginHorizontal: 4,
   },
-  // Saved-verse cards are self-contained tinted surfaces (unlike the plain
-  // surah rows above) — a hairline between them reads as a stray line cutting
-  // through empty space. Real breathing room instead, same gap ReflectionCard
-  // uses between its own cards.
-  savedCardGap: {
-    height: Spacing.md,
-  },
-
   // Empty state
-  // Wraps the saved-empty branch so the title block it now carries lines up
-  // with listContent's gutter.
   emptyWrap: {
     flex: 1,
     paddingHorizontal: Spacing.xl,
