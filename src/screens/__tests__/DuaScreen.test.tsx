@@ -13,6 +13,9 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../../components/SakinaLantern', () => ({ SakinaLantern: () => null }));
+jest.mock('../../services/keptDuasRepository', () => ({
+  getKeptDuas: () => Promise.resolve([]),
+}));
 
 import DuaScreen from '../DuaScreen';
 

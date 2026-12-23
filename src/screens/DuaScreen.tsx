@@ -1,10 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArchFrame } from '../components/duas/ArchFrame';
 import { DuaText } from '../components/duas/DuaText';
+import { KeptPanel } from '../components/duas/KeptPanel';
 import { DuaWindows } from '../components/duas/DuaWindows';
 import { PressScale } from '../components/PressScale';
 import { SakinaLantern } from '../components/SakinaLantern';
@@ -57,10 +66,14 @@ function DuaPage({ topic, duaId, onBack }: DuaPageProps) {
   };
 
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.screen}
+    >
       <LinearGradient colors={Colors.celestialWash} style={StyleSheet.absoluteFill} />
       <ScrollView
         ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.content,
@@ -98,6 +111,8 @@ function DuaPage({ topic, duaId, onBack }: DuaPageProps) {
           </ArchFrame>
         </Animated.View>
 
+        <KeptPanel key={dua.id} duaId={dua.id} topicId={topic.id} />
+
         <PressScale
           onPress={() => openWindow(next)}
           style={styles.another}
@@ -116,7 +131,7 @@ function DuaPage({ topic, duaId, onBack }: DuaPageProps) {
           Sakina grouped these three by meaning. It is not a set or an order from the Sunnah.
         </Text>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
