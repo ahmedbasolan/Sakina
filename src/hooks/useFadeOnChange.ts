@@ -4,13 +4,17 @@ import { useReduceMotion } from './useReduceMotion';
 
 /**
  * Opacity for content that fades in whenever `key` changes, though not on first
- * show. Once settled it is the plain number 1, so nothing can be left faint by
+ * show unless `from` names what was there before. Once settled it is the plain number 1, so nothing can be left faint by
  * an interrupted animation.
  */
-export function useFadeOnChange(key: string, duration: number): number | Animated.Value {
+export function useFadeOnChange(
+  key: string,
+  duration: number,
+  from = key,
+): number | Animated.Value {
   const reduceMotion = useReduceMotion();
   const opacity = useRef(new Animated.Value(1)).current;
-  const [settled, setSettled] = useState(key);
+  const [settled, setSettled] = useState(from);
 
   // Before paint, or the new content would flash at full strength first.
   useLayoutEffect(() => {

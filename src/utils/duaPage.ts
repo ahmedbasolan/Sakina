@@ -36,3 +36,20 @@ export function splitRemarks(text: string, lang: 'ar' | 'en'): { text: string; d
     .map((part, i) => ({ text: part, dim: i % 2 === 1 }))
     .filter((part) => part.text !== '');
 }
+
+const MAX_STARS = 10;
+const COLUMNS = 5;
+export const SKY_HEIGHT = 190;
+/** Cells of a five by two sky, ordered so that a few stars still spread out. */
+const CELLS = [7, 1, 3, 5, 9, 2, 6, 8, 0, 4];
+/** Nudges off the grid. Small enough to keep any two stars 44 apart on a 320-wide phone. */
+const NUDGE_X = [3, -4, 2, -2, 4, -3, 0, 4, -1, -4];
+const NUDGE_Y = [-14, 10, -8, 16, -4, 14, 4, -12, -16, 8];
+
+/** Centres of the newest ten stars. The same input always gives the same sky. */
+export function starSpots(count: number, width: number): { x: number; y: number }[] {
+  return CELLS.slice(0, Math.min(count, MAX_STARS)).map((cell, i) => ({
+    x: ((cell % COLUMNS) + 0.5) * (width / COLUMNS) + NUDGE_X[i],
+    y: (Math.floor(cell / COLUMNS) + 0.5) * (SKY_HEIGHT / 2) + NUDGE_Y[i],
+  }));
+}

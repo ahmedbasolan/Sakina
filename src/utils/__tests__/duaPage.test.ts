@@ -1,6 +1,6 @@
 import { getDua, TOPICS } from '../../data/duaData';
 import type { KeptDua } from '../../services/keptDuasRepository';
-import { resolveKept, splitRemarks } from '../duaPage';
+import { resolveKept, splitRemarks, starSpots } from '../duaPage';
 
 const work = TOPICS.find((t) => t.id === 'work')!;
 const heldByWork = work.set[0].id;
@@ -57,5 +57,25 @@ describe('splitRemarks', () => {
     dim.forEach((p) => expect(p.text).toMatch(/^\(.+\)$/));
     expect(parts.filter((p) => !p.dim).some((p) => p.text.includes('[that]'))).toBe(true);
     expect(join(parts)).toBe(en);
+  });
+});
+
+describe('starSpots', () => {
+  it('gives at most ten places, the same every time', () => {
+    expect(starSpots(12, 272)).toHaveLength(10);
+    expect(starSpots(3, 272)).toHaveLength(3);
+    expect(starSpots(0, 272)).toEqual([]);
+    expect(starSpots(10, 272)).toEqual(starSpots(10, 272));
+  });
+
+  it.each([272, 342, 700])('keeps stars far enough apart to tap at width %s', (width) => {
+    const spots = starSpots(10, width);
+    spots.forEach((a, i) => {
+      expect(a.x).toBeGreaterThanOrEqual(22);
+      expect(a.x).toBeLessThanOrEqual(width - 22);
+      spots.slice(i + 1).forEach((b) => {
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(44);
+      });
+    });
   });
 });

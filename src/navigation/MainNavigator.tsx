@@ -32,6 +32,7 @@ import MoodSelectionScreen from '../screens/MoodSelectionScreen';
 import LibraryScreen from '../screens/LibraryScreen';
 import SurahReaderScreen from '../screens/SurahReaderScreen';
 import DuaScreen from '../screens/DuaScreen';
+import MyDuasScreen from '../screens/MyDuasScreen';
 import SupportSakinaScreen from '../screens/SupportSakinaScreen';
 import WidgetLinkScreen from '../screens/WidgetLinkScreen';
 
@@ -258,6 +259,7 @@ export default function MainNavigator() {
           <RootStack.Screen name="Settings" component={SettingsScreen} />
           <RootStack.Screen name="SurahReader" component={SurahReaderScreen} />
           <RootStack.Screen name="Dua" component={DuaScreen} />
+          <RootStack.Screen name="MyDuas" component={MyDuasScreen} />
           <RootStack.Screen name="Support" component={SupportSakinaScreen} />
           <RootStack.Screen name="Login" component={LoginScreen} />
           <RootStack.Screen name="SignUp" component={SignUpScreen} />
