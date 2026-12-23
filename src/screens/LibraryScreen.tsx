@@ -1,9 +1,10 @@
 /**
  * LibraryScreen
  *
- * Two-tab library:
+ * The library's tabs:
  *   Saved  — every verse the user kept, always in full
  *   Surahs — complete 114-surah index with search + "Continue Reading" banner
+ *   Duas   — a dua for what someone needs, hidden in store builds (features.ts)
  */
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Colors, Spacing, BorderRadius, Typography, Layout } from '../theme/DesignSystem';
@@ -27,6 +28,10 @@ import { HeaderStars } from '../components/HeaderStars';
 import { MainScreenHeader } from '../components/MainScreenHeader';
 import { PressScale } from '../components/PressScale';
 import { UnderlineTabs } from '../components/UnderlineTabs';
+import { DuasTab } from '../components/duas/DuasTab';
+import { DUAS_ENABLED } from '../constants/features';
+import { getKeptDuas } from '../services/keptDuasRepository';
+import { resolveKept, type ResolvedDua } from '../utils/duaPage';
 import {
   loadReadingProgress,
   getAllBookmarks,
@@ -267,7 +272,7 @@ function SurahRow({
 
 // ─── LibraryScreen ────────────────────────────────────────────────────────────
 
-type Tab = 'saved' | 'surahs';
+type Tab = 'saved' | 'surahs' | 'duas';
 
 /**
  * The download banner has two phases and only one of them can move.
@@ -288,6 +293,7 @@ export default function LibraryScreen({ navigation }: any) {
   const [searchQuery, setSearchQuery] = useState('');
   const [savedVerses, setSavedVerses] = useState<SavedVerseEntry[]>([]);
   const [loadingSaved, setLoadingSaved] = useState(true);
+  const [keptDuas, setKeptDuas] = useState<ResolvedDua[] | null>([]);
   const [readingProgress, setReadingProgress] = useState<ReadingProgress | null>(null);
   const [dlProgress, setDlProgress] = useState<DownloadProgress | null>(null);
   // Set by the header's search button, so the field opens ready to type; a
@@ -317,6 +323,16 @@ export default function LibraryScreen({ navigation }: any) {
       if (!hasFocusedRef.current) { hasFocusedRef.current = true; return; }
       loadSavedVerses();
       loadProgress();
+    }, []),
+  );
+
+  // Runs on the first focus too: nothing else loads kept duas.
+  useFocusEffect(
+    useCallback(() => {
+      if (!DUAS_ENABLED) return;
+      getKeptDuas()
+        .then((rows) => isMountedRef.current && setKeptDuas(resolveKept(rows)))
+        .catch(() => isMountedRef.current && setKeptDuas(null));
     }, []),
   );
 
@@ -443,20 +459,24 @@ export default function LibraryScreen({ navigation }: any) {
         eyebrow="YOUR LIBRARY"
         title="Sacred Words"
         right={
-          <PressScale
-            onPress={openSearch}
-            style={styles.searchButton}
-            accessibilityRole="button"
-            accessibilityLabel="Search surahs"
-          >
-            <MaterialCommunityIcons name="magnify" size={26} color={Colors.accent.primary} />
-          </PressScale>
+          // The Duas tab has a search of its own.
+          activeTab === 'duas' ? undefined : (
+            <PressScale
+              onPress={openSearch}
+              style={styles.searchButton}
+              accessibilityRole="button"
+              accessibilityLabel="Search surahs"
+            >
+              <MaterialCommunityIcons name="magnify" size={26} color={Colors.accent.primary} />
+            </PressScale>
+          )
         }
       />
       <UnderlineTabs
         tabs={[
           { key: 'saved', label: 'Saved', count: savedVerses.length },
           { key: 'surahs', label: 'Surahs', count: SURAH_LIST.length },
+          ...(DUAS_ENABLED ? [{ key: 'duas' as const, label: 'Duas' }] : []),
         ]}
         active={activeTab}
         onChange={switchTab}
@@ -521,7 +541,16 @@ export default function LibraryScreen({ navigation }: any) {
       {headerPinned && header}
 
       {/* ── Content ─────────────────────────────────────────────── */}
-      {activeTab === 'saved' ? (
+      {activeTab === 'duas' ? (
+        <DuasTab
+          kept={keptDuas}
+          header={headerPinned ? undefined : header}
+          onOpenTopic={(topicId, duaId) =>
+            navigation.navigate('Dua', duaId ? { topicId, duaId } : { topicId })
+          }
+          onOpenMyDuas={() => navigation.navigate('MyDuas')}
+        />
+      ) : activeTab === 'saved' ? (
         <FlatList
           key="saved"
           data={savedVerses}

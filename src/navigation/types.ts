@@ -30,6 +30,9 @@ export type RootStackParamList = {
     userProgress: UserPathProgress;
     guidanceExperience: GuidanceExperience;
   };
+  /** One topic's three duas, open on `duaId` or the first. Ids only, never what someone typed. */
+  Dua: { topicId: string; duaId?: string };
+  MyDuas: undefined;
   DailyReminders: undefined;
   LockscreenVerses: undefined;
   MoodHistory: undefined;

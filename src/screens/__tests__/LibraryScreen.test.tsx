@@ -35,6 +35,15 @@ jest.mock('../../services/reflectionRepository', () => ({
   ReflectionRepository: { getInstance: () => ({ getAll: () => mockReflections() }) },
 }));
 
+let mockDuas = false;
+jest.mock('../../constants/features', () => ({
+  get DUAS_ENABLED() {
+    return mockDuas;
+  },
+}));
+const mockKept = jest.fn();
+jest.mock('../../services/keptDuasRepository', () => ({ getKeptDuas: () => mockKept() }));
+
 import LibraryScreen from '../LibraryScreen';
 
 const SEARCH = 'Search surahs, number, meaning…';
@@ -60,13 +69,15 @@ beforeEach(() => {
       'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
   });
   mockFocus = [];
+  mockDuas = false;
+  mockKept.mockReset().mockResolvedValue([]);
   mockBookmarks.mockReset().mockResolvedValue([bookmark()]);
   mockReflections.mockReset().mockResolvedValue([guidance()]);
 });
 afterEach(() => jest.useRealTimers());
 
-async function open() {
-  const s = render(<LibraryScreen navigation={{ navigate: jest.fn() }} />);
+async function open(navigate = jest.fn()) {
+  const s = render(<LibraryScreen navigation={{ navigate }} />);
   await act(async () => {});
   return s;
 }
@@ -102,11 +113,67 @@ it('leaves written reflections to the Journal', async () => {
   expect(s.queryByText('Only the meaning')).toBeNull();
 });
 
-it('has Saved and Surahs tabs with counts, and no Duas yet', async () => {
+it('has only Saved and Surahs, with counts, while duas are switched off', async () => {
   const s = await open();
   s.getByLabelText('Saved, 2');
   s.getByLabelText('Surahs, 114');
   expect(s.queryByText('Duas')).toBeNull();
+  expect(mockKept).not.toHaveBeenCalled();
+});
+
+describe('with duas switched on', () => {
+  const BOX = 'Say it your way: a job, debt relief…';
+  const kept = { duaId: 'musa', topicId: 'work', note: '', answered: false, keptAt: 1 };
+  beforeEach(() => {
+    mockDuas = true;
+  });
+
+  it('has a Duas tab without the surah search', async () => {
+    const s = await open();
+    fireEvent.press(s.getByText('Duas'));
+    s.getByText('What is on your heart?');
+    expect(s.queryByLabelText('Search surahs')).toBeNull();
+    fireEvent.press(s.getByText('Saved'));
+    s.getByLabelText('Search surahs');
+  });
+
+  it('clears the words when the tab changes', async () => {
+    const s = await open();
+    fireEvent.press(s.getByText('Duas'));
+    fireEvent.changeText(s.getByPlaceholderText(BOX), 'job');
+    fireEvent.press(s.getByText('Surahs'));
+    fireEvent.press(s.getByText('Duas'));
+    expect(s.getByPlaceholderText(BOX).props.value).toBe('');
+  });
+
+  it('puts only ids in the route, never the words', async () => {
+    const navigate = jest.fn();
+    const s = await open(navigate);
+    fireEvent.press(s.getByText('Duas'));
+    fireEvent.press(s.getByLabelText('Forgiveness, Guilt, return'));
+    expect(navigate.mock.calls).toEqual([['Dua', { topicId: 'forgive' }]]);
+  });
+
+  it('reads kept duas again each time it comes to the front', async () => {
+    const s = await open();
+    fireEvent.press(s.getByText('Duas'));
+    expect(s.queryByText(/My duas/)).toBeNull();
+    mockKept.mockResolvedValue([kept]);
+    await act(async () => { mockFocus.forEach((cb) => cb()); });
+    s.getByText('My duas (1)');
+    mockKept.mockRejectedValue(new Error('busy'));
+    await act(async () => { mockFocus.forEach((cb) => cb()); });
+    s.getByText('My duas');
+  });
+
+  it('scrolls the header with the tab at large text sizes', async () => {
+    const s = await open();
+    fireEvent.press(s.getByText('Duas'));
+    const inList = () => within(s.UNSAFE_getByType(ScrollView)).queryByText('Sacred Words');
+    expect(inList()).toBeNull();
+    setTextSize(2);
+    expect(inList()).not.toBeNull();
+  });
 });
 
 it('opens search on the Surahs tab, the only one it filters', async () => {
