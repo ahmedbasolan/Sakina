@@ -125,6 +125,7 @@ export const clearAllLocalUserData = async (): Promise<void> => {
         'bookmarked_verses',
         'user_sessions',
         'user_subscription',
+        'kept_duas',
       ]) {
         await db.execAsync(`DELETE FROM ${table}`);
       }

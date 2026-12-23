@@ -775,7 +775,7 @@ availability, or it will route users into an empty journey.
 Deleting the account must clear the device too, and local rows must never be
 uploaded under an account that did not write them. Both shipped broken.
 
-- **`clearAllLocalUserData()`** (`database/operations.ts`) empties the seven
+- **`clearAllLocalUserData()`** (`database/operations.ts`) empties the eight
   personal tables plus the personal `kv_store` keys, and is called from
   `AuthService.deleteAccount()` after the server delete confirms. Before it,
   "Delete Account" cleared Supabase only — the confirmation's "deleted forever"

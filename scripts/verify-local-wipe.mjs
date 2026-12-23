@@ -139,6 +139,7 @@ const PERSONAL = [
   'bookmarked_verses',
   'user_sessions',
   'user_subscription',
+  'kept_duas',
 ];
 // kv_store keys that hold personal data. Each MUST appear in the shipped wipe's key
 // list -- a hard assertion, so deleting one from operations.ts fails the run (the
