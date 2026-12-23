@@ -238,6 +238,25 @@ Mood history and Journal both say "Encrypted · Local only · Never shared".
   mandalas are hidden.
 - **Contrast:** at least 4.5:1 for text. The lowest measured on the main screens and the after-mood page is 7.3:1.
 
+### 4.8 Livelier screens (boards 23 to 29), approved 2026-12-23
+After the phone check, five screens looked dry. Each gets **one** lit feature. These replace 4.2's quiet list, 4.4's
+page and 4.5's "stays as it is" where they differ. Pictures: `mockup/livelier-journeys.png`,
+`mockup/livelier-library-journal.png`.
+- **Journey page (23, 24):** opens on the corridor. The next lesson is the only card. The days are one path of small
+  arches, not boxes, and only the next day shows its description. When finished, every arch is lit and it says
+  "All 7 days done".
+- **Journeys (25):** each row has a small arch that fills with light as days are done. "Not begun yet" replaces
+  "0 of 7 days done".
+- **Surahs (26):** a lit arch to continue reading, numbers in small arches, larger Arabic names. With nothing read yet it
+  offers Al-Fatihah. It hides while searching.
+- **Saved (27):** the newest verse in the open-sky arch, older ones quieter below.
+- **Journal (28):** no empty lines. The question on a lit page, and three small arches to begin from.
+- **Each journey keeps its own colour** (board 29), from `pathVisuals.ts`: the corridor, box, button and day path of its
+  card on Journeys, its own page, its lessons and its box on Home (this replaces the green box in 4.1). Rows use it only
+  inside their arch. The light at the end stays cream for all. Marriage Seeker is red, Rizq is gold.
+- **The Hope journey's page** shows no corridor, count or ticks, and offers "Talk to someone now" first.
+- Arches stop here. No further screen gets one.
+
 ## 5. Motion
 
 Core `Animated` only, using existing tokens.
