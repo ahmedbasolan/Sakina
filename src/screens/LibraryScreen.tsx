@@ -7,7 +7,7 @@
  *   Duas   — a dua for what someone needs, hidden in store builds (features.ts)
  */
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Colors, Spacing, BorderRadius, Typography, Layout } from '../theme/DesignSystem';
+import { Colors, NeedArch, Spacing, BorderRadius, Typography, Layout } from '../theme/DesignSystem';
 import {
   View,
   Text,
@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FrostedSurface } from '../components/FrostedSurface';
+import Svg, { Path } from 'react-native-svg';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useHeaderPinned } from '../hooks/useHeaderPinned';
 import { AnimatedMandala } from '../components/AnimatedMandala';
@@ -28,7 +29,11 @@ import { HeaderStars } from '../components/HeaderStars';
 import { MainScreenHeader } from '../components/MainScreenHeader';
 import { PressScale } from '../components/PressScale';
 import { UnderlineTabs } from '../components/UnderlineTabs';
+import { ArchFrame } from '../components/duas/ArchFrame';
 import { DuasTab } from '../components/duas/DuasTab';
+import { ReadingArch } from '../components/library/ReadingArch';
+import { SurahArabic } from '../components/library/SurahArabic';
+import { archPath } from '../utils/archPath';
 import { DUAS_ENABLED } from '../constants/features';
 import { getKeptDuas } from '../services/keptDuasRepository';
 import { resolveKept, type ResolvedDua } from '../utils/duaPage';
@@ -56,7 +61,7 @@ type SurahEntry = {
   verses: number;
 };
 
-const SURAH_LIST: SurahEntry[] = [
+export const SURAH_LIST: SurahEntry[] = [
   { number: 1,   arabic: 'الفاتحة',    english: 'Al-Fatihah',      meaning: 'The Opening',             verses: 7   },
   { number: 2,   arabic: 'البقرة',     english: 'Al-Baqarah',      meaning: 'The Cow',                 verses: 286 },
   { number: 3,   arabic: 'آل عمران',   english: "Al-Imran",        meaning: "Family of Imran",         verses: 200 },
@@ -192,29 +197,35 @@ function savedOn(ts: number): string {
   return d.getFullYear() === new Date().getFullYear() ? `Saved ${day}` : `Saved ${day} ${d.getFullYear()}`;
 }
 
-/** The complete ayah, always: no clamp and nothing to tap. */
-const SavedVerse = React.memo(function SavedVerse({ verse }: { verse: SavedVerseEntry }) {
-  return (
-    <View style={styles.savedVerse}>
+/**
+ * The complete ayah, always: no clamp and nothing to tap. The newest one sits
+ * in the light; the rest are quieter, beside a thin gold line.
+ */
+const SavedVerse = React.memo(function SavedVerse({ verse, lit }: { verse: SavedVerseEntry; lit: boolean }) {
+  const words = (
+    <>
       {verse.arabicText ? (
-        <Text style={styles.savedArabic} accessibilityLanguage="ar">{verse.arabicText}</Text>
+        <Text style={[styles.savedArabic, lit && styles.litArabic]} accessibilityLanguage="ar">
+          {verse.arabicText}
+        </Text>
       ) : null}
-      <Text style={styles.savedTranslation}>{verse.translation}</Text>
-      <View style={styles.savedMeta}>
-        <Text style={styles.savedSource}>{verse.source}</Text>
+      <Text style={[styles.savedTranslation, lit && styles.litTranslation]}>{verse.translation}</Text>
+      <View style={lit ? styles.litMeta : styles.savedMeta}>
+        <Text style={[styles.savedSource, lit && styles.litText]}>{verse.source}</Text>
         <Text style={styles.savedDate}>{savedOn(verse.savedAt)}</Text>
       </View>
-    </View>
+    </>
+  );
+  return lit ? (
+    <ArchFrame sky style={styles.litVerse}>{words}</ArchFrame>
+  ) : (
+    <View style={styles.savedVerse}>{words}</View>
   );
 });
 
-const VerseDivider = () => (
-  <View style={styles.divider} accessible={false}>
-    <View style={styles.dividerLine} />
-    <MaterialCommunityIcons name="star-four-points" size={10} color={Colors.accent.primary} />
-    <View style={styles.dividerLine} />
-  </View>
-);
+const NUMBER_WIDTH = 40;
+const NUMBER_HEIGHT = 48;
+const NUMBER_ARCH = archPath(NUMBER_WIDTH, NUMBER_HEIGHT);
 
 // ─── SurahRow ─────────────────────────────────────────────────────────────────
 
@@ -229,43 +240,32 @@ function SurahRow({
 }) {
   return (
     <TouchableOpacity
-      style={[styles.surahRow, isLastRead && styles.surahRowLastRead]}
+      style={styles.surahRow}
       onPress={onPress}
       activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={`${surah.english}${isLastRead ? ', last read' : ''}, ${surah.verses} verses`}
       accessibilityHint="Double tap to open this surah"
     >
-      <View style={[styles.surahNumber, isLastRead && styles.surahNumberLastRead]}>
-        <MaterialCommunityIcons
-          name="star-four-points"
-          size={10}
-          color={isLastRead ? Colors.accent.primary : 'rgba(212,175,55,0.4)'}
-          style={{ position: 'absolute', top: 5, opacity: 0.6 }}
-        />
-        <Text style={[styles.surahNumberText, isLastRead && styles.surahNumberTextLastRead]}>
-          {surah.number}
-        </Text>
+      <View style={styles.surahNumber}>
+        <Svg width={NUMBER_WIDTH} height={NUMBER_HEIGHT} style={StyleSheet.absoluteFill}>
+          <Path
+            d={NUMBER_ARCH}
+            fill={isLastRead ? 'rgba(212,175,55,0.24)' : 'rgba(212,175,55,0.08)'}
+            stroke={isLastRead ? Colors.accent.primary : NeedArch.frame}
+            strokeWidth={1.2}
+          />
+        </Svg>
+        <Text style={styles.surahNumberText} maxFontSizeMultiplier={1.2}>{surah.number}</Text>
       </View>
       <View style={styles.surahInfo}>
-        <View style={styles.surahNameRow}>
-          <Text style={styles.surahEnglish}>{surah.english.toUpperCase()}</Text>
-          {isLastRead && (
-            <View style={styles.lastReadPill}>
-              <Text style={styles.lastReadPillText}>LAST READ</Text>
-            </View>
-          )}
-        </View>
+        <Text style={styles.surahEnglish}>{surah.english}</Text>
         <Text style={styles.surahVerses}>
           {surah.meaning ? `${surah.meaning} · ` : ''}{surah.verses} verses
         </Text>
+        {isLastRead && <Text style={styles.lastRead}>Last read</Text>}
       </View>
-      <Text style={styles.surahArabic}>{surah.arabic}</Text>
-      <MaterialCommunityIcons
-        name="chevron-right"
-        size={16}
-        color="rgba(212,175,55,0.35)"
-      />
+      <SurahArabic name={surah.arabic} style={styles.surahArabic} />
     </TouchableOpacity>
   );
 }
@@ -294,7 +294,8 @@ export default function LibraryScreen({ navigation }: any) {
   const [savedVerses, setSavedVerses] = useState<SavedVerseEntry[]>([]);
   const [loadingSaved, setLoadingSaved] = useState(true);
   const [keptDuas, setKeptDuas] = useState<ResolvedDua[] | null>([]);
-  const [readingProgress, setReadingProgress] = useState<ReadingProgress | null>(null);
+  // Undefined until it has been read: "start" must never flash before "continue".
+  const [readingProgress, setReadingProgress] = useState<ReadingProgress | null | undefined>();
   const [dlProgress, setDlProgress] = useState<DownloadProgress | null>(null);
   // Set by the header's search button, so the field opens ready to type; a
   // plain tab change must not raise the keyboard.
@@ -428,11 +429,8 @@ export default function LibraryScreen({ navigation }: any) {
     });
   }, [navigation]);
 
-  const continueReading = useCallback(() => {
-    if (!readingProgress) return;
-    const surah = SURAH_LIST[readingProgress.surahNumber - 1];
-    if (surah) openSurah(surah);
-  }, [readingProgress, openSurah]);
+  const stoppedAt = readingProgress ? SURAH_LIST[readingProgress.surahNumber - 1] : undefined;
+  const readingSurah = stoppedAt ?? SURAH_LIST[0];
 
   const renderSurahItem = useCallback(({ item }: { item: SurahEntry }) => (
     <SurahRow
@@ -443,7 +441,7 @@ export default function LibraryScreen({ navigation }: any) {
   ), [openSurah, readingProgress]);
 
   const renderSavedVerse = useCallback(
-    ({ item }: { item: SavedVerseEntry }) => <SavedVerse verse={item} />,
+    ({ item, index }: { item: SavedVerseEntry; index: number }) => <SavedVerse verse={item} lit={index === 0} />,
     [],
   );
 
@@ -592,7 +590,6 @@ export default function LibraryScreen({ navigation }: any) {
                 </View>
             )
           }
-          ItemSeparatorComponent={VerseDivider}
           // Verses can run to a full page each, so mount few at a time.
           initialNumToRender={6}
           windowSize={7}
@@ -608,7 +605,6 @@ export default function LibraryScreen({ navigation }: any) {
             { paddingBottom: insets.bottom + Layout.tabBarClearance },
           ]}
           showsVerticalScrollIndicator={false}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListEmptyComponent={
             searchQuery.trim().length > 0 ? (
               <View style={styles.emptyState}>
@@ -679,45 +675,13 @@ export default function LibraryScreen({ navigation }: any) {
                 </TouchableOpacity>
               )}
 
-              {/* Continue Reading banner */}
-              {readingProgress ? (
-              <TouchableOpacity
-                style={styles.continueReadingCard}
-                onPress={continueReading}
-                accessibilityRole="button"
-                accessibilityLabel={`Continue reading ${readingProgress.surahName}, from verse ${readingProgress.verseIndex + 1}`}
-              >
-                <LinearGradient colors={[Colors.background.secondary, Colors.background.primary]} style={StyleSheet.absoluteFill} />
-                <LinearGradient
-                  colors={[`${Colors.accent.primary}1F`, `${Colors.accent.primary}05`]}
-                  style={StyleSheet.absoluteFill}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  pointerEvents="none"
+              {readingProgress !== undefined && !searchQuery.trim() && (
+                <ReadingArch
+                  surah={readingSurah}
+                  verse={stoppedAt && readingProgress ? readingProgress.verseIndex + 1 : null}
+                  onPress={() => openSurah(readingSurah)}
                 />
-                <View style={styles.continueReadingLeft}>
-                  <MaterialCommunityIcons
-                    name="bookmark-check"
-                    size={18}
-                    color={Colors.accent.primary}
-                  />
-                  <View>
-                    <Text style={styles.continueReadingLabel}>CONTINUE READING</Text>
-                    <Text style={styles.continueReadingTitle}>
-                      {readingProgress.surahName}
-                    </Text>
-                    <Text style={styles.continueReadingSub}>
-                      From verse {readingProgress.verseIndex + 1}
-                    </Text>
-                  </View>
-                </View>
-                <MaterialCommunityIcons
-                  name="arrow-right"
-                  size={18}
-                  color="rgba(212,175,55,0.55)"
-                />
-              </TouchableOpacity>
-              ) : null}
+              )}
             </>
           }
           initialNumToRender={20}
@@ -780,51 +744,31 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
   },
 
-  // Continue Reading banner
-  continueReadingCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: 'rgba(212,175,55,0.4)',
-    borderRadius: BorderRadius.md,
-    overflow: 'hidden',
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-    gap: Spacing.md,
+  // The newest saved verse, in the light
+  litVerse: {
+    gap: Spacing.lg,
+    paddingHorizontal: Spacing.xl,
+    paddingBottom: Spacing.xl,
+    marginBottom: Spacing.xl,
   },
-  continueReadingLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    flex: 1,
-  },
-  continueReadingLabel: {
-    fontSize: Typography.sizes.label,
-    fontWeight: '700',
-    color: 'rgba(212,175,55,0.6)',
-    letterSpacing: 1.8,
-    marginBottom: 2,
-  },
-  continueReadingTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.text.primary,
-    letterSpacing: 0.3,
-  },
-  continueReadingSub: {
-    fontSize: 11,
-    color: Colors.text.muted,
-    marginTop: 2,
-  },
+  litArabic: { textAlign: 'center', color: Colors.accent.light },
+  litTranslation: { textAlign: 'center', color: Colors.text.primary },
+  litMeta: { alignItems: 'center', gap: Spacing.xs },
+  litText: { textAlign: 'center' },
 
-  // Saved verses: no box, the words carry the page
-  savedVerse: { paddingVertical: Spacing.xl, gap: Spacing.lg },
+  // Older ones: no box, a thin gold line at the side
+  savedVerse: {
+    gap: Spacing.md,
+    marginVertical: Spacing.lg,
+    paddingLeft: Spacing.xl,
+    borderLeftWidth: 1,
+    borderLeftColor: NeedArch.frame,
+  },
   savedArabic: {
     fontFamily: Typography.fonts.arabic,
     fontSize: 28,
     lineHeight: 56,
-    textAlign: 'center',
+    textAlign: 'right',
     writingDirection: 'rtl',
     color: Colors.text.primary,
   },
@@ -832,98 +776,42 @@ const styles = StyleSheet.create({
     fontFamily: Typography.fonts.serif,
     fontSize: Typography.sizes.body,
     lineHeight: 26,
-    textAlign: 'center',
     color: Colors.text.secondary,
   },
-  savedMeta: { alignItems: 'center', gap: Spacing.xs },
-  savedSource: { fontSize: Typography.sizes.small, textAlign: 'center', color: Colors.accent.primary },
+  savedMeta: { gap: Spacing.xs },
+  savedSource: { fontSize: Typography.sizes.small, color: Colors.accent.primary },
   savedDate: { fontSize: Typography.sizes.detail, color: Colors.text.muted },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: Colors.glass.heavy },
 
   // Surah rows
   surahRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 13,
-    paddingHorizontal: 4,
-    gap: Spacing.md,
-    minHeight: 64,
-  },
-  surahRowLastRead: {
-    backgroundColor: 'rgba(212,175,55,0.04)',
-    borderRadius: BorderRadius.sm,
-    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.md,
+    gap: Spacing.lg,
   },
   surahNumber: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(212,175,55,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(212,175,55,0.2)',
+    width: NUMBER_WIDTH,
+    height: NUMBER_HEIGHT,
+    paddingTop: NUMBER_HEIGHT / 5, // below the pointed part
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
   },
-  surahNumberLastRead: {
-    backgroundColor: 'rgba(212,175,55,0.16)',
-    borderColor: 'rgba(212,175,55,0.45)',
-  },
-  surahNumberText: {
-    fontSize: 11,
-    color: 'rgba(212,175,55,0.75)',
-    fontWeight: '700',
-    marginTop: 7,
-  },
-  surahNumberTextLastRead: {
-    color: Colors.accent.primary,
-  },
-  surahInfo: { flex: 1 },
-  surahNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
+  surahNumberText: { fontSize: Typography.sizes.detail, color: Colors.accent.light },
+  surahInfo: { flex: 1, gap: Spacing.xs },
   surahEnglish: {
-    // Surah name is the primary item label — a clear step above its
-    // meaning/verse subtitle (label 11) so a 114-row list stays scannable.
-    fontSize: Typography.sizes.small,
+    fontFamily: Typography.fonts.serif,
+    fontSize: Typography.sizes.body,
     color: Colors.text.primary,
-    fontWeight: '700',
-    letterSpacing: 1.1,
   },
-  lastReadPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    backgroundColor: 'rgba(212,175,55,0.15)',
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(212,175,55,0.3)',
-  },
-  lastReadPillText: {
-    fontSize: Typography.sizes.label,
-    fontWeight: '800',
-    color: Colors.accent.primary,
-    letterSpacing: 0.8,
-  },
-  surahVerses: {
-    fontSize: 11,
-    color: Colors.text.muted,
-    marginTop: 2,
-  },
+  surahVerses: { fontSize: Typography.sizes.small, color: Colors.text.secondary },
+  lastRead: { fontSize: Typography.sizes.small, color: Colors.accent.primary },
   surahArabic: {
-    fontSize: 17,
-    color: 'rgba(212,175,55,0.75)',
     fontFamily: Typography.fonts.arabic,
-    marginRight: 4,
+    fontSize: 22,
+    lineHeight: 42,
+    color: Colors.accent.light,
   },
 
-  separator: {
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    marginHorizontal: 4,
-  },
   // Empty state
   emptyState: {
     flex: 1,

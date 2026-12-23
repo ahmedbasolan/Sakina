@@ -4,10 +4,12 @@
  */
 import React from 'react';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
-import { Dimensions, ScrollView, StyleSheet } from 'react-native';
+import { Dimensions, ScrollView, StyleSheet, Text } from 'react-native';
 
 const mockBookmarks = jest.fn();
 const mockReflections = jest.fn();
+const mockProgress = jest.fn();
+const mockDownload = jest.fn();
 let mockFocus: (() => void)[] = [];
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -24,11 +26,11 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: () => null, Ionicons: () => null }));
 jest.mock('../../components/AnimatedMandala', () => ({ AnimatedMandala: () => null }));
 jest.mock('../../services/readerRepository', () => ({
-  loadReadingProgress: () => Promise.resolve(null),
+  loadReadingProgress: () => mockProgress(),
   getAllBookmarks: () => mockBookmarks(),
 }));
 jest.mock('../../services/quranService', () => ({
-  getDownloadProgress: () => Promise.resolve({ done: true, cached: 114, total: 114 }),
+  getDownloadProgress: () => mockDownload(),
   prefetchAllSurahs: () => Promise.resolve(),
 }));
 jest.mock('../../services/reflectionRepository', () => ({
@@ -44,7 +46,9 @@ jest.mock('../../constants/features', () => ({
 const mockKept = jest.fn();
 jest.mock('../../services/keptDuasRepository', () => ({ getKeptDuas: () => mockKept() }));
 
-import LibraryScreen from '../LibraryScreen';
+import LibraryScreen, { SURAH_LIST } from '../LibraryScreen';
+import { ArchFrame } from '../../components/duas/ArchFrame';
+import { quranContent } from '../../data/quranData';
 
 const SEARCH = 'Search surahs, number, meaning…';
 const LONG_ARABIC = 'ا'.repeat(2000);
@@ -71,6 +75,8 @@ beforeEach(() => {
   mockFocus = [];
   mockDuas = false;
   mockKept.mockReset().mockResolvedValue([]);
+  mockProgress.mockReset().mockResolvedValue(null);
+  mockDownload.mockReset().mockResolvedValue({ done: true, cached: 114, total: 114 });
   mockBookmarks.mockReset().mockResolvedValue([bookmark()]);
   mockReflections.mockReset().mockResolvedValue([guidance()]);
 });
@@ -181,8 +187,8 @@ it('opens search on the Surahs tab, the only one it filters', async () => {
   expect(s.queryByPlaceholderText(SEARCH)).toBeNull();
   fireEvent.press(s.getByLabelText('Search surahs'));
   fireEvent.changeText(s.getByPlaceholderText(SEARCH), 'kahf');
-  s.getByText('AL-KAHF');
-  expect(s.queryByText('AL-BAQARAH')).toBeNull();
+  s.getByText('Al-Kahf');
+  expect(s.queryByText('Al-Baqarah')).toBeNull();
 });
 
 it('still leads from an empty Saved tab to the surahs', async () => {
@@ -190,7 +196,7 @@ it('still leads from an empty Saved tab to the surahs', async () => {
   mockReflections.mockResolvedValue([]);
   const s = await open();
   fireEvent.press(s.getByText('Browse All Surahs'));
-  s.getByText('AL-FATIHAH');
+  s.getByLabelText('Al-Fatihah, 7 verses');
 });
 
 it('keeps saved verses on screen when a reload fails', async () => {
@@ -210,4 +216,105 @@ it.each([['with verses', true], ['with nothing saved', false]])('scrolls the hea
   expect(inList()).toBeNull();
   setTextSize(2);
   expect(inList()).not.toBeNull();
+});
+
+describe('the way back into the Quran', () => {
+  const surahs = async (navigate = jest.fn()) => {
+    const s = await open(navigate);
+    fireEvent.press(s.getByText('Surahs'));
+    return s;
+  };
+  const stopped = { surahNumber: 18, surahName: 'Al-Kahf', verseIndex: 9, timestamp: 1 };
+
+  it('names the verse reading stopped at, and opens that surah', async () => {
+    mockProgress.mockResolvedValue(stopped);
+    const navigate = jest.fn();
+    const s = await surahs(navigate);
+    s.getByText('You stopped at verse 10 of 110');
+    fireEvent.press(s.getByRole('button', { name: 'Continue reading Al-Kahf, from verse 10' }));
+    expect(navigate).toHaveBeenCalledWith('SurahReader', expect.objectContaining({ surahNumber: 18, verseCount: 110 }));
+  });
+
+  it('offers Al-Fatihah to someone who has not begun', async () => {
+    const navigate = jest.fn();
+    const s = await surahs(navigate);
+    fireEvent.press(s.getByRole('button', { name: 'Start reading Al-Fatihah' }));
+    expect(navigate).toHaveBeenCalledWith('SurahReader', expect.objectContaining({ surahNumber: 1 }));
+  });
+
+  it.each([
+    ['is still loading', () => new Promise(() => {})],
+    ['could not be read', () => Promise.reject(new Error('busy'))],
+  ])('offers nothing while the saved place %s', async (_, load) => {
+    mockProgress.mockImplementation(load);
+    const s = await surahs();
+    expect(s.queryByText(/(Start|Continue) reading/)).toBeNull();
+  });
+
+  it('steps aside while searching', async () => {
+    const s = await surahs();
+    fireEvent.changeText(s.getByPlaceholderText(SEARCH), 'kahf');
+    expect(s.queryByText('Start reading')).toBeNull();
+    fireEvent.changeText(s.getByPlaceholderText(SEARCH), '');
+    s.getByText('Start reading');
+  });
+
+  it('keeps the download banner, above it', async () => {
+    mockDownload.mockResolvedValue({ done: false, fetching: false, cached: 3, total: 114 });
+    const s = await surahs();
+    const words = s.UNSAFE_getAllByType(Text).map((x) => x.props.children);
+    const banner = words.indexOf('Download paused — tap to retry');
+    expect(banner).toBeGreaterThan(-1);
+    expect(banner).toBeLessThan(words.indexOf('Start reading'));
+  });
+
+  it('marks the surah last read', async () => {
+    mockProgress.mockResolvedValue({ ...stopped, surahNumber: 2 });
+    const s = await surahs();
+    s.getByText('Last read');
+    s.getByLabelText('Al-Baqarah, last read, 286 verses');
+  });
+
+  it('keeps a two-word Arabic name on one line, and still finds it', async () => {
+    const twoWords = SURAH_LIST.find((x) => x.arabic.includes(' '))!;
+    const s = await surahs();
+    fireEvent.changeText(s.getByPlaceholderText(SEARCH), twoWords.arabic);
+    const name = s.getByText(twoWords.arabic.replace(/ /g, '\u00a0'), { normalizer: (x) => x });
+    expect(name.props.textBreakStrategy).toBe('simple');
+  });
+});
+
+describe('the verse in the light', () => {
+  const lit = (s: Awaited<ReturnType<typeof open>>) => s.UNSAFE_getAllByType(ArchFrame);
+
+  it('is the newest only', async () => {
+    const s = await open();
+    expect(lit(s)).toHaveLength(1);
+    expect(lit(s)[0].props.sky).toBe(true);
+    within(lit(s)[0]).getByText(LONG_ENGLISH);
+    expect(within(lit(s)[0]).queryByText('Only the meaning')).toBeNull();
+  });
+
+  it('moves to a verse saved since', async () => {
+    const s = await open();
+    mockBookmarks.mockResolvedValue([
+      bookmark(),
+      bookmark({ id: '9', translation: 'Newer', bookmarkedAt: new Date(2026, 11, 20).getTime() }),
+    ]);
+    await act(async () => { mockFocus.forEach((cb) => cb()); });
+    expect(lit(s)).toHaveLength(1);
+    within(lit(s)[0]).getByText('Newer');
+  });
+
+  it('holds a verse saved without its Arabic', async () => {
+    mockBookmarks.mockResolvedValue([]);
+    within(lit(await open())[0]).getByText('Only the meaning');
+  });
+
+  it('holds the longest verse in the app, whole', async () => {
+    const longest = quranContent.map((c) => c.arabicText ?? '').reduce((a, b) => (b.length > a.length ? b : a));
+    mockBookmarks.mockResolvedValue([bookmark({ arabicText: longest })]);
+    const arabic = within(lit(await open())[0]).getByText(longest, { normalizer: (x) => x });
+    expect(arabic.props.numberOfLines).toBeUndefined();
+  });
 });
