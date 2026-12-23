@@ -263,8 +263,9 @@ These need people, not code. The feature can be built first, but must not ship w
 1. **Religious review** of the 34 duas, 21 groupings, the mood matching and the Istikhara page, including one bracketed
    word, "[that]", added to fix a typo in the source translation.
 2. **Safety review** of the trigger words and messages by someone with crisis-support experience.
-3. **Transliteration.** The mockup has none, so someone who cannot read Arabic cannot say the dua. Fetch the Quran ones
-   from the source `verify-transliteration.mjs` uses. Hadith ones need a checked source. Never write them from memory.
+3. **Transliteration.** 32 of 34 duas have one (2026-12-23), each with its source in `duas.json`. Four carry a corrected
+   slip in the published text (21:87, 5:114, 113:1–5 and Bukhari 6363), which the reviewer should confirm. Still missing:
+   Istikhara, whose published one follows a different wording, and Bukhari 5743. Never write them from memory.
 
    Five of the ten hadith ones are printed inside the hadith we already cite.
 

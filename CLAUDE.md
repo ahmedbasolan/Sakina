@@ -982,6 +982,17 @@ photo circle:
   and, like `RT_INJECT`, exits 0 only when the assertions actually failed.
   **Both modes exiting 0 is the green state.** The header lists what it does
   not catch — notably that it never proves anything *calls* the wipe.
+- `node scripts/verify-duas.mjs` — compares the Arabic, English and transliteration
+  of every dua in `src/data/duas.json` with the source it cites (network). Run it
+  after any edit to that file. `DUAS_INJECT=1` is its negative mode; **both modes
+  exiting 0 is the green state**. `DUAS_FILL=1` fetches missing Quran
+  transliterations and never overwrites one. `DUAS_RELEASE=1` exits 1 until every
+  transliteration and both human reviews (`reviews` in the JSON) are recorded: do
+  not ship the duas while it fails, and never record a review nobody did. The
+  header lists what it does not catch, notably that the stories are true and that
+  a dua suits its topic. Read filled transliterations against the Arabic: the
+  online one repeated a phrase in 21:87, and a check against that same source
+  passed it.
 - (Run on device via Expo to verify visual changes — visuals can't be confirmed from a typecheck alone.)
 
 ## Agent skills
