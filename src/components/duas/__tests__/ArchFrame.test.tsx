@@ -23,3 +23,15 @@ it('draws an arch of its own size behind its children once measured', () => {
   paths.forEach((p) => expect(p.props.d).toBe(archPath(104, 150)));
   expect(paths[0].props.fill).toBe('#11563F');
 });
+
+it('as open sky has no solid fill, so the night shows through', () => {
+  const view = render(
+    <ArchFrame sky>
+      <Text>verse</Text>
+    </ArchFrame>,
+  );
+  fireEvent(view.getByTestId('arch-frame'), 'layout', { nativeEvent: { layout: { width: 300, height: 400 } } });
+  const json = JSON.stringify(view.toJSON());
+  expect(json).toContain('archSky');
+  expect(json).not.toContain('nightfall');
+});

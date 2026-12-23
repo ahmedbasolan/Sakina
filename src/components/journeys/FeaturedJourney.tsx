@@ -6,12 +6,10 @@ import { BorderRadius, Colors, Spacing, Typography } from '../../theme/DesignSys
 import { getPathVisual } from '../../constants/pathVisuals';
 import { SpiritualPath, UserPathProgress } from '../../types';
 import { journeyProgressLine } from '../../utils/journeyShelf';
+import { journeyTones } from '../../utils/journeyTones';
 import { JourneyCorridor } from '../JourneyCorridor';
 import { PressScale } from '../PressScale';
 
-const BOX_BORDER = '#1F5A50';
-const BOX_GRADIENT = ['#0C2C30', '#0A2128'] as const;
-const BUTTON = '#5FE3B0';
 const MIN_TOUCH = 44;
 
 interface FeaturedJourneyProps {
@@ -23,17 +21,20 @@ interface FeaturedJourneyProps {
 /** The journey under way: a corridor with one arch for each day. */
 export function FeaturedJourney({ path, progress, onOpen }: FeaturedJourneyProps) {
   const visual = getPathVisual(path.id);
+  const tones = journeyTones(visual.color);
   const done = progress.completedDays.length;
   const nextStep = path.dailySteps.find((step) => !progress.completedDays.includes(step.day));
 
+  const action = done === 0 ? 'Begin' : 'Continue';
+
   return (
-    // The box is a second, silent way in: screen readers use Continue.
-    <PressScale accessible={false} onPress={onOpen} style={styles.box}>
-      <LinearGradient colors={BOX_GRADIENT} style={StyleSheet.absoluteFill} pointerEvents="none" />
-      <JourneyCorridor total={path.duration} done={done} />
+    // The box is a second, silent way in: screen readers use the button.
+    <PressScale accessible={false} onPress={onOpen} style={[styles.box, { borderColor: tones.border }]}>
+      <LinearGradient colors={[tones.box, tones.boxEnd]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <JourneyCorridor total={path.duration} done={done} color={visual.color} />
       <View style={styles.body}>
         <View style={styles.titleRow}>
-          <MaterialCommunityIcons name={visual.icon} size={24} color={BUTTON} />
+          <MaterialCommunityIcons name={visual.icon} size={24} color={tones.accent} />
           <Text style={styles.title}>{path.title}</Text>
         </View>
         {nextStep ? <Text style={styles.next}>Next: {nextStep.title}</Text> : null}
@@ -44,11 +45,11 @@ export function FeaturedJourney({ path, progress, onOpen }: FeaturedJourneyProps
           </Text>
           <PressScale
             onPress={onOpen}
-            style={styles.button}
+            style={[styles.button, { backgroundColor: tones.accent }]}
             accessibilityRole="button"
-            accessibilityLabel={`Continue ${path.title}`}
+            accessibilityLabel={`${action} ${path.title}`}
           >
-            <Text style={styles.buttonText}>Continue</Text>
+            <Text style={styles.buttonText}>{action}</Text>
           </PressScale>
         </View>
       </View>
@@ -60,7 +61,6 @@ const styles = StyleSheet.create({
   box: {
     borderRadius: BorderRadius.xl,
     borderWidth: 1,
-    borderColor: BOX_BORDER,
     overflow: 'hidden',
     paddingTop: Spacing.md,
   },
@@ -87,7 +87,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: Spacing.xl,
     borderRadius: BorderRadius.full,
-    backgroundColor: BUTTON,
   },
   buttonText: {
     fontSize: Typography.sizes.body,

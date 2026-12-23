@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Animated, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import { useFadeOnChange } from '../../hooks/useFadeOnChange';
 import { Colors, NeedArch } from '../../theme/DesignSystem';
 import { archPath, archTip } from '../../utils/archPath';
@@ -12,12 +12,14 @@ interface ArchFrameProps {
   glass?: string;
   /** Lit from behind by the lantern. */
   lit?: boolean;
+  /** Almost clear, with gold light at the tip: for a verse on the night sky. */
+  sky?: boolean;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }
 
 /** A pointed arch that grows with whatever is inside it. */
-export function ArchFrame({ glass, lit = false, style, children }: ArchFrameProps) {
+export function ArchFrame({ glass, lit = false, sky = false, style, children }: ArchFrameProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = ({ nativeEvent }: LayoutChangeEvent) => {
     const { width, height } = nativeEvent.layout;
@@ -39,16 +41,20 @@ export function ArchFrame({ glass, lit = false, style, children }: ArchFrameProp
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          <Svg width={size.width} height={size.height}>
-            <Defs>
-              <LinearGradient id="nightfall" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0.15" stopColor={Colors.background.secondary} stopOpacity="0" />
-                <Stop offset="1" stopColor={Colors.background.secondary} stopOpacity="0.72" />
-              </LinearGradient>
-            </Defs>
-            <Path d={d} fill={glass ?? Colors.background.secondary} />
-            <Path d={d} fill="url(#nightfall)" stroke={NeedArch.frame} strokeWidth={1.5} />
-          </Svg>
+          {sky ? (
+            <OpenSky d={d} {...size} />
+          ) : (
+            <Svg width={size.width} height={size.height}>
+              <Defs>
+                <LinearGradient id="nightfall" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0.15" stopColor={Colors.background.secondary} stopOpacity="0" />
+                  <Stop offset="1" stopColor={Colors.background.secondary} stopOpacity="0.72" />
+                </LinearGradient>
+              </Defs>
+              <Path d={d} fill={glass ?? Colors.background.secondary} />
+              <Path d={d} fill="url(#nightfall)" stroke={NeedArch.frame} strokeWidth={1.5} />
+            </Svg>
+          )}
           {lit && (
             <Animated.View style={[StyleSheet.absoluteFill, { opacity: light }]}>
               <Svg width={size.width} height={size.height}>
@@ -60,5 +66,20 @@ export function ArchFrame({ glass, lit = false, style, children }: ArchFrameProp
       )}
       {children}
     </View>
+  );
+}
+
+function OpenSky({ d, width, height }: { d: string; width: number; height: number }) {
+  return (
+    <Svg width={width} height={height}>
+      <Defs>
+        <RadialGradient id="archSky" cx="50%" cy="6%" r="75%">
+          <Stop offset="0" stopColor={Colors.accent.light} stopOpacity={0.4} />
+          <Stop offset="0.5" stopColor={Colors.accent.primary} stopOpacity={0.09} />
+          <Stop offset="1" stopColor={Colors.accent.primary} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Path d={d} fill="url(#archSky)" stroke={NeedArch.frame} strokeWidth={1.4} />
+    </Svg>
   );
 }
