@@ -3,7 +3,7 @@
  * Does not catch: keyboard behaviour, or whether SQLite really stored the row.
  */
 import React from 'react';
-import { Dimensions, Modal, StyleSheet } from 'react-native';
+import { Dimensions, Modal, StyleSheet, ViewStyle } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { formatDateYMD } from '../../utils/date';
 
@@ -202,7 +202,7 @@ describe('the lit page', () => {
   it('has no ruled lines to fill', async () => {
     const s = await open();
     const lines = s.UNSAFE_root.findAll(
-      (n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.height === StyleSheet.hairlineWidth,
+      (n: { type: unknown; props: { style?: ViewStyle } }) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.height === StyleSheet.hairlineWidth,
     );
     expect(lines).toHaveLength(0);
   });

@@ -9,7 +9,12 @@ jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: () => null }));
 
 const card = (id: string, completedDays = [1]) => {
   const path = STATIC_SPIRITUAL_PATHS.find((p) => p.id === id)!;
-  const progress = { pathId: id, completedDays, currentDay: 2, isCompleted: false } as unknown as UserPathProgress;
+  const progress = {
+    pathId: id,
+    completedDays,
+    currentDay: 2,
+    isCompleted: false,
+  } as unknown as UserPathProgress;
   return <FeaturedJourney path={path} progress={progress} onOpen={jest.fn()} />;
 };
 const buttonColour = (view: ReturnType<typeof render>, name: RegExp) =>
@@ -25,7 +30,8 @@ it('takes the colour of the journey at the top, and changes with it', () => {
 });
 
 it('paints the corridor in that colour too', () => {
-  const corridor = (id: string) => JSON.stringify(render(card(id)).toJSON()).match(/corridorLit.*?corridorGlow/)![0];
+  const corridor = (id: string) =>
+    JSON.stringify(render(card(id)).toJSON()).match(/corridorLit.*?corridorGlow/)![0];
   expect(corridor('path_marriage_seeker')).not.toBe(corridor('path_salah_transformation'));
 });
 

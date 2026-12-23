@@ -9,7 +9,10 @@ import { PressScale } from '../PressScale';
 
 const NARROW = 340;
 
-const ICONS: Record<JournalStart['key'], React.ComponentProps<typeof MaterialCommunityIcons>['name']> = {
+const ICONS: Record<
+  JournalStart['key'],
+  React.ComponentProps<typeof MaterialCommunityIcons>['name']
+> = {
   grateful: 'heart-outline',
   asking: 'hands-pray',
   blank: 'feather',
@@ -45,7 +48,11 @@ export function JournalPage({ question, onStart, onBegin }: JournalPageProps) {
           {JOURNAL_STARTS.map((start) => {
             const words = (
               <>
-                <MaterialCommunityIcons name={ICONS[start.key]} size={24} color={Colors.accent.light} />
+                <MaterialCommunityIcons
+                  name={ICONS[start.key]}
+                  size={24}
+                  color={Colors.accent.light}
+                />
                 <Text style={asRows ? styles.rowText : styles.archText}>{start.label}</Text>
               </>
             );
@@ -85,7 +92,11 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
     backgroundColor: Colors.accent.primary,
   },
-  buttonText: { fontSize: Typography.sizes.body, fontWeight: '700', color: Colors.background.primary },
+  buttonText: {
+    fontSize: Typography.sizes.body,
+    fontWeight: '700',
+    color: Colors.background.primary,
+  },
 
   begin: { gap: Spacing.sm },
   beginLabel: { fontSize: Typography.sizes.small, color: Colors.text.secondary },

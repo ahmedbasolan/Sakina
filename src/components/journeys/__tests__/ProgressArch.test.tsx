@@ -26,7 +26,14 @@ it.each([
 });
 
 it('gives two arches on one screen ids of their own', () => {
-  const json = JSON.stringify(render(<>{arch(1, 7)}{arch(2, 7)}</>).toJSON());
+  const json = JSON.stringify(
+    render(
+      <>
+        {arch(1, 7)}
+        {arch(2, 7)}
+      </>,
+    ).toJSON(),
+  );
   const ids = [...json.matchAll(/"name":"(progress[^"]+)"/g)].map((m) => m[1]);
   expect(ids.length).toBeGreaterThanOrEqual(4);
   expect(new Set(ids).size).toBe(ids.length);

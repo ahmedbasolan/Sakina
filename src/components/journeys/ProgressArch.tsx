@@ -48,11 +48,23 @@ export function ProgressArch({ done, total, icon, color }: ProgressArchProps) {
         <Path d={SHAPE} fill={Colors.background.secondary} />
         {finished > 0 && (
           <G clipPath={`url(#progressClip${id})`}>
-            <Rect testID="progress-light" x={0} y={y} width={WIDTH} height={height} fill={`url(#progressFill${id})`} />
+            <Rect
+              testID="progress-light"
+              x={0}
+              y={y}
+              width={WIDTH}
+              height={height}
+              fill={`url(#progressFill${id})`}
+            />
             <Rect x={0} y={y} width={WIDTH} height={1.5} fill={Colors.accent.light} />
           </G>
         )}
-        <Path d={SHAPE} fill="none" stroke={finished > 0 ? tones.accent : Colors.text.steel} strokeWidth={1.3} />
+        <Path
+          d={SHAPE}
+          fill="none"
+          stroke={finished > 0 ? tones.accent : Colors.text.steel}
+          strokeWidth={1.3}
+        />
       </Svg>
       <MaterialCommunityIcons name={icon} size={20} color={Colors.text.primary} />
     </View>

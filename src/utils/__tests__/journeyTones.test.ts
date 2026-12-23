@@ -30,5 +30,7 @@ it.each(STATIC_SPIRITUAL_PATHS.map((p) => [p.id]))('%s is readable', (id) => {
   const { accent, ink, box, boxEnd } = journeyTones(getPathVisual(id).color);
   expect(contrast(ink, accent)).toBeGreaterThanOrEqual(4.5);
   expect(contrast(accent, Colors.background.secondary)).toBeGreaterThanOrEqual(4.5);
-  [box, boxEnd].forEach((b) => expect(contrast(Colors.text.primary, b)).toBeGreaterThanOrEqual(4.5));
+  [box, boxEnd].forEach((b) =>
+    expect(contrast(Colors.text.primary, b)).toBeGreaterThanOrEqual(4.5),
+  );
 });

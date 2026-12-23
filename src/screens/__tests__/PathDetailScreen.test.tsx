@@ -20,7 +20,12 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: mockParams }),
-  useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack, setParams: jest.fn(), isFocused: () => true }),
+  useNavigation: () => ({
+    navigate: mockNavigate,
+    goBack: mockGoBack,
+    setParams: jest.fn(),
+    isFocused: () => true,
+  }),
   useFocusEffect: (cb: () => void) => {
     const { useEffect } = jest.requireActual('react');
     useEffect(() => {
@@ -29,22 +34,35 @@ jest.mock('@react-navigation/native', () => ({
     }, [cb]);
   },
 }));
-jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: () => null, Ionicons: () => null }));
-jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: { Light: 'light' } }));
+jest.mock('@expo/vector-icons', () => ({
+  MaterialCommunityIcons: () => null,
+  Ionicons: () => null,
+}));
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light' },
+}));
 jest.mock('../../components/LeaderChoiceSheet', () => {
   const { Text } = jest.requireActual('react-native');
-  return { LeaderChoiceSheet: ({ visible }: { visible: boolean }) => (visible ? <Text>leader sheet</Text> : null) };
+  return {
+    LeaderChoiceSheet: ({ visible }: { visible: boolean }) =>
+      visible ? <Text>leader sheet</Text> : null,
+  };
 });
 jest.mock('../../services/errorLoggingService', () => ({ logServiceError: jest.fn() }));
 jest.mock('../../services/widget/widgetService', () => ({
   WidgetService: { getInstance: () => ({ refresh: jest.fn() }) },
 }));
 jest.mock('../../context/AppContext', () => ({
-  useAppContext: () => ({ rotationEngine: { getGuidanceForStep: mockGuidance, getHadithContent: async () => null } }),
+  useAppContext: () => ({
+    rotationEngine: { getGuidanceForStep: mockGuidance, getHadithContent: async () => null },
+  }),
 }));
 jest.mock('../../services/pathsService', () => {
   const find = (id: string) =>
-    jest.requireActual('../../data/staticPaths').STATIC_SPIRITUAL_PATHS.find((p: { id: string }) => p.id === id);
+    jest
+      .requireActual('../../data/staticPaths')
+      .STATIC_SPIRITUAL_PATHS.find((p: { id: string }) => p.id === id);
   return {
     PathsService: {
       getInstance: () => ({
@@ -64,8 +82,11 @@ import { PathDetailScreen } from '../PathDetailScreen';
 
 const path = (id: string) => STATIC_SPIRITUAL_PATHS.find((p) => p.id === id)!;
 const progress = (days: number, extra = {}) => ({
-  startDate: 1, isCompleted: false, currentDay: days + 1,
-  completedDays: Array.from({ length: days }, (_, i) => i + 1), ...extra,
+  startDate: 1,
+  isCompleted: false,
+  currentDay: days + 1,
+  completedDays: Array.from({ length: days }, (_, i) => i + 1),
+  ...extra,
 });
 async function open(pathId: string, saved?: unknown) {
   mockParams.pathId = pathId;
@@ -97,7 +118,9 @@ it('leads with the journey, its progress and the next lesson', async () => {
   expect(view.queryByText(path(MARRIAGE).dailySteps[2].focus!)).toBeNull();
 
   fireEvent.press(view.getByRole('button', { name: `Continue day 2, ${next.title}` }));
-  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('PathStep', expect.objectContaining({ step: next })));
+  await waitFor(() =>
+    expect(mockNavigate).toHaveBeenCalledWith('PathStep', expect.objectContaining({ step: next })),
+  );
   expect(mockNavigate.mock.calls[0][1].accentColor).toBe('#F87171');
 });
 
@@ -129,25 +152,30 @@ it('is simply open once finished: nothing remaining, nothing current', async () 
 it('keeps later days closed, and says so', async () => {
   const view = await open(MARRIAGE, progress(1));
   view.getByRole('button', { name: `Day 1, done, ${path(MARRIAGE).dailySteps[0].title}` });
-  const later = view.getByRole('button', { name: `Day 3, not open yet, ${path(MARRIAGE).dailySteps[2].title}` });
+  const later = view.getByRole('button', {
+    name: `Day 3, not open yet, ${path(MARRIAGE).dailySteps[2].title}`,
+  });
   expect(later.props.accessibilityState.disabled).toBe(true);
   fireEvent.press(later);
   await act(async () => {});
   expect(mockNavigate).not.toHaveBeenCalled();
 });
 
-it.each([0, 3, 7])('never counts the Hope journey (%i days in), and puts a person first', async (days) => {
-  const view = await open(HOPE, days ? progress(days, { isCompleted: days === 7 }) : undefined);
-  const all = text(view);
-  expect(all).not.toMatch(/days|corridorLit|, done,|remaining/i);
-  expect(view.queryAllByTestId('day-tick', { includeHiddenElements: true })).toHaveLength(0);
-  view.getByRole('link', { name: 'Talk to someone now' });
-  if (days < 7) {
-    const next = path(HOPE).dailySteps[days];
-    expect(all.indexOf('Talk to someone now')).toBeLessThan(all.indexOf(next.title));
-    view.getByRole('button', { name: new RegExp(`^(Begin|Continue), `) });
-  }
-});
+it.each([0, 3, 7])(
+  'never counts the Hope journey (%i days in), and puts a person first',
+  async (days) => {
+    const view = await open(HOPE, days ? progress(days, { isCompleted: days === 7 }) : undefined);
+    const all = text(view);
+    expect(all).not.toMatch(/days|corridorLit|, done,|remaining/i);
+    expect(view.queryAllByTestId('day-tick', { includeHiddenElements: true })).toHaveLength(0);
+    view.getByRole('link', { name: 'Talk to someone now' });
+    if (days < 7) {
+      const next = path(HOPE).dailySteps[days];
+      expect(all.indexOf('Talk to someone now')).toBeLessThan(all.indexOf(next.title));
+      view.getByRole('button', { name: new RegExp(`^(Begin|Continue), `) });
+    }
+  },
+);
 
 it('keeps who is leading, and the way to change it', async () => {
   mockLeader = 'woman';
@@ -168,7 +196,13 @@ it('says so when a lesson cannot load', async () => {
   mockGuidance.mockResolvedValue(null);
   const view = await open(MARRIAGE, progress(1));
   fireEvent.press(view.getByRole('button', { name: /^Continue day 2/ }));
-  await waitFor(() => expect(alert).toHaveBeenCalledWith('A Moment of Patience', expect.any(String), expect.any(Array)));
+  await waitFor(() =>
+    expect(alert).toHaveBeenCalledWith(
+      'A Moment of Patience',
+      expect.any(String),
+      expect.any(Array),
+    ),
+  );
 });
 
 it('shows new progress on coming back from a lesson', async () => {

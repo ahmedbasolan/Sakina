@@ -30,7 +30,14 @@ interface DayPathProps {
 
 /** The days of a journey as one path of small arches. */
 export function DayPath({
-  steps, completedDays, currentDay, finished, showProgress, color, phases, onOpen,
+  steps,
+  completedDays,
+  currentDay,
+  finished,
+  showProgress,
+  color,
+  phases,
+  onOpen,
 }: DayPathProps) {
   const tones = journeyTones(color);
 
@@ -54,19 +61,30 @@ export function DayPath({
         accessibilityState={{ disabled: waiting }}
       >
         {i > 0 && <View style={[styles.line, styles.above, { backgroundColor: line }]} />}
-        {i < group.length - 1 && <View style={[styles.line, styles.below, { backgroundColor: line }]} />}
+        {i < group.length - 1 && (
+          <View style={[styles.line, styles.below, { backgroundColor: line }]} />
+        )}
         <View style={styles.arch}>
           <Svg width={ARCH_WIDTH} height={ARCH_HEIGHT} style={StyleSheet.absoluteFill}>
             <Path d={SHAPE} fill={fill} stroke={stroke} strokeWidth={current ? 2 : 1.4} />
           </Svg>
           {done ? (
-            <MaterialCommunityIcons testID="day-tick" name="check" size={18} color={Colors.accent.light} />
+            <MaterialCommunityIcons
+              testID="day-tick"
+              name="check"
+              size={18}
+              color={Colors.accent.light}
+            />
           ) : (
-            <Text style={styles.number} maxFontSizeMultiplier={1.2}>{step.day}</Text>
+            <Text style={styles.number} maxFontSizeMultiplier={1.2}>
+              {step.day}
+            </Text>
           )}
         </View>
         <Text style={[styles.title, waiting && styles.waiting]}>{step.title}</Text>
-        {!waiting && <MaterialCommunityIcons name="chevron-right" size={22} color={Colors.text.steel} />}
+        {!waiting && (
+          <MaterialCommunityIcons name="chevron-right" size={22} color={Colors.text.steel} />
+        )}
       </PressScale>
     );
   };
@@ -76,7 +94,9 @@ export function DayPath({
     <View>
       {phases.map((phase) => (
         <View key={phase.label} style={styles.phase}>
-          <Text style={[styles.phaseLabel, { color: tones.accent }]} accessibilityRole="header">{phase.label}</Text>
+          <Text style={[styles.phaseLabel, { color: tones.accent }]} accessibilityRole="header">
+            {phase.label}
+          </Text>
           {steps.filter((s) => s.day >= phase.startDay && s.day <= phase.endDay).map(row)}
         </View>
       ))}
@@ -106,5 +126,9 @@ const styles = StyleSheet.create({
   },
   waiting: { color: Colors.text.secondary },
   phase: { marginBottom: Spacing.lg },
-  phaseLabel: { fontSize: Typography.sizes.body, fontFamily: Typography.fonts.serif, marginBottom: Spacing.sm },
+  phaseLabel: {
+    fontSize: Typography.sizes.body,
+    fontFamily: Typography.fonts.serif,
+    marginBottom: Spacing.sm,
+  },
 });

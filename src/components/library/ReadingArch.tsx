@@ -49,7 +49,11 @@ const styles = StyleSheet.create({
     lineHeight: 68,
     color: Colors.accent.light,
   },
-  name: { fontFamily: Typography.fonts.serif, fontSize: Typography.sizes.h2, color: Colors.text.primary },
+  name: {
+    fontFamily: Typography.fonts.serif,
+    fontSize: Typography.sizes.h2,
+    color: Colors.text.primary,
+  },
   line: { fontSize: Typography.sizes.small, color: Colors.text.secondary, textAlign: 'center' },
   button: {
     minHeight: 48,
@@ -61,5 +65,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontSize: Typography.sizes.body, fontWeight: '700', color: Colors.background.primary },
+  buttonText: {
+    fontSize: Typography.sizes.body,
+    fontWeight: '700',
+    color: Colors.background.primary,
+  },
 });
