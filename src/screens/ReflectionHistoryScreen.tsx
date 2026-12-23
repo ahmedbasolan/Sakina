@@ -21,6 +21,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { AnimatedMandala } from '../components/AnimatedMandala';
 import { HeaderStars } from '../components/HeaderStars';
+import { JournalPage } from '../components/journal/JournalPage';
 import { MainScreenHeader } from '../components/MainScreenHeader';
 import { PressScale } from '../components/PressScale';
 import {
@@ -36,7 +37,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { FreemiumService, PREMIUM_HISTORY_WINDOW_DAYS } from '../services/freemiumService';
 import { HistoryWindowNotice } from '../components/HistoryWindowNotice';
 import { earliestVisibleTimestamp } from '../utils/historyWindow';
-import { JOURNAL_STARTS, journalQuestion } from '../utils/journalPrompt';
+import { journalQuestion } from '../utils/journalPrompt';
 import { formatDateYMD } from '../utils/date';
 import { moodLabel } from '../constants';
 
@@ -54,7 +55,6 @@ const MOOD_COLORS: Record<string, string> = Object.fromEntries(
 );
 
 const MIN_TOUCH = 44;
-const PAGE_GRADIENT = ['#3B3D38', '#1B2B3B', '#10233A'] as const; // lantern light falling on a page
 
 // ── Merged entry shape ──────────────────────────────────────────────────
 // This screen is reflections only — things the user actually wrote, whether
@@ -593,31 +593,11 @@ export default function ReflectionHistoryScreen() {
               note="Stays on this phone."
             />
 
-            {/* The page is a second, silent way in: screen readers use the button. */}
-            <PressScale accessible={false} onPress={beginToday} style={styles.page}>
-              <LinearGradient colors={PAGE_GRADIENT} style={StyleSheet.absoluteFill} pointerEvents="none" />
-              <Text style={styles.question}>{journalQuestion(todayMood)}</Text>
-              <View style={styles.ruledLine} />
-              <View style={styles.ruledLine} />
-              <PressScale onPress={beginToday} style={styles.startButton} accessibilityRole="button">
-                <Text style={styles.startButtonText}>Start writing</Text>
-              </PressScale>
-            </PressScale>
-
-            <View>
-              <Text style={styles.beginLabel}>Or begin with</Text>
-              {JOURNAL_STARTS.map(({ key, label, title }, i) => (
-                <PressScale
-                  key={key}
-                  onPress={() => beginWith({ title })}
-                  style={[styles.beginRow, i > 0 && styles.hairlineTop]}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.beginText}>{label}</Text>
-                  <MaterialCommunityIcons name="chevron-right" size={22} color={Colors.text.steel} />
-                </PressScale>
-              ))}
-            </View>
+            <JournalPage
+              question={journalQuestion(todayMood)}
+              onStart={beginToday}
+              onBegin={({ title }) => beginWith({ title })}
+            />
 
             {reflections.length > 0 && (
               <Text style={styles.pastTitle} accessibilityRole="header">Past reflections</Text>
@@ -709,56 +689,6 @@ const styles = StyleSheet.create({
 
   listHeader: {
     gap: Spacing.xl,
-  },
-  page: {
-    padding: Spacing.xl,
-    gap: Spacing.xl,
-    borderRadius: BorderRadius.xl,
-    overflow: 'hidden',
-  },
-  question: {
-    fontSize: Typography.sizes.h1,
-    lineHeight: 34,
-    fontFamily: Typography.fonts.serif,
-    color: Colors.text.primary,
-  },
-  ruledLine: {
-    height: StyleSheet.hairlineWidth,
-    marginTop: Spacing.sm,
-    backgroundColor: Colors.text.steel,
-  },
-  startButton: {
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: BorderRadius.full,
-    backgroundColor: Colors.accent.primary,
-  },
-  startButtonText: {
-    fontSize: Typography.sizes.body,
-    fontWeight: '700',
-    color: Colors.background.primary,
-  },
-  beginLabel: {
-    fontSize: Typography.sizes.small,
-    color: Colors.text.secondary,
-  },
-  beginRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.md,
-    minHeight: MIN_TOUCH,
-    paddingVertical: Spacing.lg,
-  },
-  beginText: {
-    flex: 1,
-    fontSize: Typography.sizes.body,
-    color: Colors.text.primary,
-  },
-  hairlineTop: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.glass.heavy,
   },
   pastTitle: {
     fontSize: Typography.sizes.h2,

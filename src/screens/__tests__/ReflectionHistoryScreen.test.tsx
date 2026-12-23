@@ -3,8 +3,8 @@
  * Does not catch: keyboard behaviour, or whether SQLite really stored the row.
  */
 import React from 'react';
-import { Modal } from 'react-native';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Dimensions, Modal, StyleSheet } from 'react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { formatDateYMD } from '../../utils/date';
 
 const mockMoods = jest.fn();
@@ -46,6 +46,7 @@ jest.mock('../../services/freemiumService', () => ({
 }));
 
 import ReflectionHistoryScreen from '../ReflectionHistoryScreen';
+import { ArchFrame } from '../../components/duas/ArchFrame';
 
 const GENERAL = 'What would you like to tell Allah today?';
 const felt = (mood: string) => ({ [formatDateYMD()]: { date: formatDateYMD(), mood } });
@@ -163,4 +164,46 @@ it('holds the sheet still while a save is running, so nothing is lost or hidden'
   await act(async () => { fail(new Error('disk full')); });
   s.getByText(/^This could not be saved/);
   expect(s.getByPlaceholderText(BODY).props).toMatchObject({ value: 'Ya Allah', editable: true });
+});
+
+describe('the lit page', () => {
+  const resize = (width: number, fontScale: number) =>
+    act(() => Dimensions.set({ window: { width, height: 800, scale: 3, fontScale } }));
+  const STARTS = ['Something I am grateful for', 'Something I am asking for', 'A blank page'];
+  const arches = (s: Awaited<ReturnType<typeof open>>) => s.UNSAFE_queryAllByType(ArchFrame);
+  beforeEach(() => resize(390, 1));
+
+  it('holds the question and the button, and opens wherever it is touched', async () => {
+    const s = await open();
+    const page = within(arches(s)[0]);
+    page.getByText('Start writing');
+    fireEvent.press(page.getByText(GENERAL));
+    s.getByPlaceholderText(BODY);
+  });
+
+  it('offers the three beginnings as arches, in order', async () => {
+    const s = await open();
+    expect(arches(s)).toHaveLength(4);
+    STARTS.forEach((label, i) => within(arches(s)[i + 1]).getByText(label));
+    fireEvent.press(s.getByRole('button', { name: STARTS[1] }));
+    s.getByDisplayValue(STARTS[1]);
+  });
+
+  it.each([
+    ['large text', 390, 1.5],
+    ['a narrow phone', 320, 1],
+  ])('lists them as rows with %s', async (_, width, scale) => {
+    resize(width, scale);
+    const s = await open();
+    expect(arches(s)).toHaveLength(1);
+    STARTS.forEach((name) => s.getByRole('button', { name }));
+  });
+
+  it('has no ruled lines to fill', async () => {
+    const s = await open();
+    const lines = s.UNSAFE_root.findAll(
+      (n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.height === StyleSheet.hairlineWidth,
+    );
+    expect(lines).toHaveLength(0);
+  });
 });

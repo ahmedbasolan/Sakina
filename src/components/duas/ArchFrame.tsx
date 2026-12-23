@@ -14,12 +14,14 @@ interface ArchFrameProps {
   lit?: boolean;
   /** Almost clear, with gold light at the tip: for a verse on the night sky. */
   sky?: boolean;
+  /** Lantern light falling down a page, for the Journal. */
+  page?: boolean;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }
 
 /** A pointed arch that grows with whatever is inside it. */
-export function ArchFrame({ glass, lit = false, sky = false, style, children }: ArchFrameProps) {
+export function ArchFrame({ glass, lit = false, sky = false, page = false, style, children }: ArchFrameProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = ({ nativeEvent }: LayoutChangeEvent) => {
     const { width, height } = nativeEvent.layout;
@@ -43,6 +45,8 @@ export function ArchFrame({ glass, lit = false, sky = false, style, children }: 
         >
           {sky ? (
             <OpenSky d={d} {...size} />
+          ) : page ? (
+            <LitPage d={d} {...size} />
           ) : (
             <Svg width={size.width} height={size.height}>
               <Defs>
@@ -69,7 +73,13 @@ export function ArchFrame({ glass, lit = false, sky = false, style, children }: 
   );
 }
 
-function OpenSky({ d, width, height }: { d: string; width: number; height: number }) {
+interface ArchLightProps {
+  d: string;
+  width: number;
+  height: number;
+}
+
+function OpenSky({ d, width, height }: ArchLightProps) {
   return (
     <Svg width={width} height={height}>
       <Defs>
@@ -80,6 +90,21 @@ function OpenSky({ d, width, height }: { d: string; width: number; height: numbe
         </RadialGradient>
       </Defs>
       <Path d={d} fill="url(#archSky)" stroke={NeedArch.frame} strokeWidth={1.4} />
+    </Svg>
+  );
+}
+
+function LitPage({ d, width, height }: ArchLightProps) {
+  return (
+    <Svg width={width} height={height}>
+      <Defs>
+        <LinearGradient id="archPage" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={Colors.accent.light} stopOpacity={0.42} />
+          <Stop offset="0.6" stopColor={Colors.accent.light} stopOpacity={0.12} />
+          <Stop offset="1" stopColor={Colors.background.secondary} stopOpacity={0.6} />
+        </LinearGradient>
+      </Defs>
+      <Path d={d} fill="url(#archPage)" stroke={NeedArch.frame} strokeWidth={1.4} />
     </Svg>
   );
 }
