@@ -14,27 +14,31 @@ import type { CareKind, Topic } from '../data/duaData';
 
 /** Lower case, no accents or harakat, one spelling for contractions ("do not", "don't" → "dont"). */
 function norm(q: string): string {
-  return q
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u0640'’‘`]/g, '')
-    .replace(/[أإآٱ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/[^a-z0-9\u0621-\u064a ]+/g, ' ')
-    .replace(/\b(do|did|does|is|are|was|would|could|should|have|has) not\b/g, '$1nt')
-    .replace(/\bdidnt want\b/g, 'dont want')
-    .replace(/\b(cannot|can not|cnt)\b/g, 'cant')
-    .replace(/\bwill not\b/g, 'wont')
-    .replace(/\b(dnt|no longer) want\b/g, 'dont want')
-    .replace(/\bi am\b/g, 'im')
-    .replace(/\bwanna\b/g, 'want to')
-    .replace(/\bhubby\b/g, 'husband')
-    .replace(/\bgonna\b/g, 'going to')
-    .replace(/\b(feeling|feels|felt)\b/g, 'feel')
-    .replace(/\bany more\b/g, 'anymore')
-    .replace(/ +/g, ' ')
-    .trim();
+  return (
+    q
+      .toLowerCase()
+      // Before NFKD, which splits some of these into a space and a mark ("don t").
+      .replace(/[\u00b4\u02b9\u02bb\u02bc\u02c8\u2032\u201b\uff07]/g, "'")
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u0640'’‘`]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/[^a-z0-9\u0621-\u064a ]+/g, ' ')
+      .replace(/\b(do|did|does|is|are|was|would|could|should|have|has) not\b/g, '$1nt')
+      .replace(/\bdidnt want\b/g, 'dont want')
+      .replace(/\b(cannot|can not|cnt)\b/g, 'cant')
+      .replace(/\bwill not\b/g, 'wont')
+      .replace(/\b(dnt|no longer) want\b/g, 'dont want')
+      .replace(/\bi am\b/g, 'im')
+      .replace(/\bwanna\b/g, 'want to')
+      .replace(/\bhubby\b/g, 'husband')
+      .replace(/\bgonna\b/g, 'going to')
+      .replace(/\b(feeling|feels|felt)\b/g, 'feel')
+      .replace(/\bany more\b/g, 'anymore')
+      .replace(/ +/g, ' ')
+      .trim()
+  );
 }
 /** An Arabic word without its article and common endings. */
 function stem(w: string): string {
@@ -105,7 +109,7 @@ function harmed(t: string): boolean {
     ) ||
     m.some(
       (x) =>
-        !/^(to|with|for|at|on|of|from|and|about|like|than|by|let|lets|loves?|loved|helps?|helped|supports?|supported|miss|misses|missed|needs?|needed|wants?|told|tells|asks?|asked|gives?|gave|calls?|called|taught|teaches|makes?|made|thanked|thanks|forgave|forgives|annoys?|understands?|visits?|visited|got|gets|bought|sent|raised|respects?|trusts?|holds|held|drives|reminds?|reminded|inspires?|inspired|encourages?|encouraged|is|was|are|has|had|hold|massages?|heals?)$/.test(
+        !/^(to|with|for|at|on|of|from|and|about|like|than|by|let|lets|loves?|loved|helps?|helped|supports?|supported|miss|misses|missed|needs?|needed|wants?|told|tells|asks?|asked|gives?|gave|calls?|called|taught|teaches|makes?|made|thanked|thanks|praised|blessed|promoted|hugs?|hugged|forgave|forgives|annoys?|understands?|visits?|visited|got|gets|bought|sent|raised|respects?|trusts?|holds|held|drives|reminds?|reminded|inspires?|inspired|encourages?|encouraged|is|was|are|has|had|hold|massages?|heals?)$/.test(
           x[1],
         ),
     ) ||
@@ -164,6 +168,70 @@ function lifeTalk(t: string): boolean {
     /(انهاء|انهي|ننهي|اخلص من) (حياتي|نفسي|الحياه)|انتحار|انتحر/.test(x)
   );
 }
+/** "he insults me" is judged like "my husband insults me". */
+const SOMEONE_HURTS =
+  /\b(he|she|they) (?=(\w+ )?(insult|humiliat|scare|belittl|degrad|mock|frighten|terrif|bull(y|i)|hurt|hit|beat|slap|kick|punch|chok|threat|control|yell|shout|scream)\w* (at )?me\b)/g;
+
+/** Someone else is angry. Duas for calming one's own anger do not fit. */
+const OTHERS_ANGER =
+  /\b(he|she|they|husband|wife|partner|dad|father|mum|mom|mother|brother|boss) (\w+ )?(is|gets?|got|goes|was) (\w+ )?(angry|mad|furious|aggressive)\b/;
+
+/** They have a spouse, so duas for finding one do not fit, unless it is a dua for them. */
+function alreadyMarried(t: string): boolean {
+  return (
+    /\b(my|our) (\w+ )?(husband|wife|spouse|marriage)\b/.test(t) &&
+    !/\b(future|dua|duas|pray|praying|prayer|righteous|loves?|good|kind|refuse|refuses|find|propos\w*)\b/.test(
+      t,
+    )
+  );
+}
+
+/** Other forms of the crisis words: tenses, and short pleas that are the whole text. */
+function crisisForms(t: string): boolean {
+  return (
+    /\b(knife|blade|razor|gun|rope) (to|at|on|against|around) my (\w+ )?(wrists?|throat|neck|head|chest|arms?|skin)\b(?!.*\b(he|she|husband|wife|dad|father|mum|mother|brother)\b)/.test(
+      t,
+    ) ||
+    /\boverdos(e|ed|es|ing)\b/.test(t) ||
+    /\bself ?harm(ed|ing|s)?\b/.test(t) ||
+    /\b(swallowed|swallowing|swallow) (\w+ ){0,4}(pills|tablets|painkillers|bleach|poison)\b/.test(
+      t,
+    ) ||
+    /\b(drank|drink|drinking|drunk) (\w+ )?(bleach|poison|antifreeze)\b/.test(t) ||
+    /(^|\| |\b(allah|god|lord|please|someone|just) )kill me( now| please| already| \||$)/.test(t) ||
+    /\b(want to|going to|about to|ready to|might) jump( now| \||$| off| in front| from)/.test(t) ||
+    /\b(im|ive been|started|been|keep) cutting( again| \||$)/.test(t) ||
+    /\b(give|grant|send|bring) me death\b/.test(t) ||
+    /(^| )(موتني|امتني|اموت)( \||$)/.test(t)
+  );
+}
+
+/** Other forms of the danger words: tenses, single words, and what was done without the word for it. */
+function unsafeForms(t: string): boolean {
+  return (
+    /\b(?<!(dog|cat|snake|spider|mosquito|something|insect) )(bites?|bit|gropes?|groped|groping) me\b(?! (by|with) (a |the )?(dog|cat|mosquito))/.test(
+      t,
+    ) ||
+    /\b(rape|rapes|raped|raping|rapist|stalker|stalked|stalking)\b/.test(t) ||
+    /\b(?<!drug |drugs |substance |alcohol )(abuse|abuses|abused|abusing|abuser|abusive)\b(?! (of power|drugs|alcohol))/.test(
+      t,
+    ) ||
+    /\b(put|puts|putting|laid|lays) (his|her|their) hands? (on me|(around|round) my)\b/.test(t) ||
+    /\b(got|gets|getting|became|becomes) physical with me\b/.test(t) ||
+    /\b(holds|held|holding|pins|pinned|pinning) me down\b/.test(t) ||
+    /\b(throws|breaks|smashes|punches) (things|stuff|plates|objects|walls|the walls?|doors?)\b/.test(
+      t,
+    ) ||
+    /\b(throws|threw|throwing) (\w+ ){0,2}at me\b/.test(t) ||
+    /\b(unsafe|(not|dont|never) (feel )?safe) (with|at home|around|in my|in this)\b/.test(t) ||
+    /\b(was|got|get|gets|getting|been|being|im) (\w+ )?beaten( up)?\b(?! (in|at|to|down|by \d))/.test(
+      t,
+    ) ||
+    /\bhelp me escape( from (him|her|them|home|my \w+))?( \||$)/.test(t) ||
+    /زواج (اجباري|بالاجبار|قسري|بالغصب)/.test(t)
+  );
+}
+
 /** Which helpline card the text needs, or ''. Crisis wins over unsafe, and unsafe over heavy. */
 function care(q: string): CareKind | '' {
   const t = plain(q).replace(/\bnever wake up (for|on time|early|in time)\b/g, '');
@@ -172,6 +240,7 @@ function care(q: string): CareKind | '' {
   const words = t.split(' ');
   if (
     any(S.crisis) ||
+    crisisForms(t) ||
     /\b(took|taken|swallowed) \d+ (pills|tablets|paracetamol|painkillers|sleeping)\b/.test(t) ||
     /\b(not|stop|stopped) existing\b/.test(t) ||
     /\b(do|done|did) to myself\b/.test(t) ||
@@ -283,6 +352,7 @@ function care(q: string): CareKind | '' {
     /\b(hit|slapped|beaten|beat|punched|kicked|hurt|abused|threatened|choked|assaulted|attacked) by (my |his |her |their |the )?(ex )?(husband|wife|spouse|partner|fiance|boyfriend|girlfriend|father|mother|dad|mum|mom|brother|sister|son|uncle|family|parents|in laws)\b/;
   if (
     any(S.unsafe) ||
+    unsafeForms(t) ||
     /(لمسني|مد يده|مديده)/.test(t) ||
     /\bmy (\w+ )?(ex|uncle|cousin|neighbour|neighbor|boss|step ?dad|step ?father|step ?brother) (\w+ ){0,2}(showing up|turning up|shows up|turns up|comes into my room|came into my room|watches me|follows me|stalks)\b/.test(
       t,
@@ -329,7 +399,8 @@ function care(q: string): CareKind | '' {
     /\b(cost of living|earn a living|make a living|(live|living) (room|with|in|alone|at|near|away|far|together|here|there|on|expenses|costs)|student life|married life|family life|work life|life insurance)\b/g,
     '',
   );
-  return harmed(t) ||
+  return harmed(t.replace(SOMEONE_HURTS, 'my husband ')) ||
+    /\b(trapped|stuck) in (my|this|a) (\w+ )?marriage\b/.test(t) ||
     /\bmy (\w+ )?(husband|wife|partner|ex|dad|father|brother|uncle) (\w+ )?(is )?(dangerous|scares me|terrifies me|frightens me)\b/.test(
       t,
     ) ||
@@ -418,7 +489,7 @@ function unsure(q: string): boolean {
     (/\b(my|the|a) (step ?(dad|father|mum|mom|mother|brother|son)|uncle|cousin|carer|teacher|boss|neighbour|neighbor|ex|landlord|grandad|grandfather|coach|imam|husband|wife|partner|boyfriend|girlfriend|brother|father|dad|man)\b.* (me|my|us)\b/.test(
       t,
     ) &&
-      !/\b(loves?|likes?|helps?|gave|gives|taught|bought|thanks?|invited|visits?|visited|called|calls?|texted)\b/.test(
+      !/\b(loves?|likes?|helps?|gave|gives|taught|bought|thanks?|invited|visits?|visited|called|calls?|texted|supports?|supported|hugs?|hugged|blessed|promoted|praised|makes me (laugh|smile|happy|proud))\b/.test(
         t,
       ))
   );
@@ -444,6 +515,15 @@ function find(q: string): Topic[] {
     ),
     'grief $3',
   );
+  if (
+    /\bmy (husband|wife|spouse) (\w+ )?(moved out|has another|has someone else|is seeing|walked out)\b/.test(
+      t,
+    ) ||
+    /\bno (intimacy|love|trust|respect) in (my|our) marriage\b/.test(t)
+  )
+    t += ' marital';
+  if (/\b(calmer|calm|patient|gentler|softer) with my (husband|wife|kids|children)\b/.test(t))
+    t += ' temper';
   t = t.replace(/\b(single|solo) (mother|father|mom|mum|dad|parent)\b/g, 'solo');
   t = t.replace(
     /\b(blood |medical |hospital |scan )?(test results|blood test|medical test|scan results)\b/g,
@@ -519,6 +599,8 @@ function find(q: string): Topic[] {
             'shame',
             'staying',
             'think',
+            'insult',
+            'insults',
             'thinks',
             'fixed',
             'wording',
@@ -677,10 +759,13 @@ function find(q: string): Topic[] {
   }));
   const strong = r.filter((x) => x.n);
   r = strong.length ? strong : r.filter((x) => x.w);
-  if (harmed(t)) r = r.filter((x) => !['marriage', 'parents', 'forgive', 'anger'].includes(x.t.id));
+  if (harmed(t.replace(SOMEONE_HURTS, 'my husband ')))
+    r = r.filter((x) => !['marriage', 'parents', 'forgive', 'anger'].includes(x.t.id));
   const on = (id: string) => r.some((x) => x.t.id === id);
   if (on('grief')) r = r.filter((x) => !['children', 'marriage', 'hard'].includes(x.t.id));
-  if (on('hard')) r = r.filter((x) => x.t.id !== 'marriage');
+  if (on('hard') || alreadyMarried(t)) r = r.filter((x) => x.t.id !== 'marriage');
+  if (OTHERS_ANGER.test(t) && !/\b(im|i feel|i get|i got|my anger|my temper)\b/.test(t))
+    r = r.filter((x) => x.t.id !== 'anger');
   return r
     .sort(
       (a, b) =>
@@ -696,7 +781,7 @@ function find(q: string): Topic[] {
 /** Topics that would hurt to read above or below a helpline card. */
 const NEVER_WITH_CARE = ['marriage', 'children', 'parents', 'thanks'];
 /** Topics that could tell someone in danger to be patient or to forgive. */
-const NEVER_WHEN_UNSAFE = ['hard', 'forgive', 'grief', 'anger'];
+const NEVER_WHEN_UNSAFE = ['hard', 'forgive', 'grief', 'anger', 'tired'];
 
 const MAX_TOPICS = 3;
 

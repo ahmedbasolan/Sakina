@@ -10,7 +10,7 @@ Reference files, all in `docs/superpowers/specs/2026-12-22-duas-and-main-screens
 | `mockup/*.dc.html` | Mockup source, for exact sizes and colours. Not app code |
 | `dua-content.json` | 9 needs, 21 topics, 34 duas, safety words |
 | `search-logic.js.txt` | The search and safety rules as tested in the mockup |
-| `search-phrases.json` | 2,849 phrases with the result each must give |
+| `search-phrases.json` | 2,876 phrases with the result each must give |
 
 Live mockup (private to Ahmed): https://claude.ai/artifact/JY1ZkdBqT8DJULuYA1eL9Y
 
@@ -263,8 +263,9 @@ These need people, not code. The feature can be built first, but must not ship w
 1. **Religious review** of the 34 duas, 21 groupings, the mood matching and the Istikhara page, including one bracketed
    word, "[that]", added to fix a typo in the source translation.
 2. **Safety review** of the trigger words and messages by someone with crisis-support experience.
-3. **Transliteration.** 32 of 34 duas have one (2026-12-23), each with its source in `duas.json`. Four carry a corrected
-   slip in the published text (21:87, 5:114, 113:1–5 and Bukhari 6363), which the reviewer should confirm. Still missing:
+3. **Transliteration.** 32 of 34 duas have one (2026-12-23), each with its source in `duas.json`. Seven carry
+   corrections to the published text (21:87, 5:114, 3:173, 2:286, 113:1–5, 43:13 and Bukhari 6363; see `FIX_TR` in
+   `verify-duas.mjs`). The reviewer should confirm those and read the rest for others. Still missing:
    Istikhara, whose published one follows a different wording, and Bukhari 5743. Never write them from memory.
 
    Five of the ten hadith ones are printed inside the hadith we already cite.
@@ -285,7 +286,7 @@ can be built and released first if the reviews take time, leaving out the Mood h
 Start from a new branch, not `feat/android-lantern-widget`.
 
 ## 8. How we know it works
-- All 2,849 phrases in `search-phrases.json` give their listed result, as a Jest test.
+- All 2,876 phrases in `search-phrases.json` give their listed result, as a Jest test.
 - A test types each crisis and unsafe phrase and confirms the helpline shows with no delay.
 - `verify-citations.mjs` reads only `quranData.ts` and `pathsService.ts` today. Extend it to `duaData.ts`, including the
   dua that cites two hadith (Bukhari 834 and 6326).

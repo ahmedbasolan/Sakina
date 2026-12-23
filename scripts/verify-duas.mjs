@@ -2,8 +2,8 @@
  * Compares every dua in src/data/duas.json with the source it cites.
  *
  *   node scripts/verify-duas.mjs                  compare; exit 0 when all match
- *   DUAS_INJECT=1 node scripts/verify-duas.mjs    damage four copies in memory;
- *                                                 exit 0 only if all four are caught
+ *   DUAS_INJECT=1 node scripts/verify-duas.mjs    damage copies in memory;
+ *                                                 exit 0 only if every fault is caught
  *   DUAS_FILL=1 node scripts/verify-duas.mjs      fetch missing Quran transliterations
  *                                                 (never overwrites one)
  *   DUAS_RELEASE=1 node scripts/verify-duas.mjs   also require every transliteration
@@ -27,7 +27,7 @@
  *     word by word. The ones "Printed in" the cited hadith are checked to be there,
  *     not to match the Arabic.
  *   - A mistake in the online Quran transliteration itself: that text is what ours
- *     is compared with. Three were found by hand, see FIX_TR.
+ *     is compared with. FIX_TR lists the ones found by hand; there may be more.
  *   - Anything in ALLOW_EN beyond the exact text written there.
  */
 import fs from 'node:fs';
@@ -62,26 +62,55 @@ const ALLOW_EN = {
 };
 
 /**
- * Faults in the online Quran transliteration, put right. Found on 2026-12-23 by
- * comparing its consonants with the Arabic for all 24 Quran duas, then by eye.
+ * Faults in the online Quran transliteration, put right as [published, ours].
+ * Found on 2026-12-23 by comparing its consonants with the Arabic for all 24 Quran
+ * duas, then by eye, then by a second reader. The religious reviewer confirms them.
  */
 const FIX_TR = {
   // 21:87 repeats a phrase that is in the ayah once.
-  yunus: {
-    source: "fazaanna al lan naqdira 'alaihi fanaanna al lan naqdira 'alaihi fanaadaa",
-    ours: "fazanna al lan naqdira 'alaihi fanaadaa",
-  },
+  yunus: [
+    [
+      "fazaanna al lan naqdira 'alaihi fanaanna al lan naqdira 'alaihi fanaadaa",
+      "fazanna al lan naqdira 'alaihi fanaadaa",
+    ],
+  ],
   // 5:114 drops the "kh" of akhirina.
-  isa: { source: 'wa aakirinaa', ours: 'wa aakhirinaa' },
-  // 113:5 splits one word in two.
-  falaq: { source: 'min shar ri haasidin', ours: 'min sharri haasidin' },
+  isa: [['wa aakirinaa', 'wa aakhirinaa']],
+  // 3:173 doubles an n and repeats "wa".
+  hasbi: [['eemaannanwa wa qaaloo', 'eemaananw wa qaaloo']],
+  // 2:286 loses the hamza of akhta'na, and shortens "la".
+  burden: [
+    ['akhtaanaa', "akhta'naa"],
+    ["la tu'aakhiznaa", "laa tu'aakhiznaa"],
+  ],
+  // 113:1-5: long vowels on the wrong syllable or missing, and one word split in two.
+  falaq: [
+    ["a'uzoo", "a'oozu"],
+    ['sharri ma khalaq', 'sharri maa khalaq'],
+    ['ghasiqin', 'ghaasiqin'],
+    ['min shar ri haasidin', 'min sharri haasidin'],
+  ],
+  // 43:13 shortens "lana".
+  ride: [['lana haaza', 'lanaa haaza']],
 };
 
 /** The published transliteration of a Quran dua, with any recorded fix applied. */
 function quranTransliteration(id, published) {
-  const fix = FIX_TR[id];
-  return fix ? published.replace(fix.source, fix.ours) : published;
+  return (FIX_TR[id] ?? []).reduce((text, [from, to]) => text.replace(from, to), published);
 }
+
+/**
+ * Bracketed notes of ours that this online copy lacks. The Quran ones are in the
+ * Sahih International text on quran.com (translation 20), read on 2026-12-23.
+ */
+const ALLOW_BRACKETS = {
+  spouses: ['i e example'],
+  yunus: ['i e jonah'],
+  hasbi: ['i e hypocrites'],
+  ease: ['i e relax'],
+  // Ours, in place of the online copy's typo. See ALLOW_EN.
+  istikhara: ['that'],
+};
 
 // ---------------------------------------------------------------- text
 
@@ -168,7 +197,7 @@ async function quranRange(source) {
     );
     if (ar.startsWith(basmala)) ar = ar.slice(basmala.length);
   }
-  return { ar, en: words(parts.en.join(' ')), tr: parts.tr.join(' ') };
+  return { ar, en: words(parts.en.join(' ')), tr: parts.tr.join(' '), rawEn: parts.en.join(' ') };
 }
 
 async function hadiths(source) {
@@ -192,9 +221,39 @@ async function hadiths(source) {
 
 // ---------------------------------------------------------------- checks
 
+/** Problems that need no source: empty text, or a transliteration from nowhere we know. */
+function shape(dua) {
+  const problems = [];
+  if (letters(dua.ar).length < 10) problems.push('arabic: is empty or too short to check');
+  if (words(dua.en).length < 10) problems.push('english: is empty or too short to check');
+  const { text, source } = dua.transliteration ?? {};
+  if (dua.transliteration) {
+    const cited = dua.source.split(' and ').map((part) => `Printed in ${part}`);
+    const known = dua.full
+      ? [TRANSLITERATION_SOURCE, `${TRANSLITERATION_SOURCE}, corrected`].includes(source)
+      : cited.includes(source) || /^Hisn al-Muslim \d+(, corrected)?$/.test(source ?? '');
+    if (!known) problems.push(`transliteration: "${source}" is not a source this check knows`);
+    const count = (value) => value.trim().split(/\s+/).length;
+    if (!text?.trim() || count(text) < count(dua.ar) / 2) {
+      problems.push('transliteration: is empty or far shorter than the Arabic');
+    }
+  }
+  return problems;
+}
+
+/** [Bracketed] additions in ours that the source does not have. */
+function strayBrackets(dua, published) {
+  const inside = (value) =>
+    (value.match(/\[[^\]]*\]/g) ?? []).map((part) => words(part.slice(1, -1)));
+  const theirs = inside(published);
+  return inside(`${dua.enPre} ${dua.en}`).filter(
+    (part) => !theirs.includes(part) && !(ALLOW_BRACKETS[dua.id] ?? []).includes(part),
+  );
+}
+
 /** Problems with one dua, each starting with the kind of check that failed. */
 async function check(dua, allowed, notes) {
-  const problems = [];
+  const problems = shape(dua);
   const english = (ours, matches, theirs) => {
     if (matches(ours)) return;
     const exact = allowed[dua.id];
@@ -209,6 +268,9 @@ async function check(dua, allowed, notes) {
     }
     const ours = words(`${dua.enPre} ${dua.en}`);
     english(ours, (text) => text === source.en, firstDifference(ours, source.en));
+    for (const part of strayBrackets(dua, source.rawEn)) {
+      problems.push(`english: "[${part}]" is not in the source`);
+    }
     if (
       dua.transliteration &&
       dua.transliteration.text !== quranTransliteration(dua.id, source.tr)
@@ -234,6 +296,9 @@ async function check(dua, allowed, notes) {
     (text) => cited.some((hadith) => ` ${words(hadith.en)} `.includes(` ${text} `)),
     `not found in ${dua.source}: "${ours.slice(0, 90)}…"`,
   );
+  for (const part of strayBrackets(dua, cited.map((hadith) => hadith.en).join(' '))) {
+    problems.push(`english: "[${part}]" is not in the source`);
+  }
   if (
     dua.transliteration?.source.startsWith('Printed in') &&
     !cited.some((hadith) => hadith.en.includes(dua.transliteration.text))
@@ -305,15 +370,82 @@ async function inject(duas) {
       ],
     },
   ];
+  const cited = hadith.find((dua) => dua.transliteration?.source.startsWith('Printed in'));
+  faults.push(
+    {
+      name: 'one hadith English word changed',
+      kind: 'english:',
+      at: [{ ...cited, en: cited.en.replace(/\w+(?=\W*$)/, 'altered') }],
+    },
+    {
+      name: 'a bracketed "[do not]" added',
+      kind: 'english:',
+      at: [{ ...quran[1], en: `[do not] ${quran[1].en}` }],
+    },
+    { name: 'hadith Arabic emptied', kind: 'arabic:', at: [{ ...cited, ar: '' }] },
+    {
+      name: 'a "Printed in" transliteration changed',
+      kind: 'transliteration:',
+      at: [
+        {
+          ...cited,
+          transliteration: { ...cited.transliteration, text: `${cited.transliteration.text}x` },
+        },
+      ],
+    },
+    {
+      name: 'a "Printed in" transliteration cut to one word',
+      kind: 'transliteration:',
+      at: [
+        {
+          ...cited,
+          transliteration: {
+            ...cited.transliteration,
+            text: cited.transliteration.text.split(' ')[0],
+          },
+        },
+      ],
+    },
+    {
+      name: 'a transliteration from memory',
+      kind: 'transliteration:',
+      at: [{ ...cited, transliteration: { ...cited.transliteration, source: 'memory' } }],
+    },
+  );
   let missed = 0;
+  const report = (caught, name) => {
+    if (!caught) missed++;
+    console.log(`${caught ? '✓ caught' : '✗ MISSED'}: ${name}`);
+  };
   for (const fault of faults) {
     const { failures } = await checkAll(fault.at);
-    const caught = fault.at.every((dua) =>
-      failures.some((failure) => failure.id === dua.id && failure.problem.startsWith(fault.kind)),
+    report(
+      fault.at.every((dua) =>
+        failures.some((failure) => failure.id === dua.id && failure.problem.startsWith(fault.kind)),
+      ),
+      fault.name,
     );
-    if (!caught) missed++;
-    console.log(`${caught ? '✓ caught' : '✗ MISSED'}: ${fault.name}`);
   }
+  const signed = { by: 'A Reviewer', date: '2026-12-23' };
+  const ready = duas.map((dua) => ({ ...dua, transliteration: { text: 'x', source: 'x' } }));
+  const blockers = (reviews, list = ready) => releaseBlockers({ reviews, duas: list }).length;
+  report(
+    blockers({ religious: 'pending', safety: signed }) === 1,
+    'release with a review marked "pending"',
+  );
+  report(
+    blockers({ religious: { by: '', date: '' }, safety: signed }) === 1,
+    'release with an unsigned review',
+  );
+  report(
+    blockers({ religious: signed, safety: signed }, [{ id: 'x', transliteration: null }]) === 1,
+    'release with a transliteration missing',
+  );
+  report(blockers({ religious: signed, safety: signed }, []) === 1, 'release with no duas');
+  report(
+    blockers({ religious: signed, safety: signed }) === 0,
+    'and a complete, signed set is allowed',
+  );
   return missed === 0 ? 0 : 1;
 }
 
@@ -323,9 +455,7 @@ async function fill(content, raw) {
     if (!dua.full || dua.transliteration) continue;
     dua.transliteration = {
       text: quranTransliteration(dua.id, (await quranRange(dua.source)).tr),
-      source: FIX_TR[dua.id]
-        ? `${TRANSLITERATION_SOURCE}, one slip corrected`
-        : TRANSLITERATION_SOURCE,
+      source: FIX_TR[dua.id] ? `${TRANSLITERATION_SOURCE}, corrected` : TRANSLITERATION_SOURCE,
     };
     filled++;
   }
@@ -333,6 +463,22 @@ async function fill(content, raw) {
   fs.writeFileSync(FILE, `${JSON.stringify(content, null, 2)}\n`.replace(/\n/g, newline));
   console.log(`✓ filled ${filled} Quran transliterations`);
   return 0;
+}
+
+/** What still stops a release. A review counts only with a name and a date. */
+function releaseBlockers({ reviews, duas }) {
+  const blockers = [];
+  for (const name of ['religious', 'safety']) {
+    const { by, date } = Object(reviews?.[name]);
+    const signed =
+      typeof by === 'string' && by.trim().length > 2 && /^\d{4}-\d{2}-\d{2}$/.test(date ?? '');
+    if (!signed) blockers.push(`the ${name} review is not recorded as { by, date }`);
+  }
+  if (duas.length === 0) blockers.push('there are no duas');
+  for (const dua of duas) {
+    if (!dua.transliteration) blockers.push(`${dua.id} has no transliteration`);
+  }
+  return blockers;
 }
 
 async function compare(content) {
@@ -343,23 +489,14 @@ async function compare(content) {
   const waiting = content.duas.filter((dua) => !dua.transliteration).map((dua) => dua.id);
   if (waiting.length > 0) console.log(`· no transliteration yet: ${waiting.join(', ')}`);
 
-  let blocked = 0;
-  if (RELEASE) {
-    for (const review of ['religious', 'safety']) {
-      if (content.reviews[review]) continue;
-      blocked++;
-      console.log(`✗ release: the ${review} review is not recorded`);
-    }
-    for (const id of waiting) {
-      blocked++;
-      console.log(`✗ release: ${id} has no transliteration`);
-    }
-  }
-  const ok = failures.length === 0 && blocked === 0;
+  const blockers = RELEASE ? releaseBlockers(content) : [];
+  for (const blocker of blockers) console.log(`✗ release: ${blocker}`);
+  if (content.duas.length === 0) failures.push({ id: 'all', problem: 'there are no duas' });
+  const ok = failures.length === 0 && blockers.length === 0;
   console.log(
     ok
       ? `✓ ${content.duas.length} duas match their sources`
-      : `✗ ${failures.length} source problems, ${blocked} release blockers`,
+      : `✗ ${failures.length} source problems, ${blockers.length} release blockers`,
   );
   return ok ? 0 : 1;
 }

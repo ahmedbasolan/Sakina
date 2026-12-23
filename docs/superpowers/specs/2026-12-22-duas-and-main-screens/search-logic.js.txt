@@ -1,3 +1,6 @@
+// Kept as the approved starting point. Since 2026-12-23 the live rules are in
+// src/utils/duaSearch.ts, which adds the fixes from the build review. Change them there.
+
 norm(q) { return q.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u0640'’‘`]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^a-z0-9\u0621-\u064a ]+/g, ' ').replace(/\b(do|did|does|is|are|was|would|could|should|have|has) not\b/g, '$1nt').replace(/\bdidnt want\b/g, 'dont want').replace(/\b(cannot|can not|cnt)\b/g, 'cant').replace(/\bwill not\b/g, 'wont').replace(/\b(dnt|no longer) want\b/g, 'dont want').replace(/\bi am\b/g, 'im').replace(/\bwanna\b/g, 'want to').replace(/\bhubby\b/g, 'husband').replace(/\bgonna\b/g, 'going to').replace(/\b(feeling|feels|felt)\b/g, 'feel').replace(/\bany more\b/g, 'anymore').replace(/ +/g, ' ').trim(); }
 stem(w) { const b = this.bare(w); if (!/^[\u0621-\u064a]/.test(b)) return b; const x = b.replace(/(تي|ته|تها|تنا|ه|ي)$/, ''); return x.length > 2 ? x : b; }
 bare(w) { if (/^(والد|والدي|والدين|والده|والدتي)$/.test(w)) return w; return /^[\u0621-\u064a]/.test(w) && w.length > 4 ? w.replace(/^(وال|بال|لل|ال)/, '') : w; }
