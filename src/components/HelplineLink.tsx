@@ -7,7 +7,7 @@ import { PressScale } from './PressScale';
 const MIN_TOUCH = 44;
 
 /** One tap from a person. If it cannot open, the address shows instead. */
-export function HelplineLink() {
+export function HelplineLink({ centred = false }: { centred?: boolean }) {
   const [failed, setFailed] = useState(false);
   const callForHelp = () => {
     setFailed(false);
@@ -18,7 +18,7 @@ export function HelplineLink() {
     <>
       <PressScale
         onPress={callForHelp}
-        style={styles.link}
+        style={[styles.link, centred && styles.centred]}
         accessibilityRole="link"
         accessibilityLabel="Talk to someone now"
         accessibilityHint="Opens findahelpline.com, free and confidential"
@@ -37,5 +37,6 @@ export function HelplineLink() {
 const styles = StyleSheet.create({
   body: { fontSize: Typography.sizes.body, lineHeight: 24, color: Colors.text.secondary },
   link: { minHeight: MIN_TOUCH, justifyContent: 'center', alignSelf: 'flex-start' },
+  centred: { alignSelf: 'center' },
   linkText: { fontSize: Typography.sizes.body, fontWeight: '600', color: Colors.accent.primary },
 });

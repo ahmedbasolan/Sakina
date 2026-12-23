@@ -70,6 +70,8 @@ export const PathDetailScreen: React.FC = () => {
   const openedTodayRef = useRef(false);
   const openDayRef = useRef<((step: PathStep) => Promise<void>) | null>(null);
   useEffect(() => {
+    // The Hope journey stops here, where talking to a person comes first.
+    if (pathId === HOPE_PATH_ID) return;
     if (!openTodayRequested || openedTodayRef.current || !path || !userProgress || !openDayRef.current) return;
     const today = path.dailySteps.find((s) => s.day === Math.min(userProgress.currentDay, path.duration));
     if (!today) return;
@@ -238,7 +240,7 @@ export const PathDetailScreen: React.FC = () => {
               </Text>
             </PressScale>
           )}
-          {isHope && <HelplineLink />}
+          {isHope && <HelplineLink centred />}
         </View>
 
         {finished ? (

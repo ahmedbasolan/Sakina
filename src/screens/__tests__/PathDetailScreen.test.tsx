@@ -9,7 +9,7 @@ import { STATIC_SPIRITUAL_PATHS } from '../../data/staticPaths';
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
-const mockParams: { pathId: string } = { pathId: '' };
+const mockParams: { pathId: string; openToday?: boolean } = { pathId: '' };
 let mockSaved: unknown;
 let mockLeader: string | null = null;
 let mockFocus: (() => void)[] = [];
@@ -103,6 +103,7 @@ const HOPE = 'path_hope_after_crisis';
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams.openToday = undefined;
   mockFocus = [];
   mockLeader = null;
   mockGuidance.mockResolvedValue({ id: 'experience' });
@@ -113,6 +114,7 @@ it('leads with the journey, its progress and the next lesson', async () => {
   view.getByText('Marriage Seeker');
   view.getByText('1 of 14 days done');
   const next = path(MARRIAGE).dailySteps[1];
+  view.getByRole('button', { name: `Day 2, next, ${path(MARRIAGE).dailySteps[1].title}` });
   view.getByText('Day 2');
   view.getByText(next.focus!);
   expect(view.queryByText(path(MARRIAGE).dailySteps[2].focus!)).toBeNull();
@@ -210,4 +212,21 @@ it('shows new progress on coming back from a lesson', async () => {
   mockSaved = progress(2);
   await act(async () => mockFocus.at(-1)!());
   view.getByText('2 of 14 days done');
+});
+
+describe('opened from the widget', () => {
+  beforeEach(() => {
+    mockParams.openToday = true;
+  });
+
+  it("goes straight to today's lesson", async () => {
+    await open(MARRIAGE, progress(1));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('PathStep', expect.anything()));
+  });
+
+  it('stops on the Hope page, where a person comes first', async () => {
+    const view = await open(HOPE, progress(1));
+    view.getByRole('link', { name: 'Talk to someone now' });
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
 });

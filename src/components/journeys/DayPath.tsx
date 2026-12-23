@@ -45,7 +45,7 @@ export function DayPath({
     const done = showProgress && completedDays.includes(step.day);
     const current = !finished && step.day === currentDay && !done;
     const waiting = !finished && step.day > currentDay;
-    const state = done ? ', done' : waiting ? ', not open yet' : '';
+    const state = done ? ', done' : waiting ? ', not open yet' : current && showProgress ? ', next' : '';
     const fill = done ? tones.litBottom : current ? tones.box : Colors.background.secondary;
     const stroke = current ? Colors.accent.light : done ? tones.accent : Colors.text.steel;
     const line = done ? tones.accent : tones.border;

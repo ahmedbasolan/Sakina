@@ -6,6 +6,8 @@ import { UserPathProgress, Content } from '../types';
 import { PathsService } from '../services/pathsService';
 import ImmersiveBackground, { VERSE_SCREEN_PHOTO_OPACITY } from '../components/ImmersiveBackground';
 import PathTopBar from '../components/PathTopBar';
+import { completeDay } from '../utils/completeDay';
+import { HOPE_PATH_ID } from '../utils/journeyShelf';
 import LayerContainer from '../components/LayerContainer';
 import LayerPager from '../components/LayerPager';
 import HadithLayer from '../components/HadithLayer';
@@ -71,17 +73,7 @@ export const PathStepScreen: React.FC = () => {
    */
   const completeAndAdvance = async (toNext: boolean) => {
     const day = step.day;
-    const updatedProgress: UserPathProgress = {
-      ...userProgress,
-      completedDays: userProgress.completedDays.includes(day)
-        ? userProgress.completedDays
-        : [...userProgress.completedDays, day],
-      // Never move backward: revisiting/finishing an earlier day must not roll
-      // the user's current position back and re-lock days they'd already reached.
-      currentDay: Math.max(userProgress.currentDay, day + 1),
-      isCompleted: day >= path.duration,
-      completedAt: day >= path.duration ? Date.now() : undefined,
-    };
+    const updatedProgress = completeDay(userProgress, day, path.duration, Date.now());
     await pathsService.saveProgress(updatedProgress);
     // The Home Screen widget moves on from today's Journey day. Fire-and-forget.
     void WidgetService.getInstance().onJourneyDayCompleted(path.id);
@@ -530,6 +522,7 @@ export const PathStepScreen: React.FC = () => {
         completedDays={userProgress.completedDays.length}
         accentColor={accentColor}
         phaseLabel={phaseLabel}
+        title={path.id === HOPE_PATH_ID ? path.title : undefined}
         onBack={onBack}
       />
 

@@ -43,6 +43,7 @@ import { PathsService } from '../services/pathsService';
 import { HapticsService } from '../services/hapticsService';
 import { PathProgress } from './PathProgress';
 import Icon, { IconName } from './Icon';
+import { HOPE_PATH_ID } from '../utils/journeyShelf';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -226,7 +227,9 @@ export default function PathCompletionCelebration({
   // so we don't add a second +1 and skip a day.
   const nextStep = pathsService.getCurrentStep(path.id, userProgress);
   const isJourneyComplete = !nextStep;
-  const consistencyMessage = getConsistencyMessage(step, path, nextStep);
+  // Someone in this journey is never counted or hurried.
+  const isHope = path.id === HOPE_PATH_ID;
+  const consistencyMessage = isHope ? '' : getConsistencyMessage(step, path, nextStep);
 
   const confettiPieces = useMemo(
     () => (isJourneyComplete ? generateConfetti(36, accentColor) : []),
@@ -370,7 +373,7 @@ export default function PathCompletionCelebration({
               <View style={styles.ack}>
                 <View style={[styles.ackRule, { backgroundColor: accentColor }]} />
                 <Text style={[styles.ackLabel, { color: accentColor }]}>
-                  {isJourneyComplete ? 'JOURNEY COMPLETE' : `DAY ${step.day} COMPLETE`}
+                  {isJourneyComplete ? 'JOURNEY COMPLETE' : isHope ? 'DONE FOR TODAY' : `DAY ${step.day} COMPLETE`}
                 </Text>
               </View>
 
@@ -436,16 +439,18 @@ export default function PathCompletionCelebration({
               )}
 
               {/* ── Progress, stated once ───────────────────────────── */}
-              <View style={styles.progressSection}>
-                <PathProgress
-                  path={path}
-                  completedDays={userProgress.completedDays}
-                  accentColor={accentColor}
-                />
-                <Text style={styles.progressDays}>
-                  {userProgress.completedDays.length} of {path.duration} days
-                </Text>
-              </View>
+              {!isHope && (
+                <View style={styles.progressSection}>
+                  <PathProgress
+                    path={path}
+                    completedDays={userProgress.completedDays}
+                    accentColor={accentColor}
+                  />
+                  <Text style={styles.progressDays}>
+                    {userProgress.completedDays.length} of {path.duration} days
+                  </Text>
+                </View>
+              )}
 
               {/* ── Tomorrow ─────────────────────────────────────────────
                   Same open loop as the old "UP NEXT", but named as tomorrow so
@@ -453,7 +458,7 @@ export default function PathCompletionCelebration({
               {nextStep && (
                 <View style={[styles.tomorrowCard, { borderColor: `${accentColor}26` }]}>
                   <Text style={[styles.tomorrowLabel, { color: `${accentColor}D0` }]}>
-                    TOMORROW · DAY {nextStep.day}
+                    {isHope ? 'WHEN YOU ARE READY' : `TOMORROW · DAY ${nextStep.day}`}
                   </Text>
                   <Text style={styles.tomorrowTitle}>{nextStep.title}</Text>
                   <Text style={styles.tomorrowFocus}>{nextStep.focus}</Text>
@@ -468,8 +473,9 @@ export default function PathCompletionCelebration({
                 <View style={[styles.completeCard, { borderColor: `${accentColor}40` }]}>
                   <MaterialCommunityIcons name="star-four-points" size={28} color={accentColor} />
                   <Text style={styles.completeText}>
-                    You have completed all {path.duration} days of {path.title}. May Allah accept
-                    your efforts and grant you its fruits.
+                    {isHope
+                      ? 'You have reached the end of this journey. All of it stays open to you.'
+                      : `You have completed all ${path.duration} days of ${path.title}. May Allah accept your efforts and grant you its fruits.`}
                   </Text>
                   {onSupport && (
                     <TouchableOpacity
@@ -514,9 +520,9 @@ export default function PathCompletionCelebration({
                     onPress={handleContinue}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityLabel={`Continue to day ${nextStep.day} now`}
+                    accessibilityLabel={isHope ? 'Continue now' : `Continue to day ${nextStep.day} now`}
                   >
-                    <Text style={styles.ghostButtonText}>Continue to Day {nextStep.day}</Text>
+                    <Text style={styles.ghostButtonText}>{isHope ? 'Continue now' : `Continue to Day ${nextStep.day}`}</Text>
                     <MaterialCommunityIcons
                       name="arrow-right"
                       size={15}

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
-import { Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { archPath } from '../../../utils/archPath';
 import { ArchFrame } from '../ArchFrame';
 
@@ -34,4 +34,25 @@ it('as open sky has no solid fill, so the night shows through', () => {
   const json = JSON.stringify(view.toJSON());
   expect(json).toContain('archSky');
   expect(json).not.toContain('nightfall');
+});
+
+it('draws only the top of a very tall sky arch, and carries its sides down with borders', () => {
+  // Android gives each Svg a bitmap its own size, and refuses one that is too big.
+  const view = render(
+    <ArchFrame sky>
+      <Text>a very long verse</Text>
+    </ArchFrame>,
+  );
+  const layout = (height: number) =>
+    fireEvent(view.getByTestId('arch-frame'), 'layout', { nativeEvent: { layout: { width: 360, height } } });
+  const drawn = () => view.UNSAFE_getByType(Svg).props.height;
+  const sides = () => view.queryByTestId('arch-sides', { includeHiddenElements: true });
+
+  layout(400);
+  expect(drawn()).toBe(400);
+  expect(sides()).toBeNull();
+
+  layout(6000);
+  expect(drawn()).toBeLessThanOrEqual(640);
+  expect(StyleSheet.flatten(sides()!.props.style).top).toBe(drawn());
 });

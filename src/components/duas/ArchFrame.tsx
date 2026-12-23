@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { Animated, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import { useFadeOnChange } from '../../hooks/useFadeOnChange';
-import { Colors, NeedArch } from '../../theme/DesignSystem';
+import { Colors, NeedArch, Spacing } from '../../theme/DesignSystem';
 import { archPath, archTip } from '../../utils/archPath';
 
 const LIGHT_MS = 300;
+/** Android draws each Svg into a bitmap its own size and crashes on a huge one. */
+const MAX_DRAWN = 640;
 
 interface ArchFrameProps {
   /** Stained-glass colour. Without one, the arch is night blue. */
@@ -21,7 +23,14 @@ interface ArchFrameProps {
 }
 
 /** A pointed arch that grows with whatever is inside it. */
-export function ArchFrame({ glass, lit = false, sky = false, page = false, style, children }: ArchFrameProps) {
+export function ArchFrame({
+  glass,
+  lit = false,
+  sky = false,
+  page = false,
+  style,
+  children,
+}: ArchFrameProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = ({ nativeEvent }: LayoutChangeEvent) => {
     const { width, height } = nativeEvent.layout;
@@ -80,17 +89,25 @@ interface ArchLightProps {
 }
 
 function OpenSky({ d, width, height }: ArchLightProps) {
+  const drawn = Math.min(height, MAX_DRAWN);
+  const tall = height > drawn;
+  // Past the cut, so a tall arch's base line falls outside the drawing.
+  const outline = tall ? archPath(width, drawn + Spacing.sm) : d;
+
   return (
-    <Svg width={width} height={height}>
-      <Defs>
-        <RadialGradient id="archSky" cx="50%" cy="6%" r="75%">
-          <Stop offset="0" stopColor={Colors.accent.light} stopOpacity={0.4} />
-          <Stop offset="0.5" stopColor={Colors.accent.primary} stopOpacity={0.09} />
-          <Stop offset="1" stopColor={Colors.accent.primary} stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      <Path d={d} fill="url(#archSky)" stroke={NeedArch.frame} strokeWidth={1.4} />
-    </Svg>
+    <>
+      <Svg width={width} height={drawn}>
+        <Defs>
+          <RadialGradient id="archSky" cx="50%" cy="6%" r="75%">
+            <Stop offset="0" stopColor={Colors.accent.light} stopOpacity={0.4} />
+            <Stop offset="0.5" stopColor={Colors.accent.primary} stopOpacity={0.09} />
+            <Stop offset="1" stopColor={Colors.accent.primary} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Path d={outline} fill="url(#archSky)" stroke={NeedArch.frame} strokeWidth={1.4} />
+      </Svg>
+      {tall && <View testID="arch-sides" style={[styles.sides, { top: drawn }]} />}
+    </>
   );
 }
 
@@ -108,3 +125,16 @@ function LitPage({ d, width, height }: ArchLightProps) {
     </Svg>
   );
 }
+
+const styles = StyleSheet.create({
+  // The open sky's straight sides and base, below what is drawn.
+  sides: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderWidth: 1.4,
+    borderTopWidth: 0,
+    borderColor: NeedArch.frame,
+  },
+});

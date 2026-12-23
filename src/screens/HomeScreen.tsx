@@ -35,6 +35,7 @@ import {
   StreakMilestoneBanner,
   MoodCheckInModal,
 } from '../components/home';
+import { HOPE_PATH_ID } from '../utils/journeyShelf';
 import { useHomeData } from '../hooks/useHomeData';
 import MoodCheckinPromptService, { CheckInWindow, getCurrentCheckInWindow } from '../services/moodCheckinPromptService';
 
@@ -567,19 +568,23 @@ export default function HomeScreen({ navigation, route }: { navigation: any; rou
                     <Ionicons name="chevron-forward" size={16} color={Colors.text.steel} style={{ marginTop: 2 }} />
                   </View>
 
-                  <View style={styles.progressBarTrack}>
-                    <LinearGradient
-                      colors={[activePath.color, `${activePath.color}CC`]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={[styles.progressBarFill, { width: `${Math.max(0, Math.min(100, progressPct))}%` }]}
-                    />
-                  </View>
+                  {activePath.pathId !== HOPE_PATH_ID && (
+                    <>
+                      <View style={styles.progressBarTrack}>
+                        <LinearGradient
+                          colors={[activePath.color, `${activePath.color}CC`]}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={[styles.progressBarFill, { width: `${Math.max(0, Math.min(100, progressPct))}%` }]}
+                        />
+                      </View>
 
-                  <View style={styles.journeyFooter}>
-                    <Text style={styles.journeyDayText}>Day {activePath.currentDay} of {activePath.totalDays}</Text>
-                    <Text style={[styles.journeyPctText, { color: activePath.color }]}>{progressPct}% COMPLETE</Text>
-                  </View>
+                      <View style={styles.journeyFooter}>
+                        <Text style={styles.journeyDayText}>Day {activePath.currentDay} of {activePath.totalDays}</Text>
+                        <Text style={[styles.journeyPctText, { color: activePath.color }]}>{progressPct}% COMPLETE</Text>
+                      </View>
+                    </>
+                  )}
                 </LinearGradient>
                 </View>
               </TouchableOpacity>
