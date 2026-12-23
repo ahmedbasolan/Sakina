@@ -277,11 +277,14 @@ ruling itself.
 ## 7. Build order
 
 Part 2 needs part 1, and part 3 needs part 2. Parts 1 to 3 wait for the reviews in section 6. **Part 4 does not**, so it
-can be built and released first if the reviews take time, leaving out the Mood history dua card until part 2 ships.
+can be built and released first if the reviews take time, leaving out the Mood history dua card, which moves to part 3.
 1. **Content and search:** data file, search function, safety rules, tests, source checks.
 2. **Dua screens:** Duas tab, dua page, My duas, saving.
-3. **Home, and the dua page after a mood check-in.**
+3. **Home, the dua page after a mood check-in,** and the Mood history dua card.
 4. **Journeys, Mood history, Journal, Library's Saved tab,** and the privacy wording.
+
+Until section 6 is done, `DUAS_ENABLED` (`src/constants/features.ts`) hides the Duas tab in store builds. It is on in
+development and in the preview build only. Part 3's cards must check it too.
 
 Start from a new branch, not `feat/android-lantern-widget`.
 
