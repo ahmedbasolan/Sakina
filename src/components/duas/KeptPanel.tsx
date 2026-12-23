@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, AppState, StyleSheet, Text, TextInput, View } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFadeOnChange } from '../../hooks/useFadeOnChange';
 import { HapticsService } from '../../services/hapticsService';
@@ -38,6 +39,7 @@ export function KeptPanel({ duaId, topicId }: KeptPanelProps) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const busy = useRef(false);
   const mounted = useRef(true);
+  const navigation = useContext(NavigationContext);
   const light = useFadeOnChange(justKept ? 'kept' : '', STAR_MS);
 
   const stopTimer = () => {
@@ -88,6 +90,10 @@ export function KeptPanel({ duaId, topicId }: KeptPanelProps) {
     };
   }, [load, saveNote]);
 
+  // The page stays mounted while it slides away, so by the time it unmounts
+  // My duas has already read the old note. This runs before the page changes.
+  useEffect(() => navigation?.addListener('beforeRemove', saveNote), [navigation, saveNote]);
+
   /** Shows a change at once, saves it, and puts it back if that fails. */
   const change = async (show: () => void, save: () => Promise<void>, undo: () => void) => {
     if (busy.current) return;
@@ -111,9 +117,15 @@ export function KeptPanel({ duaId, topicId }: KeptPanelProps) {
       () => {
         setKept(true);
         setJustKept(true);
+        setNoteFailed(false);
         HapticsService.impactAsync('LIGHT');
       },
-      () => keepDua(duaId, topicId),
+      async () => {
+        await keepDua(duaId, topicId);
+        // Words typed while an earlier try was failing have no row to be in yet.
+        draft.current.waiting = draft.current.text !== '';
+        saveNote();
+      },
       () => {
         setKept(false);
         setJustKept(false);

@@ -103,7 +103,12 @@ function DuaPage({ topic, duaId, onBack }: DuaPageProps) {
 
         <DuaWindows duas={duas} open={open} onOpen={openWindow} />
 
-        <Animated.View testID="dua-words" style={[styles.words, { opacity }]}>
+        {/* A key per dua: a fade stopped halfway must not leave the next text faint. */}
+        <Animated.View
+          key={`words-${dua.id}`}
+          testID="dua-words"
+          style={[styles.words, { opacity }]}
+        >
           <Text style={styles.fits}>{topic.set[open].why}</Text>
           {dua.steps && <Steps steps={dua.steps} />}
           <ArchFrame style={styles.arch}>
@@ -111,7 +116,7 @@ function DuaPage({ topic, duaId, onBack }: DuaPageProps) {
           </ArchFrame>
         </Animated.View>
 
-        <KeptPanel key={dua.id} duaId={dua.id} topicId={topic.id} />
+        <KeptPanel key={`kept-${dua.id}`} duaId={dua.id} topicId={topic.id} />
 
         <PressScale
           onPress={() => openWindow(next)}
@@ -124,7 +129,7 @@ function DuaPage({ topic, duaId, onBack }: DuaPageProps) {
         <Text style={styles.h1} accessibilityRole="header">
           The story behind it
         </Text>
-        <Animated.View style={[styles.words, { opacity }]}>
+        <Animated.View key={`story-${dua.id}`} style={[styles.words, { opacity }]}>
           <Story dua={dua} />
         </Animated.View>
         <Text style={styles.footnote}>

@@ -4,8 +4,9 @@ import { useReduceMotion } from './useReduceMotion';
 
 /**
  * Opacity for content that fades in whenever `key` changes, though not on first
- * show unless `from` names what was there before. Once settled it is the plain number 1, so nothing can be left faint by
- * an interrupted animation.
+ * show unless `from` names what was there before. Once settled it is the plain
+ * number 1. Give the faded view a React `key` too: a native fade stopped halfway
+ * can leave its view faint, and only a fresh view is sure to clear that.
  */
 export function useFadeOnChange(
   key: string,

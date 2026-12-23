@@ -52,6 +52,14 @@ describe('keptDuasRepository', () => {
     mockDb.close();
   });
 
+  it('refuses a note for a dua that is not kept, and never repeats the note', async () => {
+    const log = jest.spyOn(errorLoggingService, 'logServiceError').mockImplementation(() => {});
+    const error = await setDuaNote('musa', 'my secret').catch((e: Error) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error) + JSON.stringify(log.mock.calls)).not.toContain('secret');
+    log.mockRestore();
+  });
+
   it('returns kept duas newest first', async () => {
     await keepDua('musa', 'work');
     now.mockReturnValue(2000);

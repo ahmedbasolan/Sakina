@@ -15,11 +15,11 @@ export function CareCard({ kind }: { kind: CareKind }) {
   }, [title]);
 
   return (
+    // The link comes before the message, so a small phone's keyboard cannot cover it.
     <View style={styles.card}>
       <Text style={styles.title} accessibilityRole="header">
         {title}
       </Text>
-      <Text style={styles.body}>{body}</Text>
       <Pressable
         onPress={open}
         style={styles.button}
@@ -28,6 +28,7 @@ export function CareCard({ kind }: { kind: CareKind }) {
       >
         <Text style={styles.buttonText}>Find someone to talk to</Text>
       </Pressable>
+      <Text style={styles.body}>{body}</Text>
       {failed && (
         <Text style={styles.body} accessibilityLiveRegion="polite" selectable>
           Your browser didn’t open. Go to {HELPLINE_ADDRESS}

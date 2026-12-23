@@ -185,7 +185,7 @@ describe('search', () => {
     expect(s.getByPlaceholderText(BOX).props.value).toHaveLength(500);
   });
 
-  it('opens the helpline on the first tap, and lifts the box above the keyboard', () => {
+  it('lets a first tap through the keyboard, and scrolls to the box on focus', () => {
     const s = open();
     const scroll = s.UNSAFE_getByType(ScrollView);
     expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');

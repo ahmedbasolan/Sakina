@@ -32,6 +32,18 @@ describe('helpline pieces', () => {
     expect(open).toHaveBeenCalledWith(HELPLINE_URL);
   });
 
+  // On a small phone the keyboard covers whatever sits below the message.
+  it.each(KINDS)('puts the %s link straight after the title, before the message', (kind) => {
+    const tree = JSON.stringify(render(<CareCard kind={kind} />).toJSON());
+    const at = [
+      CARE_MESSAGES[kind].title,
+      'Find someone to talk to"]',
+      CARE_MESSAGES[kind].body,
+    ].map((text) => tree.indexOf(text.endsWith(']') ? text : JSON.stringify(text).slice(1, -1)));
+    expect(Math.min(...at)).toBeGreaterThanOrEqual(0);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
   it('says the new title when the kind changes', () => {
     const { rerender } = render(<CareCard kind="heavy" />);
     rerender(<CareCard kind="crisis" />);

@@ -55,10 +55,15 @@ export async function removeKeptDua(duaId: string): Promise<void> {
   await run('removeKeptDua', (db) => db.runAsync('DELETE FROM kept_duas WHERE duaId = ?', [duaId]));
 }
 
+/** Fails if the dua is not kept: with no row, the note would vanish quietly. */
 export async function setDuaNote(duaId: string, note: string): Promise<void> {
-  await run('setDuaNote', (db) =>
-    db.runAsync('UPDATE kept_duas SET note = ? WHERE duaId = ?', [note, duaId]),
-  );
+  await run('setDuaNote', async (db) => {
+    const { changes } = await db.runAsync('UPDATE kept_duas SET note = ? WHERE duaId = ?', [
+      note,
+      duaId,
+    ]);
+    if (changes === 0) throw new Error('not kept');
+  });
 }
 
 export async function setDuaAnswered(duaId: string, answered: boolean): Promise<void> {
