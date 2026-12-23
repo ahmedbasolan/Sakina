@@ -21,7 +21,7 @@ interface ProgressArchProps {
 
 /** A small arch that fills with its journey's colour. The row says it in words. */
 export function ProgressArch({ done, total, icon, color }: ProgressArchProps) {
-  // Ids are shared by every Svg on Android, so two arches must not reuse one.
+  // A list shows many of these at once: ids of their own rule out a mix-up.
   const id = useId().replace(/\W/g, '');
   const tones = journeyTones(color);
   const finished = clampDone(total, done);
