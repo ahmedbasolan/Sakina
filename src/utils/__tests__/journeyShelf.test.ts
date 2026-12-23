@@ -30,6 +30,7 @@ describe('splitShelf', () => {
 });
 
 it('words progress plainly', () => {
+  expect(journeyProgressLine(0, 7, false)).toBe('Not begun yet');
   expect(journeyProgressLine(4, 7, false)).toBe('4 of 7 days done');
   expect(journeyProgressLine(14, 14, false)).toBe('All 14 days done. Ready to finish');
   expect(journeyProgressLine(7, 7, true)).toBe('All 7 days done');

@@ -6,6 +6,7 @@ import { getPathVisual } from '../../constants/pathVisuals';
 import { SpiritualPath, UserPathProgress } from '../../types';
 import { journeyProgressLine } from '../../utils/journeyShelf';
 import { PressScale } from '../PressScale';
+import { ProgressArch, PROGRESS_ARCH_WIDTH } from './ProgressArch';
 
 interface JourneyRowProps {
   path: Pick<SpiritualPath, 'id' | 'title' | 'theme' | 'target' | 'duration'>;
@@ -37,11 +38,18 @@ export function JourneyRow({ path, isLocked, statusLabel, proLocked, userProgres
       accessibilityLabel={`${path.title}, ${status}`}
       accessibilityState={{ disabled: isLocked && !proLocked }}
     >
-      <MaterialCommunityIcons
-        name={isLocked ? 'lock-outline' : visual.icon}
-        size={26}
-        color={isLocked ? Colors.text.steel : visual.color}
-      />
+      {isLocked ? (
+        <View style={styles.lock}>
+          <MaterialCommunityIcons name="lock-outline" size={26} color={Colors.text.steel} />
+        </View>
+      ) : (
+        <ProgressArch
+          done={userProgress?.completedDays.length ?? 0}
+          total={path.duration}
+          icon={visual.icon}
+          color={visual.color}
+        />
+      )}
       <View style={styles.text}>
         <Text style={[styles.title, isLocked && styles.titleLocked]}>{path.title}</Text>
         <Text style={styles.line}>{line}</Text>
@@ -64,8 +72,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.lg,
-    paddingVertical: Spacing.lg,
+    paddingVertical: Spacing.md,
   },
+  lock: { width: PROGRESS_ARCH_WIDTH, alignItems: 'center' }, // titles line up with the open rows
   text: { flex: 1, gap: Spacing.xs },
   title: {
     fontSize: Typography.sizes.h2,

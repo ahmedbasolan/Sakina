@@ -7,7 +7,8 @@ import { archPath } from '../../utils/archPath';
 import { clampDone } from '../../utils/journeyCorridor';
 import { journeyTones } from '../../utils/journeyTones';
 
-const WIDTH = 46;
+export const PROGRESS_ARCH_WIDTH = 46;
+const WIDTH = PROGRESS_ARCH_WIDTH;
 const HEIGHT = 56;
 const SHAPE = archPath(WIDTH, HEIGHT);
 
