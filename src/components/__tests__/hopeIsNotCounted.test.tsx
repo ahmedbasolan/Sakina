@@ -20,6 +20,7 @@ jest.mock('@expo/vector-icons', () => ({
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+jest.mock('../../config/supabaseClient', () => ({ supabase: {} }));
 jest.mock('../../services/errorLoggingService', () => ({ logServiceError: jest.fn() }));
 jest.mock('../../services/hapticsService', () => ({
   HapticsService: { impactAsync: jest.fn(), notificationAsync: jest.fn() },
