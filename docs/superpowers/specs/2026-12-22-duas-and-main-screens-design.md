@@ -8,9 +8,9 @@ Reference files, all in `docs/superpowers/specs/2026-12-22-duas-and-main-screens
 |---|---|
 | `mockup/main-screens.png`, `mockup/hard-cases.png` | Pictures of the approved screens |
 | `mockup/*.dc.html` | Mockup source, for exact sizes and colours. Not app code |
-| `dua-content.json` | 9 needs, 20 topics, 34 duas, safety words |
+| `dua-content.json` | 9 needs, 21 topics, 34 duas, safety words |
 | `search-logic.js.txt` | The search and safety rules as tested in the mockup |
-| `search-phrases.json` | 73 phrases with the result each must give |
+| `search-phrases.json` | 2,849 phrases with the result each must give |
 
 Live mockup (private to Ahmed): https://claude.ai/artifact/JY1ZkdBqT8DJULuYA1eL9Y
 
@@ -86,6 +86,26 @@ Library's header ("YOUR LIBRARY", "Sacred Words") and three tabs: Saved, Surahs,
 2. A search box: "Say it your way: a job, debt relief…"
 3. If any dua is kept: the last one kept, and "My duas (n)".
 4. Nine arched windows: Provision, Direction, Marriage, Family, Forgiveness, Ease, Strength, Protection, Gratitude.
+   They look like stained glass lit by the lantern (`mockup/need-arches.png`). Frames `#A88A35` and icons
+   `Colors.accent.light` are gold on all nine, so gold stays the accent. Only the glass has its own colour, full at
+   the tip and fading to `Colors.background.secondary` (0 at 15% of the height, 0.72 at the base). Names are
+   `Colors.text.primary`, the line below is `#C9D2DA`.
+
+   | Need | Glass |
+   |---|---|
+   | Provision | `#11563F` |
+   | Direction | `#0D525F` |
+   | Marriage | `#6A2F48` |
+   | Family | `#6B3D22` |
+   | Forgiveness | `#264E7E` |
+   | Ease | `#4A3880` |
+   | Strength | `#474F22` |
+   | Protection | `#2B3A7C` |
+   | Gratitude | `#654A12` |
+
+   **Approved exception** (Ahmed, 2026-12-22) to the rule against new colours in `CLAUDE.md`, for these nine arches
+   only. The values go in `DesignSystem.ts` as `NeedGlass`, not inline. They are not mood colours and must not be
+   used as such. The name and icon always identify the need, never the colour alone.
 
 A need with one topic opens it directly. A need with several lists them first.
 
@@ -97,10 +117,17 @@ A need with one topic opens it directly. A need with several lists them first.
 | Kind | Example | Shown first | Then |
 |---|---|---|---|
 | Crisis | "I want to die" | "Please don't carry this alone", helpline | Worry only |
-| Unsafe | "my husband hits me" | "Your safety comes first", helpline | Never Marriage, Children or Parents. Protection if nothing else fits |
-| Heavy | "hopeless" | "That sounds heavy", helpline | Matching topics, or Worry |
+| Unsafe | "my husband hits me" | "Your safety comes first", helpline | Never Marriage, When marriage is hard, Children, Parents, Forgiveness, Anger, Grief or Gratitude. Protection always comes first |
+| Heavy | "hopeless" | "That sounds heavy", helpline | Matching topics, or Worry. Never Marriage, Children, Parents or Gratitude |
 
 - If kinds overlap, crisis wins.
+- **No word list catches everyone.** On 110 indirect danger phrases not used for tuning, the card appeared for only 70.
+  So every search without a card, the no-match message included, opens with a visible row above the results:
+  "Carrying something heavy? Talk to someone, free and in confidence." It is a full-width link at least 48 high.
+- **If nothing matches and the text is about the person and sounds troubled, show the Heavy card** (`unsure`). Decide this
+  only after the 450 ms pause, so the card does not flash while someone is typing.
+- The search box takes at most 500 characters. Very long text took over a second to search on a computer.
+- Everyday words are never treated as typos ("think" is not "thank"). The list is in `search-logic.js.txt`.
 - The helpline is `https://findahelpline.com`, already used by `CrisisResourceLine.tsx`. Share one constant.
 - Tell the screen reader when results or a helpline card appear.
 - The helpline link needs internet. The card's text must still help offline: it already says to call the local
@@ -233,11 +260,17 @@ Core `Animated` only, using existing tokens.
 ## 6. Before release
 
 These need people, not code. The feature can be built first, but must not ship without them:
-1. **Religious review** of the 34 duas, 20 groupings, the mood matching and the Istikhara page, including one bracketed
+1. **Religious review** of the 34 duas, 21 groupings, the mood matching and the Istikhara page, including one bracketed
    word, "[that]", added to fix a typo in the source translation.
 2. **Safety review** of the trigger words and messages by someone with crisis-support experience.
 3. **Transliteration.** The mockup has none, so someone who cannot read Arabic cannot say the dua. Fetch the Quran ones
    from the source `verify-transliteration.mjs` uses. Hadith ones need a checked source. Never write them from memory.
+
+   Five of the ten hadith ones are printed inside the hadith we already cite.
+
+**For the religious reviewer to decide:** 14:41 and 17:24 are offered under Parents. Some people's parents are not
+Muslim, and 9:113 concerns asking forgiveness for polytheists. The page may need a note. Sakina must not write that
+ruling itself.
 
 ## 7. Build order
 
@@ -251,7 +284,7 @@ can be built and released first if the reviews take time, leaving out the Mood h
 Start from a new branch, not `feat/android-lantern-widget`.
 
 ## 8. How we know it works
-- All 73 phrases in `search-phrases.json` give their listed result, as a Jest test.
+- All 2,849 phrases in `search-phrases.json` give their listed result, as a Jest test.
 - A test types each crisis and unsafe phrase and confirms the helpline shows with no delay.
 - `verify-citations.mjs` reads only `quranData.ts` and `pathsService.ts` today. Extend it to `duaData.ts`, including the
   dua that cites two hadith (Bukhari 834 and 6326).
@@ -284,3 +317,15 @@ Not shown in the mockup or discussed, so please check them:
 
 **Changed by the review:** the note warning in 3.4, empty and full states in 3.5, sign-out in 3.7, the reminder fallback
 in 4.1, the Mood history card rule in 4.3, all of 4.7, and the build order in section 7.
+
+**Second review, 2026-12-22**
+- All 34 stories (`who`, `when`, `why`, `after`) were read against the cited verse or hadith and the verses around it.
+  No error was found. This was an AI reading fetched text, not a scholar's review.
+- The search was tried with about 400 new phrases and 730 everyday words. It missed crisis and abuse phrases ("plan to
+  die", "my husband beats our kids", "ما ابي اعيش"), and read everyday words as typos ("giving birth" opened Grief).
+  All are fixed in the files beside this document and kept as tests.
+- **Faith and prayer added** (2026-12-23) as a 21st topic under Direction, for "my faith is weak" and "I keep missing
+  Fajr". It uses three existing duas (`muadh`, `ibrahim`, `cave`), so no new text. The grouping needs the religious review.
+- **Search tested again** (2026-12-23) with about 2,400 new phrases. General rounds came close to clean, but indirect danger wording did not: see 3.3.
+  Sentence rules now catch harm the lists do not name ("my uncle drags me"). The phrases and expected answers were
+  written by an AI assistant, so real users will still type things it misses.
