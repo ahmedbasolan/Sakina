@@ -23,3 +23,16 @@ export function resolveKept(rows: KeptDua[]): ResolvedDua[] {
     return dua && topic ? [{ kept, dua, topic }] : [];
   });
 }
+
+/**
+ * Splits off the narrator's asides, which are shown dimmed. For Istikhara only:
+ * other duas have round brackets that belong to the translation. Joining the
+ * parts gives the text back exactly.
+ */
+export function splitRemarks(text: string, lang: 'ar' | 'en'): { text: string; dim: boolean }[] {
+  const aside = lang === 'ar' ? /(ـ [^ـ]+ ـ)/ : /(\([^)]+\))/;
+  return text
+    .split(aside)
+    .map((part, i) => ({ text: part, dim: i % 2 === 1 }))
+    .filter((part) => part.text !== '');
+}

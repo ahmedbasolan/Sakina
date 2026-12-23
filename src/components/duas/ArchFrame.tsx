@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { Animated, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { useFadeOnChange } from '../../hooks/useFadeOnChange';
 import { Colors, NeedArch } from '../../theme/DesignSystem';
 import { archPath, archTip } from '../../utils/archPath';
+
+const LIGHT_MS = 300;
 
 interface ArchFrameProps {
   /** Stained-glass colour. Without one, the arch is night blue. */
@@ -21,7 +24,7 @@ export function ArchFrame({ glass, lit = false, style, children }: ArchFrameProp
     setSize((was) => (was.width === width && was.height === height ? was : { width, height }));
   };
   const d = archPath(size.width, size.height);
-  const fill = glass ?? (lit ? Colors.accent.primary : Colors.background.secondary);
+  const light = useFadeOnChange(lit ? 'lit' : 'dark', LIGHT_MS);
 
   return (
     <View
@@ -43,14 +46,16 @@ export function ArchFrame({ glass, lit = false, style, children }: ArchFrameProp
                 <Stop offset="1" stopColor={Colors.background.secondary} stopOpacity="0.72" />
               </LinearGradient>
             </Defs>
-            <Path d={d} fill={fill} fillOpacity={lit && !glass ? 0.35 : 1} />
-            <Path
-              d={d}
-              fill="url(#nightfall)"
-              stroke={lit ? Colors.accent.light : NeedArch.frame}
-              strokeWidth={1.5}
-            />
+            <Path d={d} fill={glass ?? Colors.background.secondary} />
+            <Path d={d} fill="url(#nightfall)" stroke={NeedArch.frame} strokeWidth={1.5} />
           </Svg>
+          {lit && (
+            <Animated.View style={[StyleSheet.absoluteFill, { opacity: light }]}>
+              <Svg width={size.width} height={size.height}>
+                <Path d={d} fill={Colors.accent.light} />
+              </Svg>
+            </Animated.View>
+          )}
         </View>
       )}
       {children}

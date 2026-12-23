@@ -55,6 +55,7 @@ jest.mock('../../screens/LockscreenVersesScreen', () => mockStub('LockscreenVers
 jest.mock('../../screens/MoodSelectionScreen', () => mockStub('MoodSelection'));
 jest.mock('../../screens/LibraryScreen', () => mockStub('Library'));
 jest.mock('../../screens/SurahReaderScreen', () => mockStub('SurahReader'));
+jest.mock('../../screens/DuaScreen', () => mockStub('Dua'));
 jest.mock('../../screens/SupportSakinaScreen', () => mockStub('Support'));
 jest.mock('../../screens/WidgetLinkScreen', () => mockStub('WidgetLink'));
 
