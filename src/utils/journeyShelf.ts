@@ -45,6 +45,7 @@ export function splitShelf<P extends { id: string }>(
 
 export function journeyProgressLine(done: number, total: number, isCompleted: boolean): string {
   if (isCompleted) return `All ${total} days done`;
+  if (done <= 0) return 'Not begun yet';
   if (done >= total) return `All ${total} days done. Ready to finish`;
   return `${done} of ${total} days done`;
 }
