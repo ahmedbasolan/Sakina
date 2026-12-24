@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, AppState, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, AppState, StyleSheet, Text, TextInput, View } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFadeOnChange } from '../../hooks/useFadeOnChange';
@@ -15,6 +15,11 @@ import { BorderRadius, Colors, NeedArch, Spacing, Typography } from '../../theme
 import { PressScale } from '../PressScale';
 
 const NOTE_PAUSE_MS = 600;
+const LOAD_FAILED = 'Your saved duas could not be opened.';
+const SAVE_FAILED = 'This could not be saved. Please try again.';
+const NOTE_FAILED = 'Not saved yet';
+/** A live region would do nothing on iPhone, and both would speak twice on Android. */
+const say = (words: string) => AccessibilityInfo.announceForAccessibility(words);
 const STAR_MS = 400;
 
 /** The page has gone, so its own "not saved" line cannot be seen. */
@@ -78,8 +83,10 @@ export function KeptPanel({ duaId, topicId, compact = false }: KeptPanelProps) {
     } catch {
       if (draft.current.text !== text) return; // newer words have their own save
       draft.current.waiting = true;
-      if (mounted.current) setNoteFailed(true);
-      else offerRetry(duaId, text);
+      if (mounted.current) {
+        setNoteFailed(true);
+        say(NOTE_FAILED);
+      } else offerRetry(duaId, text);
     }
   }, [duaId]);
 
@@ -95,7 +102,10 @@ export function KeptPanel({ duaId, topicId, compact = false }: KeptPanelProps) {
       setAnswered(row?.answered ?? false);
       setStatus('ready');
     } catch {
-      if (mounted.current && !quietly) setStatus('failed');
+      if (mounted.current && !quietly) {
+        setStatus('failed');
+        say(LOAD_FAILED);
+      }
     }
   }, [duaId]);
 
@@ -138,6 +148,7 @@ export function KeptPanel({ duaId, topicId, compact = false }: KeptPanelProps) {
       if (mounted.current) {
         undo();
         setSaveFailed(true);
+        say(SAVE_FAILED);
       }
     } finally {
       busy.current = false;
@@ -216,8 +227,8 @@ export function KeptPanel({ duaId, topicId, compact = false }: KeptPanelProps) {
   if (status === 'failed') {
     return (
       <View style={styles.wrap}>
-        <Text style={styles.message} accessibilityLiveRegion="polite">
-          Your saved duas could not be opened.
+        <Text style={styles.message}>
+          {LOAD_FAILED}
         </Text>
         <QuietButton label="Try again" onPress={() => load()} />
       </View>
@@ -267,8 +278,8 @@ export function KeptPanel({ duaId, topicId, compact = false }: KeptPanelProps) {
       )}
 
       {saveFailed && (
-        <Text style={styles.message} accessibilityLiveRegion="polite">
-          This could not be saved. Please try again.
+        <Text style={styles.message}>
+          {SAVE_FAILED}
         </Text>
       )}
 
@@ -289,8 +300,8 @@ export function KeptPanel({ duaId, topicId, compact = false }: KeptPanelProps) {
           />
           {noteFailed && (
             <View style={styles.failed}>
-              <Text style={styles.message} accessibilityLiveRegion="polite">
-                Not saved yet
+              <Text style={styles.message}>
+                {NOTE_FAILED}
               </Text>
               <QuietButton label="Try again" onPress={saveNote} />
             </View>

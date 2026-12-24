@@ -118,7 +118,8 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
 
   // One card to a row for large text, so no mood's name splits in two.
   const rowWidth = screenWidth - Spacing.xl * 2;
-  const cardWidth = fontScale > LARGE_TEXT ? rowWidth : (rowWidth - Spacing.md) / 2;
+  const stacked = fontScale > LARGE_TEXT;
+  const cardWidth = stacked ? rowWidth : (rowWidth - Spacing.md) / 2;
 
   useEffect(() => {
     if (visible) {
@@ -255,7 +256,7 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
               </View>
 
               {/* Title & Empathy Prompt */}
-              <Text style={styles.title}>{title}</Text>
+              <Text style={styles.title} accessibilityRole="header">{title}</Text>
               <Text style={styles.quote}>{quote}</Text>
 
               {/* 2-Column Bento Grid */}
@@ -281,7 +282,7 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
                   return (
                     <React.Fragment key={item.id}>
                     {startsGroup ? (
-                      <Text style={styles.groupLabel}>{GROUP_LABEL[item.weight]}</Text>
+                      <Text style={styles.groupLabel} accessibilityRole="header">{GROUP_LABEL[item.weight]}</Text>
                     ) : null}
                     <Animated.View
                       style={{
@@ -303,7 +304,7 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
                         activeOpacity={0.82}
                         disabled={loading}
                         accessibilityRole="button"
-                        accessibilityLabel={`${item.label}, ${item.arabic}`}
+                        accessibilityLabel={`${item.label}, ${item.sublabel}`}
                       >
                         {/* Smooth Glass & Color Wash */}
                         <LinearGradient
@@ -344,7 +345,7 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
                               />
                             )}
                           </View>
-                          <Text style={[styles.arabicText, { color: moodColor.accent }]}>
+                          <Text style={[styles.arabicText, { color: moodColor.accent }]} accessibilityLanguage="ar">
                             {item.arabic}
                           </Text>
                         </View>
@@ -393,6 +394,7 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
                       <TouchableOpacity
                         style={[
                           styles.wideMoodCard,
+                          stacked && styles.wideMoodCardStacked,
                           {
                             borderColor: isSelected
                               ? moodColor.accent
@@ -403,7 +405,7 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
                         activeOpacity={0.82}
                         disabled={loading}
                         accessibilityRole="button"
-                        accessibilityLabel={`${item.label}, ${item.arabic}`}
+                        accessibilityLabel={`${item.label}, ${item.sublabel}`}
                       >
                         <LinearGradient
                           colors={[
@@ -415,7 +417,7 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
                           style={StyleSheet.absoluteFill}
                         />
 
-                        <View style={styles.wideCardLeft}>
+                        <View style={stacked ? styles.wideCardLeftStacked : styles.wideCardLeft}>
                           <View
                             style={[
                               styles.iconWrap,
@@ -449,7 +451,7 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
                                 isSelected && { color: moodColor.accent, fontWeight: '700' },
                               ]}
                             >
-                              Guilty · Seeking Forgiveness
+                              {item.label}
                             </Text>
                             <Text style={styles.moodSublabel}>{item.sublabel}</Text>
                           </View>
@@ -568,7 +570,7 @@ const styles = StyleSheet.create({
     width: '100%',
     fontFamily: Typography.fonts.latin,
     fontSize: Typography.sizes.detail,
-    color: 'rgba(186, 207, 230, 0.55)',
+    color: 'rgba(186, 207, 230, 0.75)',
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     marginTop: Spacing.xs,
@@ -625,7 +627,7 @@ const styles = StyleSheet.create({
   moodSublabel: {
     fontFamily: Typography.fonts.latin,
     fontSize: 11,
-    color: 'rgba(186, 207, 230, 0.65)',
+    color: 'rgba(186, 207, 230, 0.8)',
   },
   wideCardWrapper: {
     width: '100%',
@@ -651,12 +653,15 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     flex: 1,
   },
+  wideMoodCardStacked: { flexDirection: 'column', alignItems: 'stretch' },
+  wideCardLeftStacked: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   wideTextWrap: {
     gap: 1,
     flex: 1,
   },
   wideCardRight: {
     flexDirection: 'row',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     gap: Spacing.xs,
   },

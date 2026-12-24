@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { moodLabel } from '../../constants';
 import { MOOD_TOPICS } from '../../constants/moodTopics';
 import { getDua, getTopic } from '../../data/duaData';
-import { Colors, MoodColors, NeedGlass, Spacing, Typography } from '../../theme/DesignSystem';
+import { Colors, NeedGlass, Spacing, Typography } from '../../theme/DesignSystem';
 import type { Mood } from '../../types';
 import { CRISIS_ELIGIBLE_MOODS } from '../CrisisResourceLine';
 import { HelplineLink } from '../HelplineLink';
@@ -36,7 +36,7 @@ export function MoodDuaLayer({ mood, topInset, onOpenTopic }: MoodDuaLayerProps)
       showsVerticalScrollIndicator={false}
     >
       <SakinaLantern size={LANTERN} animated={false} />
-      <Text style={[styles.mood, { color: MoodColors[mood].accent }]}>
+      <Text style={styles.mood}>
         {`You felt ${moodLabel(mood).toLowerCase()} today`}
       </Text>
       <Text style={styles.heading} accessibilityRole="header">
@@ -64,7 +64,7 @@ export function MoodDuaLayer({ mood, topInset, onOpenTopic }: MoodDuaLayerProps)
 
 const styles = StyleSheet.create({
   content: { alignItems: 'center', paddingHorizontal: Spacing.xl, paddingBottom: Spacing.xxl },
-  mood: { marginTop: Spacing.sm, fontSize: Typography.sizes.small, textAlign: 'center' },
+  mood: { marginTop: Spacing.sm, fontSize: Typography.sizes.small, textAlign: 'center', color: Colors.text.secondary },
   heading: {
     marginTop: Spacing.xs,
     fontFamily: Typography.fonts.serif,

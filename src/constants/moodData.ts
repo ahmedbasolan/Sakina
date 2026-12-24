@@ -205,7 +205,7 @@ export const MOOD_VISUALS: MoodVisual[] = [
     // Restorff by design, so repentance is never one tile among eight.
     // These two are that card's copy; every other surface uses
     // label/arabic above.
-    wideLabel: 'Guilty · Turning to Repentance',
+    wideLabel: 'Guilty · Seeking Forgiveness',
     wideArabic: 'نَدَم · تَوْبَة',
     ionicon: 'refresh-circle',
   },

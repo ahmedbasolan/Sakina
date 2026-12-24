@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -52,11 +52,10 @@ export function HeroHeader({ fadeAnim, slideAnim, onSettingsPress, greeting, pra
   // The greeting reveals on its own — a calm opacity-only fade (no slide, no
   // pulse), slightly delayed so it settles in above the Verse of the Day.
   const greetingFade = useRef(new Animated.Value(0)).current;
+  const [settled, setSettled] = useState(false);
+  const greetingOpacity = settled || reduceMotion ? 1 : greetingFade;
   useEffect(() => {
-    if (reduceMotion) {
-      greetingFade.setValue(1);
-      return;
-    }
+    if (reduceMotion || settled) return;
     const anim = Animated.timing(greetingFade, {
       toValue: 1,
       duration: 900,
@@ -64,9 +63,9 @@ export function HeroHeader({ fadeAnim, slideAnim, onSettingsPress, greeting, pra
       easing: Easing.out(Easing.ease),
       useNativeDriver: true,
     });
-    anim.start();
+    anim.start(({ finished }) => finished && setSettled(true));
     return () => anim.stop();
-  }, [reduceMotion, greetingFade]);
+  }, [reduceMotion, settled, greetingFade]);
 
   return (
     <View style={styles.heroHeader}>
@@ -111,16 +110,16 @@ export function HeroHeader({ fadeAnim, slideAnim, onSettingsPress, greeting, pra
 
       {/* Greeting — time-of-day caption + salam, calm fade-in only (no slide) */}
       {!!greeting && (
-        <Animated.View style={[styles.greetingBlock, { opacity: greetingFade, marginTop: safeTop + SETTINGS_ICON_SIZE + Spacing.sm }]}>
+        <Animated.View style={[styles.greetingBlock, { opacity: greetingOpacity, marginTop: safeTop + SETTINGS_ICON_SIZE + Spacing.sm }]}>
           <Text style={styles.greetingCaption}>{greeting}</Text>
-          <Text style={styles.greetingTitle}>Assalamu Alaikum</Text>
+          <Text style={styles.greetingTitle} accessibilityRole="header">Assalamu Alaikum</Text>
           {prayerLine}
         </Animated.View>
       )}
 
       {/* Bismillah — gold calligraphy centred over the mandala, same calm fade */}
       <Animated.Text
-        style={[styles.bismillah, { opacity: greetingFade }]}
+        style={[styles.bismillah, { opacity: greetingOpacity }]}
         accessibilityLanguage="ar"
       >
         بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ

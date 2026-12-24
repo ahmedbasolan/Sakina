@@ -260,7 +260,8 @@ const GuidanceScreen: React.FC = () => {
     scrollY.setValue(0);
     setCurrentLayer(index);
     if (index !== currentLayer && pageNames[index]) {
-      AccessibilityInfo.announceForAccessibility(pageNames[index]);
+      // The button under VoiceOver's focus changes its label now too; queued, both are heard.
+      AccessibilityInfo.announceForAccessibilityWithOptions(pageNames[index], { queue: true });
     }
   };
 

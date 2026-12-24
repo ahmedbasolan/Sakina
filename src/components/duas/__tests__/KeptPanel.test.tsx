@@ -381,4 +381,20 @@ describe('compact, after a mood check-in', () => {
     await act(async () => answer([]));
     s.getByText('Kept in My duas');
   });
+
+  it('says a failure once, on iPhone too', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    say.mockClear();
+    mockRepo.getKeptDuas.mockResolvedValue([]);
+    const s = await show();
+    mockRepo.keepDua.mockRejectedValueOnce(new Error('full'));
+    fireEvent.press(s.getByText('Keep this dua'));
+    await settle();
+    expect(s.getByText(NOT_SAVED).props.accessibilityLiveRegion).toBeUndefined();
+    s.unmount();
+    mockRepo.getKeptDuas.mockRejectedValue(new Error('locked'));
+    const t = await show();
+    t.getByText('Your saved duas could not be opened.');
+    expect(say.mock.calls).toEqual([[NOT_SAVED], ['Your saved duas could not be opened.']]);
+  });
 });

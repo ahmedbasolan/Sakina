@@ -167,14 +167,16 @@ describe('the pages', () => {
   });
 
   it('say their name once when they change, by button or swipe, and not otherwise', async () => {
-    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => {});
+    // Queued: the button under VoiceOver's focus changes its label at the same moment.
+    const queued = (name: string) => [name, { queue: true }];
     say.mockClear();
     await open({ experience: full('v'), mood: 'Lonely' });
     expect(say).not.toHaveBeenCalled();
     await goTo(3);
-    expect(say.mock.calls).toEqual([['Dua']]);
+    expect(say.mock.calls).toEqual([queued('Dua')]);
     await act(async () => mockPages.onLayerChange(2));
-    expect(say.mock.calls).toEqual([['Dua'], ['Story']]);
+    expect(say.mock.calls).toEqual([queued('Dua'), queued('Story')]);
     await act(async () => { await mockNext(); });
     expect(say).toHaveBeenCalledTimes(2);
     say.mockRestore();

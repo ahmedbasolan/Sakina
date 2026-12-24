@@ -11,22 +11,29 @@ import { AccessibilityInfo } from 'react-native';
  *  - Switch to a single short entrance animation.
  *
  * Behaviour:
- *  - Resolves asynchronously on mount (defaults false until resolved).
+ *  - Resolves asynchronously on mount (until then: the last known value, false at first).
  *  - Subscribes to runtime changes so toggling mid-session is respected.
  */
+/** What the phone last said, so a new screen does not start moving before it answers. */
+let lastKnown = false;
+
 export function useReduceMotion(): boolean {
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(lastKnown);
 
   useEffect(() => {
     let cancelled = false;
 
     AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      lastKnown = value;
       if (!cancelled) setReduceMotion(value);
     });
 
     const subscription = AccessibilityInfo.addEventListener(
       'reduceMotionChanged',
-      (value) => setReduceMotion(value),
+      (value) => {
+        lastKnown = value;
+        setReduceMotion(value);
+      },
     );
 
     return () => {

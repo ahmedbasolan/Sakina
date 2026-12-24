@@ -3,7 +3,7 @@
  * Does not catch: how it looks, or how it scrolls on a device.
  */
 import React from 'react';
-import { Animated, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 
 let mockDuas = true;
@@ -211,4 +211,37 @@ describe('the entrance', () => {
     expect(opacity(s)).toBe(1);
     parallel.mockRestore();
   });
+});
+
+it('says so when a mood could not open, and clears it on the next tap', async () => {
+  const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+  say.mockClear();
+  const FAILED = 'This could not open. Please try again.';
+  const { s } = await open();
+  mockFetch.mockResolvedValueOnce(null);
+  await act(async () => { fireEvent.press(s.getByRole('button', { name: 'Sad' })); });
+  s.getByText(FAILED);
+  expect(say.mock.calls).toEqual([[FAILED]]);
+  mockFetch.mockRejectedValueOnce(new Error('offline'));
+  await act(async () => { fireEvent.press(s.getByRole('button', { name: 'Sad' })); });
+  s.getByText(FAILED);
+  mockFetch.mockResolvedValueOnce({ content: {}, angle: {} });
+  await act(async () => { fireEvent.press(s.getByRole('button', { name: 'Sad' })); });
+  expect(s.queryByText(FAILED)).toBeNull();
+});
+
+it('starts its headings at the greeting', async () => {
+  const { s } = await open();
+  s.getByRole('header', { name: 'Assalamu Alaikum' });
+});
+
+it('the greeting ends on plain numbers', async () => {
+  mockReduce = true;
+  const { s } = await open();
+  mockReduce = false;
+  let node: any = s.getByText('Assalamu Alaikum').parent;
+  const opacities = [];
+  for (; node; node = node.parent) opacities.push(StyleSheet.flatten(node.props.style)?.opacity);
+  expect(opacities).toContain(1);
+  expect(opacities.filter((o) => typeof o === 'object')).toEqual([]);
 });

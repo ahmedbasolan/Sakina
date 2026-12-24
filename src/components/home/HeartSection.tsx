@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { PressScale } from '../PressScale';
 import { moodLabel } from '../../constants';
 import type { LastCheckin } from '../../hooks/useHomeData';
@@ -20,7 +20,11 @@ interface HeartSectionProps {
   now: number;
   onPick: (mood: Mood) => void;
   banner?: React.ReactNode;
+  /** The last tap could not open anything. */
+  failed?: boolean;
 }
+
+export const MOOD_FAILED = 'This could not open. Please try again.';
 
 function heartLine(last: LastCheckin | null, now: number): string {
   const when = last && new Date(last.timestamp);
@@ -33,13 +37,15 @@ function heartLine(last: LastCheckin | null, now: number): string {
 }
 
 /** Home's mood check-in: nine moods, always in the same place. */
-export function HeartSection({ selected, loading, lastCheckin, now, onPick, banner }: HeartSectionProps) {
+export function HeartSection({ selected, loading, lastCheckin, now, onPick, banner, failed = false }: HeartSectionProps) {
+  const large = useWindowDimensions().fontScale > LARGE_TEXT;
   return (
     <View>
       <Text style={styles.heading} accessibilityRole="header">
         How is your heart?
       </Text>
       <Text style={styles.line}>{heartLine(lastCheckin, now)}</Text>
+      {failed && <Text style={styles.failed}>{MOOD_FAILED}</Text>}
       {banner}
       <View style={styles.moods}>
         {MOODS.map((mood) => {
@@ -51,7 +57,7 @@ export function HeartSection({ selected, loading, lastCheckin, now, onPick, bann
               key={mood}
               onPress={() => onPick(mood)}
               disabled={loading !== null}
-              style={[styles.pill, isSelected && { borderColor: accent, backgroundColor: `${accent}29` }]}
+              style={[styles.pill, large && styles.pillLarge, isSelected && { borderColor: accent, backgroundColor: `${accent}29` }]}
               accessibilityRole="button"
               accessibilityLabel={moodLabel(mood)}
               accessibilityState={{ selected: isSelected, busy: isLoading, disabled: loading !== null }}
@@ -69,6 +75,8 @@ export function HeartSection({ selected, loading, lastCheckin, now, onPick, bann
     </View>
   );
 }
+
+const LARGE_TEXT = 1.3;
 
 const styles = StyleSheet.create({
   heading: {
@@ -96,6 +104,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.glass.heavy,
     backgroundColor: Colors.background.tertiary,
   },
+  pillLarge: { paddingHorizontal: Spacing.md },
+  failed: { marginTop: Spacing.sm, fontSize: Typography.sizes.small, lineHeight: 21, color: Colors.text.primary },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },
   label: { flexShrink: 1, fontSize: Typography.sizes.body, color: Colors.text.primary },
 });

@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { AccessibilityInfo, Linking, StyleSheet, Text } from 'react-native';
-import { HELPLINE_URL } from '../constants/support';
+import { HELPLINE_FAILED, HELPLINE_URL } from '../constants/support';
 import { Colors, Typography } from '../theme/DesignSystem';
 import { PressScale } from './PressScale';
 
 const MIN_TOUCH = 44;
-const FAILED = `This could not open. In any browser, go to ${HELPLINE_URL.replace('https://', '')}`;
 
 /** One tap from a person. If it cannot open, the address is shown and read out. */
 export function HelplineLink({ centred = false }: { centred?: boolean }) {
@@ -14,7 +13,7 @@ export function HelplineLink({ centred = false }: { centred?: boolean }) {
     setFailed(false);
     Linking.openURL(HELPLINE_URL).catch(() => {
       setFailed(true);
-      AccessibilityInfo.announceForAccessibility(FAILED);
+      AccessibilityInfo.announceForAccessibility(HELPLINE_FAILED);
     });
   };
 
@@ -31,7 +30,7 @@ export function HelplineLink({ centred = false }: { centred?: boolean }) {
       </PressScale>
       {failed && (
         <Text style={styles.body} selectable>
-          {FAILED}
+          {HELPLINE_FAILED}
         </Text>
       )}
     </>
@@ -42,5 +41,5 @@ const styles = StyleSheet.create({
   body: { fontSize: Typography.sizes.body, lineHeight: 24, color: Colors.text.secondary },
   link: { minHeight: MIN_TOUCH, justifyContent: 'center', alignSelf: 'flex-start' },
   centred: { alignSelf: 'center' },
-  linkText: { fontSize: Typography.sizes.body, fontWeight: '600', color: Colors.accent.primary },
+  linkText: { fontSize: Typography.sizes.body, fontWeight: '600', color: Colors.accent.light },
 });

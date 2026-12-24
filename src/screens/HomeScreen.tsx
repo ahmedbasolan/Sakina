@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { Animated, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,7 @@ import {
   HeartSection,
   HeroHeader,
   HomeJourneyCard,
+  MOOD_FAILED,
   MoodCheckInModal,
   PrayerLine,
   StreakMilestoneBanner,
@@ -158,6 +159,7 @@ export default function HomeScreen({ navigation, route }: { navigation: any; rou
   const isHandlingTap = useRef(false);
   // Which mood card is currently loading guidance (shows spinner while fetch runs)
   const [loadingMood, setLoadingMood] = useState<Mood | null>(null);
+  const [moodFailed, setMoodFailed] = useState(false);
   // Ref so handleMoodTap can read the current mood without taking a dep on it
   // (avoids invalidating pressHandlers → HeartSection's memo on every tap)
   const localSelectedMoodRef = useRef<Mood | null>(localSelectedMood);
@@ -181,6 +183,12 @@ export default function HomeScreen({ navigation, route }: { navigation: any; rou
     const previousMood = localSelectedMoodRef.current;
     setLocalSelectedMood(moodId);
     setLoadingMood(moodId);
+    setMoodFailed(false);
+    const sayFailed = () => {
+      setLocalSelectedMood(previousMood);
+      setMoodFailed(true);
+      AccessibilityInfo.announceForAccessibility(MOOD_FAILED);
+    };
     HapticsService.impactAsync('LIGHT');
     try {
       const experience = await fetchWindowGuidance(moodId);
@@ -199,11 +207,11 @@ export default function HomeScreen({ navigation, route }: { navigation: any; rou
           });
         }
       } else {
-        setLocalSelectedMood(previousMood);
+        sayFailed();
         logServiceError('HomeScreen', 'handleMoodTap', new Error('getGuidance returned null'));
       }
     } catch (error) {
-      setLocalSelectedMood(previousMood);
+      sayFailed();
       logServiceError('HomeScreen', 'handleMoodTap', error instanceof Error ? error : new Error(String(error)));
     } finally {
       setLoadingMood(null);
@@ -299,6 +307,7 @@ export default function HomeScreen({ navigation, route }: { navigation: any; rou
                 loading={loadingMood}
                 lastCheckin={lastCheckin}
                 now={now}
+                failed={moodFailed}
                 onPick={handleMoodTap}
                 banner={showBanner && <CheckInBanner onDismiss={() => setBannerDismissed(true)} />}
               />

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { ArchFrame } from '../duas/ArchFrame';
 import type { DailyVerse } from '../../services/dailyVerseService';
 import { Colors, Spacing, Typography } from '../../theme/DesignSystem';
@@ -17,8 +17,9 @@ export function verseSizes(arabicLength: number): { arabic: number; translation:
 /** The verse of the day on open sky, always whole. */
 export function VerseArch({ verse }: { verse: DailyVerse }) {
   const size = verseSizes(verse.arabic.length);
+  const large = useWindowDimensions().fontScale > LARGE_TEXT;
   return (
-    <ArchFrame sky mihrab style={styles.arch}>
+    <ArchFrame sky mihrab style={[styles.arch, large && styles.archLarge]}>
       <Text
         style={[styles.arabic, { fontSize: size.arabic, lineHeight: size.arabic * ARABIC_LINE }]}
         accessibilityLanguage="ar"
@@ -38,8 +39,11 @@ export function VerseArch({ verse }: { verse: DailyVerse }) {
   );
 }
 
+const LARGE_TEXT = 1.3;
+
 const styles = StyleSheet.create({
   arch: { paddingHorizontal: Spacing.xl, paddingBottom: Spacing.xxl },
+  archLarge: { paddingHorizontal: Spacing.md },
   arabic: {
     fontFamily: Typography.fonts.arabic,
     writingDirection: 'rtl',
