@@ -305,3 +305,15 @@ describe('kept duas', () => {
 it('scrolls a header that is passed in', () => {
   open({ header: <Text>Sacred Words</Text> }).getByText('Sacred Words');
 });
+
+it('does not announce results over a page that has opened', () => {
+  const s = open();
+  s.type('job');
+  wait(450);
+  s.type('job for');
+  fireEvent.press(s.card('Work')!);
+  blur();
+  (AccessibilityInfo.announceForAccessibility as jest.Mock).mockClear();
+  wait(1000);
+  expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
+});

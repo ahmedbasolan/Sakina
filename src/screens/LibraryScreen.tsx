@@ -572,7 +572,7 @@ export default function LibraryScreen({ navigation }: any) {
                 />
                 <Text style={styles.emptyTitle}>No saved verses yet</Text>
                 <Text style={styles.emptySub}>
-                  Bookmark a verse while reading, or save one{'\n'}from Guidance or a Journey — it lands here
+                  Bookmark a verse while reading, or save one from Guidance or a Journey — it lands here
                 </Text>
                 <TouchableOpacity
                   style={styles.emptyAction}
@@ -823,13 +823,13 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 18,
-    color: 'rgba(240,230,211,0.55)',
+    color: Colors.text.primary,
     fontFamily: Typography.fonts.serif,
     fontWeight: '600',
   },
   emptySub: {
     fontSize: 14,
-    color: 'rgba(176,196,215,0.55)',
+    color: Colors.text.secondary,
     textAlign: 'center',
     lineHeight: 22,
   },

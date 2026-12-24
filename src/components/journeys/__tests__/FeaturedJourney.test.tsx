@@ -38,3 +38,11 @@ it('paints the corridor in that colour too', () => {
 it('begins, rather than continues, a journey with no days done', () => {
   render(card('path_marriage_seeker', [])).getByRole('button', { name: 'Begin Marriage Seeker' });
 });
+
+it('gives a screen reader one way in, not two', () => {
+  const path = STATIC_SPIRITUAL_PATHS.find((p) => p.id === 'path_rizq_revolution')!;
+  const progress = { pathId: path.id, startDate: 1, currentDay: 3, completedDays: [1, 2], isCompleted: false };
+  const view = render(<FeaturedJourney path={path} progress={progress} onOpen={jest.fn()} />);
+  const box = view.UNSAFE_getAllByProps({ accessible: false }).find((n) => n.props.onPress);
+  expect([box?.props.importantForAccessibility, box?.props.focusable]).toEqual(['no', false]);
+});

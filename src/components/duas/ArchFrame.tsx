@@ -1,19 +1,18 @@
 import React, { useState } from 'react';
 import { Animated, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
-import { useFadeOnChange } from '../../hooks/useFadeOnChange';
 import { Colors, NeedArch, Spacing } from '../../theme/DesignSystem';
-import { archPath, archTip } from '../../utils/archPath';
+import { ARCH_INSET, archPath, archTip } from '../../utils/archPath';
 
-const LIGHT_MS = 300;
 /** Android draws each Svg into a bitmap its own size and crashes on a huge one. */
 const MAX_DRAWN = 640;
+const SKY_LINE = 1.4;
 
 interface ArchFrameProps {
   /** Stained-glass colour. Without one, the arch is night blue. */
   glass?: string;
-  /** Lit from behind by the lantern. */
-  lit?: boolean;
+  /** How lit from behind it is, 0 to 1. */
+  light?: number | Animated.AnimatedInterpolation<number>;
   /** Almost clear, with gold light at the tip: for a verse on the night sky. */
   sky?: boolean;
   /** Lantern light falling down a page, for the Journal. */
@@ -25,7 +24,7 @@ interface ArchFrameProps {
 /** A pointed arch that grows with whatever is inside it. */
 export function ArchFrame({
   glass,
-  lit = false,
+  light,
   sky = false,
   page = false,
   style,
@@ -37,7 +36,6 @@ export function ArchFrame({
     setSize((was) => (was.width === width && was.height === height ? was : { width, height }));
   };
   const d = archPath(size.width, size.height);
-  const light = useFadeOnChange(lit ? 'lit' : 'dark', LIGHT_MS);
 
   return (
     <View
@@ -68,8 +66,8 @@ export function ArchFrame({
               <Path d={d} fill="url(#nightfall)" stroke={NeedArch.frame} strokeWidth={1.5} />
             </Svg>
           )}
-          {lit && (
-            <Animated.View style={[StyleSheet.absoluteFill, { opacity: light }]}>
+          {light !== undefined && (
+            <Animated.View testID="arch-light" style={[StyleSheet.absoluteFill, { opacity: light }]}>
               <Svg width={size.width} height={size.height}>
                 <Path d={d} fill={Colors.accent.light} />
               </Svg>
@@ -104,7 +102,7 @@ function OpenSky({ d, width, height }: ArchLightProps) {
             <Stop offset="1" stopColor={Colors.accent.primary} stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        <Path d={outline} fill="url(#archSky)" stroke={NeedArch.frame} strokeWidth={1.4} />
+        <Path d={outline} fill="url(#archSky)" stroke={NeedArch.frame} strokeWidth={SKY_LINE} />
       </Svg>
       {tall && <View testID="arch-sides" style={[styles.sides, { top: drawn }]} />}
     </>
@@ -130,10 +128,10 @@ const styles = StyleSheet.create({
   // The open sky's straight sides and base, below what is drawn.
   sides: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+    left: ARCH_INSET - SKY_LINE / 2,
+    right: ARCH_INSET - SKY_LINE / 2,
     bottom: 0,
-    borderWidth: 1.4,
+    borderWidth: SKY_LINE,
     borderTopWidth: 0,
     borderColor: NeedArch.frame,
   },

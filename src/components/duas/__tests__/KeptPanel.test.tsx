@@ -287,3 +287,40 @@ describe('the star', () => {
     expect(star(s).opacity).toBe(1);
   });
 });
+
+describe('a last save that fails after leaving', () => {
+  const leave = async () => {
+    const s = await open([row()]);
+    fireEvent.changeText(s.getByLabelText(NOTE), 'for my mother');
+    mockRepo.setDuaNote.mockImplementation(busy);
+    s.unmount();
+    await settle();
+  };
+
+  it('says so, and can save the same words', async () => {
+    await leave();
+    expect(ask).toHaveBeenCalledTimes(1);
+    const [title, , buttons] = ask.mock.calls[0];
+    expect(title).toBe('Your note was not saved');
+    expect(JSON.stringify(ask.mock.calls[0])).not.toContain('for my mother');
+    mockRepo.setDuaNote.mockReset().mockResolvedValue(undefined);
+    await act(async () => buttons.find((b: { text: string }) => b.text === 'Try again').onPress());
+    expect(mockRepo.setDuaNote.mock.calls).toEqual([['musa', 'for my mother']]);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again if it fails again', async () => {
+    await leave();
+    const again = ask.mock.calls[0][2].find((b: { text: string }) => b.text === 'Try again');
+    await act(async () => again.onPress());
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('is quiet while the page is still open, where the note says so itself', async () => {
+    const s = await open([row()]);
+    mockRepo.setDuaNote.mockImplementation(busy);
+    fireEvent.changeText(s.getByLabelText(NOTE), 'x');
+    await wait(600);
+    expect(ask).not.toHaveBeenCalled();
+  });
+});

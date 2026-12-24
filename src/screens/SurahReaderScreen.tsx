@@ -25,7 +25,6 @@ import {
   QuranVerse,
 } from '../services/quranService';
 import {
-  ReadingProgress,
   loadReadingProgress,
   saveProgress,
   loadBookmarksForSurah,

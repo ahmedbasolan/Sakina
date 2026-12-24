@@ -14,6 +14,9 @@ let mockSaved: unknown;
 let mockLeader: string | null = null;
 let mockFocus: (() => void)[] = [];
 const mockGuidance = jest.fn();
+const mockSave = jest.fn();
+let mockLoad = async () => mockSaved;
+let mockRead = async () => mockSaved;
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -67,7 +70,9 @@ jest.mock('../../services/pathsService', () => {
     PathsService: {
       getInstance: () => ({
         getPathById: find,
-        loadProgress: async () => mockSaved,
+        loadProgress: () => mockLoad(),
+        readProgress: () => mockRead(),
+        saveProgress: mockSave,
         startPath: async () => mockSaved,
         setLastOpenedPath: async () => undefined,
         getLeaderChoice: () => mockLeader,
@@ -78,6 +83,7 @@ jest.mock('../../services/pathsService', () => {
   };
 });
 
+import { JourneyCorridor } from '../../components/JourneyCorridor';
 import { PathDetailScreen } from '../PathDetailScreen';
 
 const path = (id: string) => STATIC_SPIRITUAL_PATHS.find((p) => p.id === id)!;
@@ -229,4 +235,57 @@ describe('opened from the widget', () => {
     view.getByRole('link', { name: 'Talk to someone now' });
     expect(mockNavigate).not.toHaveBeenCalled();
   });
+});
+
+describe('Begin tapped before the saved place is known', () => {
+  const RIZQ = 'path_rizq_revolution';
+  beforeEach(() => {
+    mockSave.mockReset().mockResolvedValue(true);
+    mockGuidance.mockResolvedValue({});
+  });
+  afterEach(() => {
+    mockLoad = async () => mockSaved;
+    mockRead = async () => mockSaved;
+  });
+  const begin = async (saved: unknown) => {
+    const view = await open(RIZQ, saved);
+    await act(async () => fireEvent.press(view.getAllByText('Begin')[0]));
+  };
+
+  it('keeps the days already done', async () => {
+    mockLoad = () => new Promise(() => {});
+    await begin(progress(5));
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the saved place cannot be read', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockLoad = async () => undefined;
+    mockRead = async () => {
+      throw new Error('busy');
+    };
+    await begin(undefined);
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  it('still starts a journey nobody has begun', async () => {
+    await begin(null);
+    expect(mockSave).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('lets the corridor itself fade out, with no painted strip over the sky', async () => {
+  const view = await open('path_rizq_revolution', progress(2));
+  expect(view.UNSAFE_getByType(JourneyCorridor).props.fade).toBe(true);
+  expect(view.queryByTestId('corridor-strip')).toBeNull();
+});
+
+it('lists the Hope days without numbers, on screen or read aloud', async () => {
+  const view = await open('path_hope_after_crisis', progress(2));
+  view.getByLabelText('Say the Weight Out Loud');
+  view.getByLabelText('Already Known, Never Withdrawn From, not open yet');
+  expect(view.queryByLabelText(/^Day \d/)).toBeNull();
+  expect(view.queryByText(/^\d+$/)).toBeNull();
 });

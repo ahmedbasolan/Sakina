@@ -51,7 +51,12 @@ export function JourneyRow({ path, isLocked, statusLabel, proLocked, userProgres
         />
       )}
       <View style={styles.text}>
-        <Text style={[styles.title, isLocked && styles.titleLocked]}>{path.title}</Text>
+        <Text
+          style={[styles.title, isLocked && styles.titleLocked]}
+          maxFontSizeMultiplier={TITLE_GROWTH}
+        >
+          {path.title}
+        </Text>
         <Text style={styles.line}>{line}</Text>
         {!isLocked && statusLabel ? <Text style={styles.early}>{statusLabel}</Text> : null}
       </View>
@@ -66,6 +71,9 @@ export function JourneyRow({ path, isLocked, statusLabel, proLocked, userProgres
     </PressScale>
   );
 }
+
+/** Beyond this, a long word such as "Transformation" splits on a small phone. */
+const TITLE_GROWTH = 1.4;
 
 const styles = StyleSheet.create({
   row: {

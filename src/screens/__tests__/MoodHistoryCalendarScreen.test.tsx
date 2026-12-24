@@ -4,10 +4,11 @@
  * maths (moodHistoryService tests).
  */
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 let mockAuth = { user: { id: 'u' } as object | null, isGuest: false };
 let mockPremium = false;
+let mockSlowMonth: { month: number; days: Promise<object> } | null = null;
 const mockStats = jest.fn();
 const mockDetail = jest.fn();
 
@@ -39,7 +40,9 @@ jest.mock('../../services/freemiumService', () => ({
 jest.mock('../../services/moodHistoryService', () => ({
   moodHistoryService: {
     getMoodCalendar: async (_y: number, month: number) =>
-      month === 11
+      mockSlowMonth && month === mockSlowMonth.month
+        ? mockSlowMonth.days
+        : month === 11
         ? {
             '2026-12-21': { date: '2026-12-21', mood: 'Hopeful' },
             '2026-12-22': { date: '2026-12-22', mood: 'Lonely' },
@@ -135,4 +138,45 @@ it('opens today again from its row', async () => {
   s.getByText('Today, lonely');
   fireEvent.press(s.getByText('Read again'));
   await waitFor(() => expect(mockDetail).toHaveBeenCalledWith('2026-12-22'));
+});
+
+describe('quick taps', () => {
+  afterEach(() => {
+    mockSlowMonth = null;
+  });
+
+  it('never shows one month under the name of another', async () => {
+    const s = await open();
+    let arrive: (days: object) => void = () => {};
+    mockSlowMonth = { month: 10, days: new Promise((r) => (arrive = r)) };
+    fireEvent.press(s.getByLabelText('Previous month'));
+    fireEvent.press(s.getByLabelText('Next month'));
+    await act(async () => {});
+    await act(async () => arrive({ '2026-11-30': { date: '2026-11-30', mood: 'Sad' } }));
+    s.getByText('Your heart in December');
+    s.getByText(/^2 days checked in/);
+  });
+
+  it('counts nothing for a month still loading', async () => {
+    const s = await open();
+    mockSlowMonth = { month: 10, days: new Promise(() => {}) };
+    fireEvent.press(s.getByLabelText('Previous month'));
+    await act(async () => {});
+    expect(s.queryByText(/2 days checked in/)).toBeNull();
+  });
+
+  it('shows the last day tapped, even when the first answers late', async () => {
+    const s = await open();
+    const arrive: Record<string, (d: object) => void> = {};
+    mockDetail.mockImplementation((date: string) => new Promise((r) => (arrive[date] = r)));
+    const day = (date: string, mood: string) => ({
+      date, mood, entries: [{ timestamp: 1, mood, reflectionText: `verse for ${mood}` }],
+    });
+    fireEvent.press(s.getByLabelText(/December 21/));
+    fireEvent.press(s.getByLabelText(/December 22/));
+    await act(async () => arrive['2026-12-22'](day('2026-12-22', 'Lonely')));
+    await act(async () => arrive['2026-12-21'](day('2026-12-21', 'Hopeful')));
+    expect(s.queryByText(/verse for Hopeful/)).toBeNull();
+    s.getByText(/verse for Lonely/);
+  });
 });

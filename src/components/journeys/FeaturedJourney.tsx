@@ -29,7 +29,7 @@ export function FeaturedJourney({ path, progress, onOpen }: FeaturedJourneyProps
 
   return (
     // The box is a second, silent way in: screen readers use the button.
-    <PressScale accessible={false} onPress={onOpen} style={[styles.box, { borderColor: tones.border }]}>
+    <PressScale accessible={false} importantForAccessibility="no" focusable={false} onPress={onOpen} style={[styles.box, { borderColor: tones.border }]}>
       <LinearGradient colors={[tones.box, tones.boxEnd]} style={StyleSheet.absoluteFill} pointerEvents="none" />
       <JourneyCorridor total={path.duration} done={done} color={visual.color} />
       <View style={styles.body}>
@@ -89,6 +89,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
   },
   buttonText: {
+    textAlign: 'center',
     fontSize: Typography.sizes.body,
     fontWeight: '700',
     color: Colors.background.primary,

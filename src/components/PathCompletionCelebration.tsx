@@ -232,8 +232,8 @@ export default function PathCompletionCelebration({
   const consistencyMessage = isHope ? '' : getConsistencyMessage(step, path, nextStep);
 
   const confettiPieces = useMemo(
-    () => (isJourneyComplete ? generateConfetti(36, accentColor) : []),
-    [isJourneyComplete, accentColor, visible],
+    () => (isJourneyComplete && !isHope ? generateConfetti(36, accentColor) : []),
+    [isJourneyComplete, isHope, accentColor, visible],
   );
 
   const trimmedReflection = reflectionText?.trim();
@@ -251,7 +251,7 @@ export default function PathCompletionCelebration({
     HapticsService.impactAsync(isJourneyComplete ? 'MEDIUM' : 'LIGHT');
     if (isJourneyComplete) {
       HapticsService.notificationAsync('SUCCESS');
-      setShowConfetti(!reduceMotion);
+      setShowConfetti(!reduceMotion && !isHope);
     }
 
     Animated.parallel([
@@ -274,7 +274,7 @@ export default function PathCompletionCelebration({
 
     const confettiTimer = setTimeout(() => setShowConfetti(false), 3800);
     return () => clearTimeout(confettiTimer);
-  }, [visible, isJourneyComplete, reduceMotion]);
+  }, [visible, isJourneyComplete, isHope, reduceMotion]);
 
   const animateOut = (done: () => void) => {
     Animated.parallel([
@@ -332,8 +332,8 @@ export default function PathCompletionCelebration({
           />
         </Animated.View>
 
-        {showConfetti && (
-          <View style={styles.confettiContainer} pointerEvents="none">
+        {showConfetti && !isHope && (
+          <View testID="confetti" style={styles.confettiContainer} pointerEvents="none">
             {confettiPieces.map((piece) => (
               <ConfettiItem key={piece.id} piece={piece} />
             ))}
@@ -477,7 +477,7 @@ export default function PathCompletionCelebration({
                       ? 'You have reached the end of this journey. All of it stays open to you.'
                       : `You have completed all ${path.duration} days of ${path.title}. May Allah accept your efforts and grant you its fruits.`}
                   </Text>
-                  {onSupport && (
+                  {onSupport && !isHope && (
                     <TouchableOpacity
                       style={styles.supportLine}
                       onPress={onSupport}
@@ -818,6 +818,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
   },
   primaryButtonText: {
+    textAlign: 'center',
     fontSize: Typography.sizes.body,
     fontWeight: '700',
     letterSpacing: 0.3,
@@ -830,6 +831,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   ghostButtonText: {
+    textAlign: 'center',
     fontSize: Typography.sizes.small,
     fontWeight: '500',
     color: `${Colors.text.primary}80`,

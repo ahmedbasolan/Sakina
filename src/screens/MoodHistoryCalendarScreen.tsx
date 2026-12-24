@@ -163,7 +163,9 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
   const [insights, setInsights] = useState<MoodInsight[]>([]);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [dayDetail, setDayDetail] = useState<MoodDayDetail | null>(null);
+  // The first load only. Changing month keeps the page and empties the calendar.
   const [loading, setLoading] = useState(true);
+  const [monthReady, setMonthReady] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
   // Which entries (by index within the open day) have their translation
@@ -171,7 +173,12 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
   // multiple entries; reset whenever a different day's detail loads.
   const [expandedTranslations, setExpandedTranslations] = useState<Set<number>>(new Set());
 
+  // Answers can arrive out of order: only the latest request may be shown.
+  const latestLoad = useRef(0);
+  const latestDay = useRef<string | null>(null);
+
   const loadData = useCallback(async () => {
+    const request = ++latestLoad.current;
     try {
       // getStatsAndInsights is ONE history read. This used to be three: stats
       // and insights side by side here, plus getInsights re-fetching stats
@@ -184,7 +191,9 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
         moodHistoryService.getMoodCalendar(currentMonth.year, currentMonth.month),
         moodHistoryService.getStatsAndInsights(insightWindow),
       ]);
+      if (request !== latestLoad.current) return;
       setMoodData(calendar);
+      setMonthReady(true);
       setStats(derived.stats);
       setInsights(derived.insights);
     } catch (error) {
@@ -194,13 +203,14 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
         error instanceof Error ? error : new Error(String(error)),
       );
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (request === latestLoad.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [currentMonth.year, currentMonth.month]);
 
   useEffect(() => {
-    setLoading(true);
     loadData();
   }, [loadData]);
 
@@ -254,8 +264,11 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
     const target = delta < 0 ? prevTarget : nextTarget;
     if (!isMonthBrowsable(target.year, target.month, windowDays)) return;
     HapticsService.impactAsync('LIGHT');
+    latestDay.current = null;
     setSelectedDay(null);
     setDayDetail(null);
+    setMoodData({});
+    setMonthReady(false);
     setCurrentMonth(target);
   };
 
@@ -267,17 +280,19 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
     HapticsService.impactAsync('LIGHT');
 
     if (selectedDay === dateStr) {
+      latestDay.current = null;
       setSelectedDay(null);
       setDayDetail(null);
       return;
     }
 
+    latestDay.current = dateStr;
     setSelectedDay(dateStr);
     setLoadingDetail(true);
     setExpandedTranslations(new Set());
     try {
       const detail = await moodHistoryService.getDayDetail(dateStr);
-      setDayDetail(detail);
+      if (latestDay.current === dateStr) setDayDetail(detail);
     } catch (error) {
       logServiceError(
         'MoodHistoryCalendarScreen',
@@ -285,7 +300,7 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
         error instanceof Error ? error : new Error(String(error)),
       );
     } finally {
-      setLoadingDetail(false);
+      if (latestDay.current === dateStr) setLoadingDetail(false);
     }
   };
 
@@ -295,8 +310,9 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
   // Moods go to Supabase for a signed-in user, so "local only" was never true
   // for them; and nothing here is encrypted by the app. Say only what holds.
   const privacy = isGuest ? 'Stays on this phone.' : 'Private to your account.';
-  const checkedIn =
-    daysThisMonth > 0
+  const checkedIn = !monthReady
+    ? ''
+    : daysThisMonth > 0
       ? `${daysThisMonth} ${daysThisMonth === 1 ? 'day' : 'days'} checked in, one star each.`
       : 'No check-ins here yet.';
   const headline = stats ? moodHeadline(stats.moodCounts) : null;
@@ -358,7 +374,7 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
         <MainScreenHeader
           eyebrow="YOUR EMOTIONAL LANDSCAPE"
           title={`Your heart in ${MONTH_NAMES[currentMonth.month]}`}
-          note={`${checkedIn} ${privacy}`}
+          note={`${checkedIn} ${privacy}`.trim()}
         />
 
         {stats && (

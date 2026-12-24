@@ -39,7 +39,7 @@ import { HopeJourneyCard } from '../components/journeys/HopeJourneyCard';
 import { JourneyRow } from '../components/journeys/JourneyRow';
 import { AVAILABLE_PATH_IDS } from '../constants/journeyAvailability';
 import { compareExploreOrder, getJourneyAccess } from '../utils/journeyAccess';
-import { matchesJourney, splitShelf } from '../utils/journeyShelf';
+import { HOPE_PATH_ID, matchesJourney, splitShelf } from '../utils/journeyShelf';
 import { formatDateYMD } from '../utils/date';
 
 type FilterTab = 'all' | 'active' | 'completed';
@@ -50,7 +50,10 @@ const MIN_TOUCH = 44;
 
 const isUnderWay = (p: UserPathProgress) => !p.isCompleted && AVAILABLE_PATH_IDS.has(p.pathId);
 
-const RowSeparator = () => <View style={styles.separator} />;
+/** A line under each row, but only space under the Hope card, which has its own edge. */
+const RowSeparator = ({ leadingItem }: { leadingItem?: { id: string } }) => (
+  <View style={leadingItem?.id === HOPE_PATH_ID ? styles.afterHope : styles.separator} />
+);
 
 // ── PathsScreen ─────────────────────────────────────────────────
 export default function PathsScreen() {
@@ -357,9 +360,9 @@ export default function PathsScreen() {
                 {searchQuery.trim()
                   ? 'Try a different search term.'
                   : activeFilter === 'active'
-                    ? 'Begin a path to see it here.'
+                    ? 'Begin a journey to see it here.'
                     : activeFilter === 'completed'
-                      ? 'Complete a path to see it here.'
+                      ? 'Finish a journey to see it here.'
                       : 'Every journey is under Active or Done. New ones will appear here.'}
               </Text>
             </View>
@@ -416,6 +419,7 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   content: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.lg },
   featured: { marginBottom: Spacing.lg },
+  afterHope: { height: Spacing.xl },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.glass.heavy },
   more: { minHeight: MIN_TOUCH, justifyContent: 'center', alignSelf: 'flex-start' },
   moreText: { fontSize: Typography.sizes.body, color: Colors.accent.primary },

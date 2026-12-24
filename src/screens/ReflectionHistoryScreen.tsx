@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Colors, Spacing, BorderRadius, Typography, MoodColors, Layout } from '../theme/DesignSystem';
 import { logServiceError } from '../services/errorLoggingService';
 import {
+  AppState,
   View,
   Text,
   StyleSheet,
@@ -18,7 +19,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { AnimatedMandala } from '../components/AnimatedMandala';
 import { HeaderStars } from '../components/HeaderStars';
 import { JournalPage } from '../components/journal/JournalPage';
@@ -53,8 +54,6 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 const MOOD_COLORS: Record<string, string> = Object.fromEntries(
   Object.entries(MoodColors).map(([k, v]) => [k, v.accent])
 );
-
-const MIN_TOUCH = 44;
 
 // ── Merged entry shape ──────────────────────────────────────────────────
 // This screen is reflections only — things the user actually wrote, whether
@@ -521,16 +520,26 @@ export default function ReflectionHistoryScreen() {
   // On every focus, not only on mount: this tab stays mounted, so a check-in on
   // Home or a note written in a Journey would otherwise not show until restart.
   // The two loads are separate so one failing cannot hide the other.
+  const loadTodayMood = useCallback(() => {
+    const now = new Date();
+    moodHistoryService
+      .getMoodCalendar(now.getFullYear(), now.getMonth())
+      .then((days) => setTodayMood(days[formatDateYMD(now)]?.mood ?? null))
+      .catch(() => setTodayMood(null));
+  }, []);
   useFocusEffect(
     useCallback(() => {
       loadReflections();
-      const now = new Date();
-      moodHistoryService
-        .getMoodCalendar(now.getFullYear(), now.getMonth())
-        .then((days) => setTodayMood(days[formatDateYMD(now)]?.mood ?? null))
-        .catch(() => setTodayMood(null));
-    }, [loadReflections]),
+      loadTodayMood();
+    }, [loadReflections, loadTodayMood]),
   );
+  // An app left open overnight must not ask about yesterday.
+  useEffect(() => {
+    const app = AppState.addEventListener('change', (state) => {
+      if (state === 'active') loadTodayMood();
+    });
+    return () => app.remove();
+  }, [loadTodayMood]);
 
   const handleSaveReflection = async (text: string, title: string, mood?: string) => {
     try {

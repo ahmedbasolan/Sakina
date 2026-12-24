@@ -171,3 +171,40 @@ it('keeps what people type private', () => {
   const src = fs.readFileSync(path.join(__dirname, '../duaSearch.ts'), 'utf8');
   expect(src).not.toMatch(/console\.|logServiceError|AsyncStorage|fetch\(|supabase|Sentry/i);
 });
+
+describe('someone who hurts others and wants to stop', () => {
+  it.each([
+    'I want to stop hitting my kids',
+    'how do i stop hitting my children',
+    'i cant stop hitting my wife',
+    'I hit my kids',
+    'i hit my wife',
+    'i keep hitting my son',
+    'i slapped my daughter',
+  ])('"%s" is offered support and calm, not a message for victims', (q) => {
+    const r = searchDuas(q);
+    expect(r.care).toBe('heavy');
+    expect(r.topics.map((t) => t.id)).toEqual(['anger']);
+    expect(careFor(q)).toBe('heavy');
+  });
+  it.each([
+    'i want him to stop hitting my kids',
+    'he wont stop hitting my kids',
+    'stop hitting my kids',
+    'he hits my kids',
+    'my husband hits me and i hit my kids',
+    'i hit my husband because he hits me',
+  ])('"%s" still puts safety first', (q) => {
+    expect(searchDuas(q).care).toBe('unsafe');
+  });
+  it('never outranks a crisis', () => {
+    expect(searchDuas('i hit my kids and i want to die').care).toBe('crisis');
+  });
+});
+it.each(['grace', 'place', 'trace', 'brace'])('does not read "%s" as a typo of grief', (q) => {
+  expect(searchDuas(q).topics.map((t) => t.id)).not.toContain('grief');
+});
+// On purpose: a helpline shown needlessly costs less than one missed.
+it('keeps the helpline for "I want to die with iman"', () => {
+  expect(searchDuas('I want to die with iman').care).toBe('crisis');
+});

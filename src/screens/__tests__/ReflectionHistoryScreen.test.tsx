@@ -3,7 +3,7 @@
  * Does not catch: keyboard behaviour, or whether SQLite really stored the row.
  */
 import React from 'react';
-import { Dimensions, Modal, StyleSheet, ViewStyle } from 'react-native';
+import { AppState, Dimensions, Modal, StyleSheet, ViewStyle } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { formatDateYMD } from '../../utils/date';
 
@@ -206,4 +206,24 @@ describe('the lit page', () => {
     );
     expect(lines).toHaveLength(0);
   });
+});
+
+it('asks about today when the app is woken the next morning', async () => {
+  const woken: ((state: string) => void)[] = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((_e, handler) => {
+    woken.push(handler as (state: string) => void);
+    return { remove: () => {} } as ReturnType<typeof AppState.addEventListener>;
+  });
+  mockMoods.mockResolvedValue(felt('Hopeful'));
+  const s = await open();
+  s.getByText(/^You felt hopeful today/);
+  mockMoods.mockResolvedValue({});
+  await act(async () => woken.forEach((wake) => wake('active')));
+  s.getByText(GENERAL);
+});
+
+it('gives a screen reader one way in, not two', async () => {
+  const s = await open();
+  const page = s.UNSAFE_getAllByProps({ accessible: false }).find((n) => n.props.onPress);
+  expect([page?.props.importantForAccessibility, page?.props.focusable]).toEqual(['no', false]);
 });

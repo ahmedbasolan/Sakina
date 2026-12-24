@@ -45,6 +45,7 @@ const card = (id: string, day: number) => {
       userProgress={userProgress}
       onContinue={jest.fn()}
       onClose={jest.fn()}
+      onSupport={jest.fn()}
     />,
   );
 };
@@ -74,4 +75,14 @@ it('names the journey in the lesson bar instead of the day', () => {
   );
   view.getByText('Holding On to Hope');
   expect(words(view)).not.toMatch(COUNTED);
+});
+
+it('ends Hope with no confetti and no ask for money, though others keep both', () => {
+  const confetti = (view: ReturnType<typeof render>) => view.queryByTestId('confetti');
+  const hope = card(HOPE_PATH_ID, 7);
+  expect(confetti(hope)).toBeNull();
+  expect(hope.queryByLabelText(/support/i)).toBeNull();
+  const rizq = card('path_rizq_revolution', 7);
+  expect(confetti(rizq)).not.toBeNull();
+  expect(rizq.queryByLabelText(/support/i)).not.toBeNull();
 });

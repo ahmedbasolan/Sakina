@@ -33,7 +33,7 @@ export function JournalPage({ question, onStart, onBegin }: JournalPageProps) {
   return (
     <>
       {/* The page is a second, silent way in: screen readers use the button. */}
-      <PressScale accessible={false} onPress={onStart}>
+      <PressScale accessible={false} importantForAccessibility="no" focusable={false} onPress={onStart}>
         <ArchFrame page style={styles.page}>
           <Text style={styles.question}>{question}</Text>
           <PressScale onPress={onStart} style={styles.button} accessibilityRole="button">
@@ -93,6 +93,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent.primary,
   },
   buttonText: {
+    textAlign: 'center',
     fontSize: Typography.sizes.body,
     fontWeight: '700',
     color: Colors.background.primary,

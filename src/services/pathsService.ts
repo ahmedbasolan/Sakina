@@ -256,11 +256,16 @@ export class PathsService {
     return migrated;
   }
 
+  /** Like loadProgress, but a failed read throws instead of looking like "never begun". */
+  async readProgress(pathId: string): Promise<UserPathProgress | null> {
+    await this.refreshLeaderChoice();
+    const progress = await this.supabaseData.getPathProgress(pathId);
+    return progress ? await this.applyMigrations(progress) : null;
+  }
+
   async loadProgress(pathId: string): Promise<UserPathProgress | null> {
     try {
-      await this.refreshLeaderChoice();
-      const progress = await this.supabaseData.getPathProgress(pathId);
-      return progress ? await this.applyMigrations(progress) : progress;
+      return await this.readProgress(pathId);
     } catch (error) {
       console.error('Error loading path progress:', error);
       return null;

@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, G, LinearGradient, Mask, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Arch, CORRIDOR, clampDone, corridorArches, corridorBeam, corridorLight } from '../utils/journeyCorridor';
 import { journeyTones } from '../utils/journeyTones';
 
@@ -17,10 +17,12 @@ interface JourneyCorridorProps {
   done: number;
   /** The journey's own colour, from `pathVisuals`. */
   color: string;
+  /** Dissolves at the floor, for a page the corridor opens into. */
+  fade?: boolean;
 }
 
 /** One arch per day, finished days lit, a light at the end. */
-export function JourneyCorridor({ total, done, color }: JourneyCorridorProps) {
+export function JourneyCorridor({ total, done, color, fade = false }: JourneyCorridorProps) {
   const tones = journeyTones(color);
   return (
     <View
@@ -43,13 +45,26 @@ export function JourneyCorridor({ total, done, color }: JourneyCorridorProps) {
             <Stop offset="0" stopColor={LIGHT} stopOpacity={0.6} />
             <Stop offset="1" stopColor={LIGHT} stopOpacity={0.12} />
           </LinearGradient>
+          {fade && (
+            <LinearGradient id="corridorDusk" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0.72" stopColor="#fff" />
+              <Stop offset="1" stopColor="#000" />
+            </LinearGradient>
+          )}
+          {fade && (
+            <Mask id="corridorFade">
+              <Rect width={CORRIDOR.width} height={CORRIDOR.height} fill="url(#corridorDusk)" />
+            </Mask>
+          )}
         </Defs>
-        {corridorArches(total, done).map((arch, i) => (
-          <Path key={i} d={arch.d} {...paint(arch, tones)} />
-        ))}
-        <Rect width={CORRIDOR.width} height={CORRIDOR.height} fill="url(#corridorGlow)" />
-        <Path d={corridorBeam(total)} fill="url(#corridorBeam)" />
-        <Path d={corridorLight(total)} fill={LIGHT} />
+        <G mask={fade ? 'url(#corridorFade)' : undefined}>
+          {corridorArches(total, done).map((arch, i) => (
+            <Path key={i} d={arch.d} {...paint(arch, tones)} />
+          ))}
+          <Rect width={CORRIDOR.width} height={CORRIDOR.height} fill="url(#corridorGlow)" />
+          <Path d={corridorBeam(total)} fill="url(#corridorBeam)" />
+          <Path d={corridorLight(total)} fill={LIGHT} />
+        </G>
       </Svg>
     </View>
   );

@@ -17,6 +17,22 @@ import { PressScale } from '../PressScale';
 const NOTE_PAUSE_MS = 600;
 const STAR_MS = 400;
 
+/** The page has gone, so its own "not saved" line cannot be seen. */
+function offerRetry(duaId: string, text: string) {
+  Alert.alert(
+    'Your note was not saved',
+    'The words you just wrote on this dua are not on your phone yet. Try again before you close the app.',
+    [
+      { text: 'Discard', style: 'destructive' },
+      {
+        text: 'Try again',
+        onPress: () => setDuaNote(duaId, text).catch(() => offerRetry(duaId, text)),
+      },
+    ],
+    { cancelable: false },
+  );
+}
+
 interface KeptPanelProps {
   duaId: string;
   topicId: string;
@@ -59,6 +75,7 @@ export function KeptPanel({ duaId, topicId }: KeptPanelProps) {
       if (draft.current.text !== text) return; // newer words have their own save
       draft.current.waiting = true;
       if (mounted.current) setNoteFailed(true);
+      else offerRetry(duaId, text);
     }
   }, [duaId]);
 

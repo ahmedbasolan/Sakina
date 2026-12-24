@@ -94,6 +94,16 @@ export const PathDetailScreen: React.FC = () => {
   const nextStep = path.dailySteps.find((s) => s.day === Math.min(currentDay, totalDays));
   const action = completedDays.length === 0 ? 'Begin' : completedDays.length >= totalDays && !isHope ? 'Finish' : 'Continue';
 
+  const tellUnavailable = (step: PathStep) =>
+    Alert.alert(
+      'A Moment of Patience',
+      "This day's guidance couldn't be loaded. Please check your connection and try again, in shaa Allah.",
+      [
+        { text: 'Not Now', style: 'cancel' },
+        { text: 'Try Again', onPress: () => openDay(step) },
+      ],
+    );
+
   /**
    * Open a specific day's immersive lesson. Seeds fresh progress on first start
    * so tapping "Begin · Day 1" works before a journey has any saved progress.
@@ -106,7 +116,22 @@ export const PathDetailScreen: React.FC = () => {
       setSheetOpen(true);
       return;
     }
-    let progress = userProgress;
+    let progress = userProgress ?? null;
+    if (!progress) {
+      // Tapped before the page finished loading, or after it failed to: look
+      // again, because starting afresh would overwrite the days already done.
+      try {
+        progress = await pathsService.readProgress(path.id);
+      } catch {
+        tellUnavailable(step);
+        return;
+      }
+      if (progress) {
+        const { currentDay: savedDay } = progress;
+        setUserProgress(progress);
+        step = path.dailySteps.find((s) => s.day === Math.min(savedDay, totalDays)) ?? step;
+      }
+    }
     if (!progress) {
       progress = {
         pathId: path.id,
@@ -136,14 +161,7 @@ export const PathDetailScreen: React.FC = () => {
     if (!experience) {
       // Near-unreachable now that all path angles ship in the local seed,
       // but keep a warm, recoverable message for the network-only edge.
-      Alert.alert(
-        'A Moment of Patience',
-        "This day's guidance couldn't be loaded. Please check your connection and try again, in shaa Allah.",
-        [
-          { text: 'Not Now', style: 'cancel' },
-          { text: 'Try Again', onPress: () => openDay(step) },
-        ],
-      );
+      tellUnavailable(step);
       return;
     }
 
@@ -205,14 +223,8 @@ export const PathDetailScreen: React.FC = () => {
         contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxxl }}
       >
         {!isHope && (
-          <View>
-            <JourneyCorridor total={totalDays} done={completedDays.length} color={visual.color} />
-            <LinearGradient
-              colors={[`${Colors.background.primary}00`, Colors.background.primary]}
-              style={styles.corridorFade}
-              pointerEvents="none"
-            />
-          </View>
+          // Fades itself: a painted strip would show its edge against the sky's own gradient.
+          <JourneyCorridor total={totalDays} done={completedDays.length} color={visual.color} fade />
         )}
 
         <View style={styles.intro}>
@@ -310,7 +322,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background.primary },
   header: { paddingHorizontal: Spacing.lg },
   backButton: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
-  corridorFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '28%' },
   intro: { alignItems: 'center', paddingHorizontal: Spacing.xl, gap: Spacing.sm },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.md },
   title: {
@@ -358,6 +369,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontSize: Typography.sizes.body, fontWeight: '700' },
+  buttonText: { textAlign: 'center', fontSize: Typography.sizes.body, fontWeight: '700' },
   days: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.sm },
 });

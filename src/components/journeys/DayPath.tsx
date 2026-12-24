@@ -21,7 +21,7 @@ interface DayPathProps {
   currentDay: number;
   /** Every day is open and none is singled out. */
   finished: boolean;
-  /** Off for the Hope journey: no ticks, no "done". */
+  /** Off for the Hope journey: no ticks, no "done", no day numbers. */
   showProgress: boolean;
   color: string;
   phases?: PathPhase[];
@@ -57,7 +57,9 @@ export function DayPath({
         disabled={waiting}
         style={styles.row}
         accessibilityRole="button"
-        accessibilityLabel={`Day ${step.day}${state}, ${step.title}`}
+        accessibilityLabel={
+          showProgress ? `Day ${step.day}${state}, ${step.title}` : `${step.title}${state}`
+        }
         accessibilityState={{ disabled: waiting }}
       >
         {i > 0 && <View style={[styles.line, styles.above, { backgroundColor: line }]} />}
@@ -75,11 +77,11 @@ export function DayPath({
               size={18}
               color={Colors.accent.light}
             />
-          ) : (
+          ) : showProgress ? (
             <Text style={styles.number} maxFontSizeMultiplier={1.2}>
               {step.day}
             </Text>
-          )}
+          ) : null}
         </View>
         <Text style={[styles.title, waiting && styles.waiting]}>{step.title}</Text>
         {!waiting && (

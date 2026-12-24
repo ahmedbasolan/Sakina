@@ -66,6 +66,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: {
+    textAlign: 'center',
     fontSize: Typography.sizes.body,
     fontWeight: '700',
     color: Colors.background.primary,

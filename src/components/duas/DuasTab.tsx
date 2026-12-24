@@ -59,6 +59,7 @@ export function DuasTab({ kept, onOpenTopic, onOpenMyDuas, header }: DuasTabProp
   const [boxY, setBoxY] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onScreen = useRef(true);
   /** Set just before a dua opens, so coming back finds the same results. */
   const keepWords = useRef(false);
 
@@ -71,7 +72,9 @@ export function DuasTab({ kept, onOpenTopic, onOpenMyDuas, header }: DuasTabProp
   useFocusEffect(
     useCallback(() => {
       keepWords.current = false;
+      onScreen.current = true;
       return () => {
+        onScreen.current = false;
         if (keepWords.current) return;
         stopTimer();
         setQuery('');
@@ -113,7 +116,8 @@ export function DuasTab({ kept, onOpenTopic, onOpenMyDuas, header }: DuasTabProp
     timer.current = setTimeout(() => {
       const next = searchDuas(text);
       setResults(next);
-      if (!next.care) announceCount(next.topics.length); // a card says its own title
+      // A card says its own title. Never talk over a dua that has just opened.
+      if (!next.care && onScreen.current) announceCount(next.topics.length);
     }, PAUSE_MS);
   };
 

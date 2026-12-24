@@ -3,7 +3,7 @@
  * Does not catch: layout, or the access rule itself (journeyAccess.test.ts).
  */
 import React from 'react';
-import { Dimensions, FlatList, ScrollView } from 'react-native';
+import { Dimensions, FlatList, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { STATIC_SPIRITUAL_PATHS } from '../../data/staticPaths';
 
@@ -174,4 +174,13 @@ it('scrolls the header with the list at large text sizes, and pins it otherwise'
   expect(inList()).toBeNull();
   setTextSize(2);
   expect(inList()).not.toBeNull();
+});
+
+it('draws no line against the Hope card', async () => {
+  const s = await open();
+  const { ItemSeparatorComponent: Line } = s.UNSAFE_getByType(FlatList).props;
+  const height = (id: string) =>
+    StyleSheet.flatten(render(<Line leadingItem={{ id }} />).toJSON().props.style);
+  expect(height('path_rizq_revolution').backgroundColor).toBeTruthy();
+  expect(height('path_hope_after_crisis').backgroundColor).toBeUndefined();
 });

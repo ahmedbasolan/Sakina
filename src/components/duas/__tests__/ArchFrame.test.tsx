@@ -56,3 +56,17 @@ it('draws only the top of a very tall sky arch, and carries its sides down with 
   expect(drawn()).toBeLessThanOrEqual(640);
   expect(StyleSheet.flatten(sides()!.props.style).top).toBe(drawn());
 });
+
+it('lines a tall arch\'s sides up with the drawn outline', () => {
+  const view = render(
+    <ArchFrame sky>
+      <Text>a very long verse</Text>
+    </ArchFrame>,
+  );
+  fireEvent(view.getByTestId('arch-frame'), 'layout', { nativeEvent: { layout: { width: 360, height: 6000 } } });
+  const outline = view.UNSAFE_getAllByType(Path)[0].props;
+  const drawnFrom = Number(/^M([\d.]+)/.exec(outline.d)![1]) - outline.strokeWidth / 2;
+  const sides = StyleSheet.flatten(view.getByTestId('arch-sides', { includeHiddenElements: true }).props.style);
+  expect(sides.left).toBeCloseTo(drawnFrom, 1);
+  expect(sides.right).toBeCloseTo(drawnFrom, 1);
+});

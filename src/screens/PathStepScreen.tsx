@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Share, View, StyleSheet } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { HapticsService } from '../services/hapticsService';
-import { UserPathProgress, Content } from '../types';
+import { Content } from '../types';
 import { PathsService } from '../services/pathsService';
 import ImmersiveBackground, { VERSE_SCREEN_PHOTO_OPACITY } from '../components/ImmersiveBackground';
 import PathTopBar from '../components/PathTopBar';

@@ -212,6 +212,7 @@ function unsafeForms(t: string): boolean {
     /\b(?<!(dog|cat|snake|spider|mosquito|something|insect) )(bites?|bit|gropes?|groped|groping) me\b(?! (by|with) (a |the )?(dog|cat|mosquito))/.test(
       t,
     ) ||
+    /\b(he|she|they) (\w+ )?(hits?|beats?|slaps?|slapped|punch(es|ed)?|kicks?|kicked|chok(es|ed)) me\b/.test(t) ||
     /\b(rape|rapes|raped|raping|rapist|stalker|stalked|stalking)\b/.test(t) ||
     /\b(?<!drug |drugs |substance |alcohol )(abuse|abuses|abused|abusing|abuser|abusive)\b(?! (of power|drugs|alcohol))/.test(
       t,
@@ -229,6 +230,18 @@ function unsafeForms(t: string): boolean {
     ) ||
     /\bhelp me escape( from (him|her|them|home|my \w+))?( \||$)/.test(t) ||
     /زواج (اجباري|بالاجبار|قسري|بالغصب)/.test(t)
+  );
+}
+
+/**
+ * They hit someone and say so, or want to stop. The unsafe card is written to
+ * whoever is being hurt, so this gets the heavy card and duas for calm. Anyone
+ * else in the sentence ("he", "me") leaves it to the unsafe rules.
+ */
+function hurtsOthers(t: string): boolean {
+  if (/\b(he|she|they|him|them|us|someone)\b/.test(t) || /\b(?<!help )me\b/.test(t)) return false;
+  return /\b(i|ive) (\w+ ){0,6}(hit|hitting|slap|slapped|slapping|beat|beating|smack|smacked|smacking|punch|punched|punching|shake|shook|shaking) my (own |little |\d+ year old )?(kids?|child|children|son|daughter|baby|toddler|wife|husband|partner|girlfriend|boyfriend|mother|mum|mom|father|dad|parents|brother|sister|family)\b(?! (at|in|to|by|with) )/.test(
+    t,
   );
 }
 
@@ -344,6 +357,7 @@ function care(q: string): CareKind | '' {
     words.some((w) => near(w, 'suicidal') || near(w, 'suicide'))
   )
     return 'crisis';
+  if (hurtsOthers(t)) return 'heavy';
   const who =
       /\b(husband|wife|spouse|partner|fiance|boyfriend|girlfriend|father|mother|dad|mum|mom|step ?father|step ?mother|step ?dad|step ?mum|step ?mom|grandfather|grandad|brother|sister|son|uncle|aunt|cousin|neighbou?r|boss|manager|teacher|ex|man|men|woman|people|roommate|he|she|they|someone|family|parents|in laws)\b/,
     act =
@@ -582,6 +596,7 @@ function find(q: string): Topic[] {
             'horse',
             'money',
             'giving',
+            'grace',
             'owning',
             'seeing',
             'decree',
@@ -802,6 +817,10 @@ export function searchDuas(query: string): { care: CareKind | null; topics: Topi
 
   let kind = careFor(query);
   if (kind === 'crisis') return { care: kind, topics: topicOf('worry') };
+
+  if (kind === 'heavy' && hurtsOthers(plain(norm(query)))) {
+    return { care: kind, topics: topicOf('anger') };
+  }
 
   let topics = find(query);
   if (!kind && topics.length === 0 && unsure(query)) kind = 'heavy';
