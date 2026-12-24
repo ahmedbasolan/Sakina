@@ -24,10 +24,12 @@ const starPositions = [
 ];
 
 interface HeroHeaderProps {
-  fadeAnim: Animated.Value;
-  slideAnim: Animated.Value;
+  /** Plain numbers once the entrance is over. */
+  fadeAnim: Animated.Value | number;
+  slideAnim: Animated.Value | number;
   onSettingsPress: () => void;
   greeting?: string;
+  prayerLine?: React.ReactNode;
 }
 
 const SETTINGS_ICON_SIZE = 22;
@@ -39,7 +41,7 @@ const MANDALA_TOP = 10;
 const OUTER_SIZE = 300;
 const INNER_SIZE = 220;
 
-export function HeroHeader({ fadeAnim, slideAnim, onSettingsPress, greeting }: HeroHeaderProps) {
+export function HeroHeader({ fadeAnim, slideAnim, onSettingsPress, greeting, prayerLine }: HeroHeaderProps) {
   const { width: screenWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
@@ -112,11 +114,15 @@ export function HeroHeader({ fadeAnim, slideAnim, onSettingsPress, greeting }: H
         <Animated.View style={[styles.greetingBlock, { opacity: greetingFade, marginTop: safeTop + SETTINGS_ICON_SIZE + Spacing.sm }]}>
           <Text style={styles.greetingCaption}>{greeting}</Text>
           <Text style={styles.greetingTitle}>Assalamu Alaikum</Text>
+          {prayerLine}
         </Animated.View>
       )}
 
       {/* Bismillah — gold calligraphy centred over the mandala, same calm fade */}
-      <Animated.Text style={[styles.bismillah, { opacity: greetingFade }]}>
+      <Animated.Text
+        style={[styles.bismillah, { opacity: greetingFade }]}
+        accessibilityLanguage="ar"
+      >
         بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
       </Animated.Text>
 

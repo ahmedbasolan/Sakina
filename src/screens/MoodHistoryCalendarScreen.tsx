@@ -106,7 +106,7 @@ function formatDayHeader(dateStr: string): string {
 
 // ── Card surface ──────────────────────────────────────────────────
 // Same neutral-base + low-alpha diagonal accent-tint recipe used across the
-// app's other cards (StreakBar, Verse of the Day, mood grid), applied here
+// app's other cards (the mood pop-up, journeys), applied here
 // so Calendar/Day-Detail/Distribution share the same visual language.
 function CardSurface({ children, style }: { children: React.ReactNode; style?: any }) {
   return (

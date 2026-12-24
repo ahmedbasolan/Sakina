@@ -32,8 +32,8 @@ export interface MoodVisual {
   arabic: string;
   /**
    * Title Case. Casing is presentation — a screen that wants caps sets
-   * textTransform in its own style. Storing 'GRATEFUL' is what made
-   * SmartMoodGrid re-lowercase it at render time to get a sentence back.
+   * textTransform in its own style. Storing 'GRATEFUL' once made
+   * Home re-lowercase it at render time to get a sentence back.
    */
   label: string;
   /** One-line emotional theme: 'Abundance', 'Seeking Ease'. Check-in modal. */

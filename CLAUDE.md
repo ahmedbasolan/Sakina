@@ -104,8 +104,9 @@ translate to our stack — never paste web code.
 ## Quoting Quran Text — non-negotiable
 
 This exact bug shipped three times in one session (`dailyVerseService.ts`,
-`StreakBar.tsx`, `SpiritualWindowBanner.tsx` all quoted verse fragments as if
-they were the full ayah). Treat these as hard rules, not style preferences:
+and Home's streak and spiritual-time cards, both since removed, all quoted
+verse fragments as if they were the full ayah). Treat these as hard rules, not
+style preferences:
 
 1. **Always the complete ayah, never a clause.** If a UI cites "Surah X:Y",
    the Arabic + translation must be the full text of that ayah, start to end
@@ -143,15 +144,14 @@ they were the full ayah). Treat these as hard rules, not style preferences:
    that flips to `undefined` on tap, per `QuranLibraryScreen.tsx`'s
    `VerseCard`) is fine — the complete ayah is still genuinely reachable, not
    hidden. What's banned is a clamp with no expand affordance at all. If a
-   fixed-height container is used instead of expand-on-tap (e.g.
-   `VerseOfTheDay.tsx`), don't pair it with `overflow: 'hidden'` unless
-   you've actually budgeted the height for the longest real entry with
+   fixed-height container is used instead of expand-on-tap, don't pair it
+   with `overflow: 'hidden'` unless you've actually budgeted the height for the longest real entry with
    margin — an unverified fixed height + hidden overflow is a silent clip
-   with extra steps.
+   with extra steps. Home's `VerseArch.tsx` is the pattern to copy: it grows.
 5. **Places with verse content, so far:** `src/data/quranData.ts` (already
-   sourced from the Quran.com API — the standard to match), and the three
-   files above. Swept 2026-08-12 and currently clean: `dailyVerseService.ts`
-   and `StreakBar.tsx` (every entry carries a sibling `ref` field with the
+   sourced from the Quran.com API — the standard to match), and
+   `dailyVerseService.ts`. Swept 2026-08-12 and currently clean:
+   `dailyVerseService.ts` (every entry carries a sibling `ref` field with the
    ayah complete), `pathsService.ts`'s `getStepMotivation`, and
    `NotificationScreen.tsx`'s onboarding previews. `quranService.ts`,
    `contentRepository.ts` and `sunnahEnricher.ts` were checked the same day

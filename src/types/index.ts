@@ -31,8 +31,8 @@ export type PrayerContext =
   | 'general'; // Any time
 
 // ─── Mood UI Config ────────────────────────────────────────────
-// Single canonical definition — previously duplicated in HomeScreen,
-// MoodButton, and SmartMoodGrid with no shared source.
+// Single canonical definition — previously duplicated in three places
+// with no shared source.
 export interface MoodConfig {
   id: Mood;
   label: string;

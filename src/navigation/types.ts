@@ -56,5 +56,5 @@ export type MainTabParamList = {
   Journeys: undefined;
   Streak: undefined;
   Journal: undefined;
-  Library: undefined;
+  Library: { tab?: 'duas' } | undefined;
 };

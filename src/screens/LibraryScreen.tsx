@@ -287,7 +287,7 @@ function downloadBarPercent(p: DownloadProgress): number {
   return Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 }
 
-export default function LibraryScreen({ navigation }: any) {
+export default function LibraryScreen({ navigation, route }: any) {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<Tab>('saved');
   const [searchQuery, setSearchQuery] = useState('');
@@ -401,6 +401,14 @@ export default function LibraryScreen({ navigation }: any) {
     setFocusSearch(false);
     setActiveTab(tab);
   }, []);
+
+  // Ask Allah on Home. Cleared once used, so it cannot override a later choice.
+  const requestedTab = route?.params?.tab;
+  useEffect(() => {
+    if (requestedTab !== 'duas') return;
+    if (DUAS_ENABLED) switchTab('duas');
+    navigation.setParams({ tab: undefined });
+  }, [requestedTab, switchTab, navigation]);
 
   const openSearch = useCallback(() => {
     setFocusSearch(true);

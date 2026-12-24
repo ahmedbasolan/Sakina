@@ -318,3 +318,40 @@ describe('the verse in the light', () => {
     expect(arabic.props.numberOfLines).toBeUndefined();
   });
 });
+
+describe('arriving from Ask Allah', () => {
+  const show = (tab?: 'duas') => {
+    const navigation = { navigate: jest.fn(), setParams: jest.fn() };
+    const screen = (params?: object) => <LibraryScreen navigation={navigation} route={{ params }} />;
+    return { s: render(screen(tab && { tab })), screen, navigation };
+  };
+  const chosen = (s: ReturnType<typeof render>, name: string) =>
+    s.getByRole('tab', { name }).props.accessibilityState.selected;
+
+  it('opens on Duas, even when Surahs was open', async () => {
+    mockDuas = true;
+    const { s, screen, navigation } = show();
+    await act(async () => {});
+    fireEvent.press(s.getByRole('tab', { name: 'Surahs' }));
+    s.rerender(screen({ tab: 'duas' }));
+    await act(async () => {});
+    expect(chosen(s, 'Duas')).toBe(true);
+    expect(navigation.setParams).toHaveBeenCalledWith({ tab: undefined });
+  });
+
+  it('does not pull them back once they choose another tab', async () => {
+    mockDuas = true;
+    const { s, screen } = show('duas');
+    await act(async () => {});
+    s.rerender(screen({ tab: undefined }));
+    fireEvent.press(s.getByRole('tab', { name: 'Saved' }));
+    await act(async () => { mockFocus.forEach((cb) => cb()); });
+    expect(chosen(s, 'Saved')).toBe(true);
+  });
+
+  it('ignores it when duas are off', async () => {
+    const { s } = show('duas');
+    await act(async () => {});
+    expect(chosen(s, 'Saved')).toBe(true);
+  });
+});

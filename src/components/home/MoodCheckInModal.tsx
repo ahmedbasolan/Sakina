@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
   },
   moodCard: {
     width: '100%',
-    height: 94,
+    minHeight: 94,
     borderRadius: BorderRadius.lg + 2,
     borderWidth: 1,
     padding: Spacing.md - 2,
@@ -589,6 +589,7 @@ const styles = StyleSheet.create({
   },
   cardTopRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
@@ -627,7 +628,8 @@ const styles = StyleSheet.create({
   },
   wideMoodCard: {
     width: '100%',
-    height: 76,
+    minHeight: 76,
+    paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.lg + 2,
     borderWidth: 1,
     paddingHorizontal: Spacing.md,
