@@ -369,4 +369,16 @@ describe('compact, after a mood check-in', () => {
     await act(async () => answer([]));
     s.getByText('Keep this dua');
   });
+
+  it('stays kept when an older read finishes after the tap', async () => {
+    mockRepo.getKeptDuas.mockResolvedValue([]);
+    const s = await show();
+    let answer: (rows: KeptDua[]) => void = () => {};
+    mockRepo.getKeptDuas.mockReturnValue(new Promise((done) => { answer = done; }));
+    act(() => focus());
+    fireEvent.press(s.getByText('Keep this dua'));
+    await settle();
+    await act(async () => answer([]));
+    s.getByText('Kept in My duas');
+  });
 });

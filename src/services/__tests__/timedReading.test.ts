@@ -130,6 +130,15 @@ describe('a lock-screen verse', () => {
     expect(await buildVerseReading(ref)).not.toBeNull();
   });
 
+  it('opens even when the save never finishes', async () => {
+    jest.useFakeTimers();
+    mockPersist.mockReturnValue(new Promise(() => {}));
+    const done = jest.fn();
+    buildVerseReading(ref).then(done);
+    await jest.advanceTimersByTimeAsync(2_100);
+    expect(done).toHaveBeenCalledWith(expect.objectContaining({ reading: true }));
+  });
+
   it('is null for a reference we do not have', async () => {
     expect(await buildVerseReading('Nowhere 0:0')).toBeNull();
   });

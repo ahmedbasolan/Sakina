@@ -78,9 +78,19 @@ function navigateFromAction(action: NotificationAction | undefined, data: Record
  * Handles a notification response (tap). Shared by the real-time listener
  * and the cold-start check (getLastNotificationResponseAsync).
  */
+let lastHandled: string | null = null;
+
 function handleNotificationResponse(response: Notifications.NotificationResponse) {
   const data = response?.notification?.request?.content?.data as Record<string, unknown> | undefined;
   if (!data?.action) return;
+  // The tap that opened the app can reach both the listener and the cold-start
+  // check. The date tells it from the next day's reminder, which reuses the identifier.
+  const { identifier } = response.notification.request;
+  if (identifier) {
+    const tap = `${identifier}@${response.notification.date}`;
+    if (tap === lastHandled) return;
+    lastHandled = tap;
+  }
   navigateFromAction(data.action as NotificationAction, data);
 }
 

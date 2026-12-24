@@ -84,6 +84,9 @@ jest.mock('../../database/connection', () => ({
   ),
 }));
 
+const mockClearWindow = jest.fn(async () => {});
+jest.mock('../windowGuidanceCache', () => ({ clearWindowGuidance: () => mockClearWindow() }));
+
 jest.mock('../../database/operations', () => ({
   clearAllLocalUserData: (...a: any[]) => mockClearAllLocalUserData(...(a as [])),
   LOCAL_DATA_OWNER_KEY: 'local_data_owner',
@@ -161,6 +164,19 @@ describe('claimLocalDataForUser', () => {
     // Their own queued rows still reach their own account.
     expect(mockSupabaseWrites).toContain('user_history.insert');
     expect(kvStore['local_data_owner']).toBe('user-A');
+  });
+
+  it("forgets the last person's moods for this prayer window with their data, and only then", async () => {
+    mockCurrentUserId = 'user-B';
+    kvStore['local_data_owner'] = 'user-B';
+    mockClearWindow.mockClear();
+    await service().claimLocalDataForUser('user-B');
+    expect(mockClearWindow).not.toHaveBeenCalled();
+    kvStore['local_data_owner'] = 'user-A';
+    mockClearWindow.mockRejectedValueOnce(new Error('storage'));
+    await service().claimLocalDataForUser('user-B');
+    expect(mockClearWindow).toHaveBeenCalledTimes(1);
+    expect(kvStore['local_data_owner']).toBe('user-B');
   });
 
   it('wipes instead of uploading when the data belongs to another account', async () => {

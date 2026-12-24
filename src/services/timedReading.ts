@@ -17,6 +17,7 @@ import { getSpiritualWindowName } from '../utils/prayerContext';
 export type GuidanceParams = RootStackParamList['Guidance'];
 
 const GIVE_UP_MS = 10_000;
+const SAVE_WAIT_MS = 2_000;
 
 async function moodToday(now: Date): Promise<Mood> {
   try {
@@ -64,10 +65,17 @@ export async function buildVerseReading(ref: string): Promise<GuidanceParams | n
     // No context of its own, so no context page.
     angle: { id: `${id}_angle`, contentId: id, mood: 'Calm', angle: '' },
   };
-  // Without its content row, a bookmark on it would vanish from Saved.
-  await persistSyntheticContent([experience]).catch((error) =>
+  // Without its content row, a bookmark on it would vanish from Saved. The verse
+  // is already in hand, so a slow save must not keep it from opening.
+  const saved = persistSyntheticContent([experience]).catch((error) =>
     logServiceError('timedReading', 'buildVerseReading', error instanceof Error ? error : new Error(String(error))),
   );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    saved,
+    new Promise<void>((resolve) => { timer = setTimeout(resolve, SAVE_WAIT_MS); }),
+  ]);
+  clearTimeout(timer);
   return { experience, mood: 'Calm', islamicTerm: 'A Moment of Reflection', reading: true };
 }
 

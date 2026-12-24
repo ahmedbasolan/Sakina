@@ -159,7 +159,7 @@ export default function HomeScreen({ navigation, route }: { navigation: any; rou
   // Which mood card is currently loading guidance (shows spinner while fetch runs)
   const [loadingMood, setLoadingMood] = useState<Mood | null>(null);
   // Ref so handleMoodTap can read the current mood without taking a dep on it
-  // (avoids invalidating pressHandlers → SmartMoodCard memo on every tap)
+  // (avoids invalidating pressHandlers → HeartSection's memo on every tap)
   const localSelectedMoodRef = useRef<Mood | null>(localSelectedMood);
   useEffect(() => { localSelectedMoodRef.current = localSelectedMood; }, [localSelectedMood]);
 

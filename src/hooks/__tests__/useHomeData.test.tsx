@@ -9,14 +9,16 @@ jest.mock('../../services/moodHistoryService', () => ({
   moodHistoryService: { getDayDetail: (d: string) => mockDetail(d), getStats: async () => ({ currentStreak: 0 }) },
 }));
 const mockLocation = jest.fn();
+const mockTimes = jest.fn();
+const mockVerse = jest.fn();
 jest.mock('../../services/locationStorage', () => ({ getUserLocation: () => mockLocation() }));
 jest.mock('../../services/prayerTimesService', () => ({
   __esModule: true,
   default: {
     getInstance: () => ({
-      getTimingsByCity: async () => ({ timings: { Fajr: '05:30' } }),
+      getTimingsByCity: (city: string) => mockTimes(city),
       determineContextFromTimings: () => 'asr',
-      getNextPrayerInfo: () => ({ name: 'Asr', time: '15:17', minutesRemaining: 5 }),
+      getNextPrayerInfo: (t: any) => ({ name: 'Asr', time: t.Asr, minutesRemaining: 5 }),
     }),
   },
 }));
@@ -40,7 +42,7 @@ jest.mock('../../services/notificationService', () => ({
     }),
   },
 }));
-jest.mock('../../services/dailyVerseService', () => ({ getDailyVerse: async () => ({}), getDailyVerseSync: () => ({}) }));
+jest.mock('../../services/dailyVerseService', () => ({ getDailyVerse: () => mockVerse(), getDailyVerseSync: () => ({}) }));
 jest.mock('../../services/errorLoggingService', () => ({ logServiceError: jest.fn() }));
 jest.mock('../../services/freemiumService', () => ({ FreemiumService: { getInstance: () => ({}) } }));
 jest.mock('../../services/liveActivity/liveActivityService', () => ({
@@ -71,6 +73,8 @@ const open = async () => {
 beforeEach(() => {
   freeze(24, 21);
   mockLocation.mockReset().mockResolvedValue(null);
+  mockTimes.mockReset().mockResolvedValue({ timings: { Fajr: '05:30', Asr: '15:17' } });
+  mockVerse.mockReset().mockResolvedValue({ ref: 'today' });
   mockProgress.mockReset().mockResolvedValue([]);
   mockDetail.mockReset().mockImplementation(async (d: string) =>
     d === '2026-12-24' ? { entries: [{ mood: 'Sad', timestamp: new Date(2026, 11, 24, 20).getTime() }] } : null);
@@ -122,4 +126,62 @@ it("gives a journey's name and finished days", async () => {
   expect((await open()).result.current.activePath).toMatchObject({
     title: 'Salah Transformation', doneDays: 3, totalDays: 7,
   });
+});
+
+describe('after choosing another place', () => {
+  const london = { city: 'London', country: 'UK' };
+
+  it('never shows the old times under the new city', async () => {
+    const { result } = await open();
+    expect(result.current.nextPrayer?.time).toBe('15:17');
+    mockLocation.mockResolvedValue(london);
+    mockTimes.mockRejectedValue(new Error('offline'));
+    await act(async () => { await result.current.loadPrayerData(); });
+    expect(result.current).toMatchObject({ currentCity: 'London', nextPrayer: null, prayerTimings: null });
+    await act(async () => { jest.advanceTimersByTime(60_000); });
+    expect(result.current.nextPrayer).toBeNull();
+  });
+
+  it('ignores the old city answering late', async () => {
+    const { result } = await open();
+    let late: (v: any) => void = () => {};
+    mockTimes.mockImplementation((city: string) => city === 'London'
+      ? Promise.resolve({ timings: { Asr: '13:40' } })
+      : new Promise((done) => { late = done; }));
+    act(() => { void result.current.loadPrayerData(); });
+    await settle();
+    mockLocation.mockResolvedValue(london);
+    await act(async () => { await result.current.loadPrayerData(); });
+    await act(async () => late({ timings: { Asr: '15:17' } }));
+    await settle();
+    expect(result.current.nextPrayer?.time).toBe('13:40');
+  });
+
+  it('keeps the times when the same place fails to refresh', async () => {
+    mockLocation.mockResolvedValue(london);
+    const { result } = await open();
+    mockTimes.mockRejectedValue(new Error('offline'));
+    await act(async () => { await result.current.loadPrayerData(); });
+    expect(result.current.nextPrayer?.time).toBe('15:17');
+  });
+});
+
+it('brings the new verse and prayer times when left open past midnight', async () => {
+  const { result } = await open();
+  mockVerse.mockResolvedValue({ ref: 'tomorrow' });
+  mockTimes.mockClear();
+  jest.setSystemTime(new Date(2026, 11, 25, 0, 1));
+  await act(async () => { jest.advanceTimersByTime(60_000); });
+  await settle();
+  expect(result.current.dailyVerse).toEqual({ ref: 'tomorrow' });
+  expect(mockTimes).toHaveBeenCalledTimes(1);
+});
+
+it('loads once when brought back on a new day', async () => {
+  await open();
+  mockTimes.mockClear();
+  jest.setSystemTime(new Date(2026, 11, 25, 9));
+  await act(async () => wake('active'));
+  await settle();
+  expect(mockTimes).toHaveBeenCalledTimes(1);
 });

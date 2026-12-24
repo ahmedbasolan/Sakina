@@ -41,3 +41,14 @@ it('leaves the other reminders alone', () => {
     screen: 'Home', params: { openCheckIn: true, window: 'morning' },
   });
 });
+
+it('opens one page for one tap that is reported twice', () => {
+  const response = (date: number) => ({
+    notification: { date, request: { identifier: 'spiritual-asr', content: { data: { action: 'spiritual_window' } } } },
+  });
+  mockTap(response(1));
+  mockTap(response(1));
+  expect(mockNavigate).toHaveBeenCalledTimes(1);
+  mockTap(response(2)); // the next day's reminder has the same identifier
+  expect(mockNavigate).toHaveBeenCalledTimes(2);
+});

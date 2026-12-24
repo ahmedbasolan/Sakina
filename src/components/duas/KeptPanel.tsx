@@ -56,6 +56,8 @@ export function KeptPanel({ duaId, topicId, compact = false }: KeptPanelProps) {
   const draft = useRef({ text: '', waiting: false });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const busy = useRef(false);
+  /** Counts taps, so a read that began before one cannot undo what it shows. */
+  const changes = useRef(0);
   const mounted = useRef(true);
   const navigation = useContext(NavigationContext);
   const light = useFadeOnChange(justKept ? 'kept' : '', STAR_MS);
@@ -83,9 +85,10 @@ export function KeptPanel({ duaId, topicId, compact = false }: KeptPanelProps) {
 
   const load = useCallback(async (quietly = false) => {
     if (!quietly) setStatus('loading');
+    const before = changes.current;
     try {
       const row = (await getKeptDuas()).find((r) => r.duaId === duaId);
-      if (!mounted.current) return;
+      if (!mounted.current || changes.current !== before) return;
       draft.current = { text: row?.note ?? '', waiting: false };
       setKept(!!row);
       setNote(row?.note ?? '');
@@ -126,6 +129,7 @@ export function KeptPanel({ duaId, topicId, compact = false }: KeptPanelProps) {
   const change = async (show: () => void, save: () => Promise<void>, undo: () => void) => {
     if (busy.current) return;
     busy.current = true;
+    changes.current += 1;
     setSaveFailed(false);
     show();
     try {

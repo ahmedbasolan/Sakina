@@ -2,7 +2,8 @@
  * The verses shown as readings in the last seven days.
  *
  * A reading is not a check-in, so it leaves no mood history, and the rotation
- * would otherwise keep serving the same few verses. No mood is stored here.
+ * would otherwise keep serving the same few verses. An
+ * angle id can name a mood, but the app chose it: it is not how they said they felt.
  */
 import { dbQuery } from '../database/connection';
 import { logServiceError } from './errorLoggingService';
