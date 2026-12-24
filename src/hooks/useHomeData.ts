@@ -32,16 +32,21 @@ import { WidgetService } from '../services/widget/widgetService';
 import { loadSchedulingTimings } from '../services/schedulingTimings';
 import { loadSeenStreakMilestones, saveSeenStreakMilestones } from '../services/streakMilestoneStore';
 import { STREAK_MILESTONES } from '../constants';
+import { moodHistoryService } from '../services/moodHistoryService';
+import { PathsService } from '../services/pathsService';
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
 export interface ActivePath {
   /** Lets the Home card open this journey directly instead of the list. */
   pathId: string;
+  title: string;
   pathLabel: string;
   stepTitle: string;
   stepFocus?: string;
   currentDay: number;
+  /** Finished days, which need not be the first ones. */
+  doneDays: number;
   totalDays: number;
   // Both come from getPathVisual(pathId) — the same registry PathsScreen and
   // PathDetailScreen use — so this card matches the journey's identity
@@ -82,6 +87,8 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [currentCity, setCurrentCity] = useState('Dubai');
   const [currentCountry, setCurrentCountry] = useState('UAE');
+  /** False until they choose a place: the times are then Dubai's, not theirs. */
+  const [located, setLocated] = useState(false);
   const [fajrTime, setFajrTime] = useState<string | null>(null);
 
   // ── Streak / mood state ───────────────────────────────────────────────────
@@ -125,6 +132,7 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
       const country = savedLocation?.country || 'UAE';
       setCurrentCity(city);
       setCurrentCountry(country);
+      setLocated(!!savedLocation);
 
       // `!== undefined`, not truthiness — latitude/longitude of exactly 0
       // (equator / prime meridian) are valid coordinates.
@@ -199,7 +207,6 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
 
   const loadStreakData = useCallback(async () => {
     try {
-      const { moodHistoryService } = await import('../services/moodHistoryService');
       const stats = await moodHistoryService.getStats();
       setStreakDays(stats.currentStreak);
       setStreakCount(stats.currentStreak);
@@ -237,9 +244,9 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
     setStreakMilestone(null);
   }, [streakMilestone]);
 
+  const moodDay = useRef(formatDateYMD());
   const checkTodayMood = useCallback(async () => {
     try {
-      const { moodHistoryService } = await import('../services/moodHistoryService');
 
       // "Checked in today" must reflect whether TODAY actually has an entry —
       // not the streak. getStats keeps currentStreak > 0 through a one-day grace
@@ -256,12 +263,16 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
         setLastCheckin({ moodId: last.mood, timestamp: last.timestamp });
         setLocalSelectedMood(last.mood);
       } else {
+        // A new day: yesterday's mood is no longer how they feel. On the same day
+        // it may be a tap that is still being saved, so leave it.
+        if (moodDay.current !== todayStr) setLocalSelectedMood(null);
         const yestStr = formatDateYMD(subtractDays(new Date(), 1));
         const yDetail = await moodHistoryService.getDayDetail(yestStr);
         if (yDetail && yDetail.entries.length > 0) {
           setLastCheckin({ moodId: yDetail.entries[0].mood, timestamp: yDetail.entries[0].timestamp });
         }
       }
+      moodDay.current = todayStr;
     } catch {
       // Non-fatal: mood check-in state is cosmetic
     }
@@ -271,7 +282,6 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
 
   const loadActivePath = useCallback(async () => {
     try {
-      const { PathsService } = await import('../services/pathsService');
       const pathsService = PathsService.getInstance();
       const allProgress = await pathsService.getAllProgress();
 
@@ -313,10 +323,12 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
       const visual = getPathVisual(path.id);
       setActivePath({
         pathId: path.id,
+        title: path.title,
         pathLabel: `${path.duration}-DAY PATH`,
         stepTitle: currentStep?.title || path.title,
         stepFocus: currentStep?.focus || path.description,
         currentDay: latest.currentDay,
+        doneDays: latest.completedDays.length,
         totalDays: path.duration,
         color: visual.color,
         icon: visual.icon,
@@ -401,6 +413,12 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
     };
   }, [loadPrayerData, loadStreakData, loadActivePath, checkTodayMood]);
 
+  // Left open past midnight, nothing else would notice the new day.
+  const today = formatDateYMD(new Date(now));
+  useEffect(() => {
+    if (moodDay.current !== today) void checkTodayMood();
+  }, [today, checkTodayMood]);
+
   // ── Exposed interface ─────────────────────────────────────────────────────
 
   return {
@@ -411,6 +429,7 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
     loadingPrayers,
     currentCity,
     currentCountry,
+    located,
     fajrTime,
     showLocationModal,
     setShowLocationModal,

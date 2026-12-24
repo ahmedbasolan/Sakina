@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { BorderRadius, Colors, Spacing, Typography } from '../../theme/DesignSystem';
 import { HelplineLink } from '../HelplineLink';
 import { PressScale } from '../PressScale';
@@ -9,12 +9,13 @@ const MIN_TOUCH = 44;
 interface HopeJourneyCardProps {
   title: string;
   onOpen: () => void;
+  style?: StyleProp<ViewStyle>;
 }
 
 /** Still, uncounted, and one tap from a person. */
-export function HopeJourneyCard({ title, onOpen }: HopeJourneyCardProps) {
+export function HopeJourneyCard({ title, onOpen, style }: HopeJourneyCardProps) {
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, style]}>
       <PressScale onPress={onOpen} style={styles.open} accessibilityRole="button">
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.body}>For when life feels too heavy. Go at any pace.</Text>
