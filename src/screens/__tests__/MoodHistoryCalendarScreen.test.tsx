@@ -10,13 +10,17 @@ let mockAuth = { user: { id: 'u' } as object | null, isGuest: false };
 let mockPremium = false;
 let mockSlowMonth: { month: number; days: Promise<object> } | null = null;
 const mockStats = jest.fn();
+const mockNavigate = jest.fn();
+let mockDuas = true;
+jest.mock('../../constants/features', () => ({ get DUAS_ENABLED() { return mockDuas; } }));
+jest.mock('../../components/SakinaLantern', () => ({ SakinaLantern: () => null }));
 const mockDetail = jest.fn();
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
+  useNavigation: () => ({ navigate: (...a: unknown[]) => mockNavigate(...a), goBack: jest.fn() }),
   useFocusEffect: (cb: () => void) => jest.requireActual('react').useEffect(cb, [cb]),
 }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: () => null }));
@@ -53,6 +57,7 @@ jest.mock('../../services/moodHistoryService', () => ({
   },
 }));
 
+import { getDua, getTopic } from '../../data/duaData';
 import MoodHistoryCalendarScreen from '../MoodHistoryCalendarScreen';
 
 const stats = {
@@ -178,5 +183,40 @@ describe('quick taps', () => {
     await act(async () => arrive['2026-12-21'](day('2026-12-21', 'Hopeful')));
     expect(s.queryByText(/verse for Hopeful/)).toBeNull();
     s.getByText(/verse for Lonely/);
+  });
+});
+
+describe('a dua for the mood they feel most', () => {
+  const dua = getDua(getTopic('lonely')!.set[0].id)!;
+  const CARD = `Lonely on 8 of the last 30 days. ${dua.title}, ${dua.source}`;
+  beforeEach(() => {
+    mockDuas = true;
+    mockNavigate.mockReset();
+    mockStats.mockResolvedValue({ stats, insights: [], duaMood: { mood: 'Lonely', days: 8 } });
+  });
+  afterEach(() => { mockDuas = true; });
+
+  it.each([[false], [true]])('shows one card that opens the topic (Pro: %s)', async (pro) => {
+    mockPremium = pro;
+    const s = await open();
+    s.getByText('Lonely on 8 of the last 30 days');
+    s.getByText(`${dua.title}, ${dua.source}`);
+    fireEvent.press(s.getByRole('button', { name: CARD }));
+    expect(mockNavigate).toHaveBeenCalledWith('Dua', { topicId: 'lonely' });
+  });
+
+  it('is absent without such a mood, or with duas off', async () => {
+    mockDuas = false;
+    const off = await open();
+    expect(off.queryByText(/of the last 30 days/)).toBeNull();
+    off.unmount();
+    mockDuas = true;
+    mockStats.mockResolvedValue({ stats, insights: [], duaMood: null });
+    expect((await open()).queryByText(/of the last 30 days/)).toBeNull();
+  });
+
+  it('is absent when history fails to load', async () => {
+    mockStats.mockRejectedValue(new Error('offline'));
+    expect((await open()).queryByText(/of the last 30 days/)).toBeNull();
   });
 });

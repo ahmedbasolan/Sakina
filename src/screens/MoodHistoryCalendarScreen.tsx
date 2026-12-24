@@ -30,7 +30,7 @@ import {
   MoodDayEntry,
   MoodDayDetail,
   MoodStats,
-  MoodInsight,
+  MoodForDua, MoodInsight,
 } from '../services/moodHistoryService';
 import { HapticsService } from '../services/hapticsService';
 import { NoReflections } from '../components/EmptyStates';
@@ -38,7 +38,9 @@ import { logServiceError } from '../services/errorLoggingService';
 import { useAuth } from '../context/AuthContext';
 import { MainScreenHeader } from '../components/MainScreenHeader';
 import { MONTH_NAMES, MoodSky } from '../components/mood/MoodSky';
+import { MoodDuaCard } from '../components/mood/MoodDuaCard';
 import { MoodTotals } from '../components/mood/MoodTotals';
+import { DUAS_ENABLED } from '../constants/features';
 import { StreakStrip } from '../components/mood/StreakStrip';
 import { FreemiumService, PREMIUM_HISTORY_WINDOW_DAYS } from '../services/freemiumService';
 import { HistoryWindowNotice } from '../components/HistoryWindowNotice';
@@ -161,6 +163,7 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
   const [moodData, setMoodData] = useState<Record<string, MoodDayEntry>>({});
   const [stats, setStats] = useState<MoodStats | null>(null);
   const [insights, setInsights] = useState<MoodInsight[]>([]);
+  const [duaMood, setDuaMood] = useState<MoodForDua | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [dayDetail, setDayDetail] = useState<MoodDayDetail | null>(null);
   // The first load only. Changing month keeps the page and empties the calendar.
@@ -196,6 +199,7 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
       setMonthReady(true);
       setStats(derived.stats);
       setInsights(derived.insights);
+      setDuaMood(derived.duaMood);
     } catch (error) {
       logServiceError(
         'MoodHistoryCalendarScreen',
@@ -635,6 +639,15 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
           </View>
         )}
 
+        {DUAS_ENABLED && duaMood && (
+          <View style={styles.duaCard}>
+            <MoodDuaCard
+              {...duaMood}
+              onOpenTopic={(topicId) => navigation.navigate('Dua', { topicId })}
+            />
+          </View>
+        )}
+
         {/* Premium Gated Analytics & Insights Teaser / Paid Access */}
         {stats &&
           stats.totalDaysTracked > 0 &&
@@ -747,6 +760,7 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
 
 // ── Styles ──────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
+  duaCard: { marginBottom: Spacing.xxl },
   insight: {
     gap: Spacing.xs,
   },
