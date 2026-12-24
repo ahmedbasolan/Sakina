@@ -34,6 +34,7 @@ import SurahReaderScreen from '../screens/SurahReaderScreen';
 import DuaScreen from '../screens/DuaScreen';
 import MyDuasScreen from '../screens/MyDuasScreen';
 import SupportSakinaScreen from '../screens/SupportSakinaScreen';
+import ReadingScreen from '../screens/ReadingScreen';
 import WidgetLinkScreen from '../screens/WidgetLinkScreen';
 
 // Services
@@ -252,6 +253,7 @@ export default function MainNavigator() {
           <RootStack.Screen name="PrayerTimes" component={PrayerTimesScreen} />
           {/* Home Screen widget taps (sakina://widget/…): resolves, then replaces itself. */}
           <RootStack.Screen name="WidgetLink" component={WidgetLinkScreen} options={{ animation: 'none' }} />
+          <RootStack.Screen name="Reading" component={ReadingScreen} options={{ animation: 'none' }} />
           <RootStack.Screen name="QuranLibrary" component={QuranLibraryScreen} />
           <RootStack.Screen name="MoodHistory" component={MoodHistoryCalendarScreen} />
           <RootStack.Screen name="DailyReminders" component={DailyRemindersScreen} />

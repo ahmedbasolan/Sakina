@@ -39,7 +39,10 @@ export type RootStackParamList = {
   LockscreenVerses: undefined;
   MoodHistory: undefined;
   MoodSelection: undefined;
-  PrayerTimes: undefined;
+  /** `readingFailed`: a reminder's reading could not open, so say why they are here. */
+  PrayerTimes: { readingFailed?: true } | undefined;
+  /** A spiritual reminder's tap; `verseRef` when it showed a verse. */
+  Reading: { verseRef?: string } | undefined;
   QuranLibrary: { surahNumber?: number } | undefined;
   SurahReader: { surahNumber: number; surahName: string; surahArabic: string; verseCount: number };
   Settings: undefined;

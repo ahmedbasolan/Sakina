@@ -128,11 +128,9 @@ const GuidanceScreen: React.FC = () => {
   // switched-off card. Keyed on the content id so a re-render with the same
   // verse (e.g. setParams after saving) does not write again.
   //
-  // Mood check-ins only (the spec's "latest mood check-in"): Friday's Surah
-  // Al-Kahf reading arrives with a `kahfQueue` (empty once on its last verse,
-  // and kept on the route when the queue falls through to rotation) and is not
-  // a check-in, so nothing it shows reaches the card.
-  const isMoodCheckIn = kahfQueue === undefined;
+  // Mood check-ins only (the spec's "latest mood check-in"): nothing a reading
+  // shows reaches the card, Friday's Surah Al-Kahf included.
+  const isMoodCheckIn = !reading;
   const shownContent = experience?.content;
   useEffect(() => {
     if (isMoodCheckIn && shownContent) LiveActivityService.getInstance().onVerseShown(shownContent);
@@ -151,7 +149,7 @@ const GuidanceScreen: React.FC = () => {
     let cancelled = false;
     (async () => {
       try {
-        const exp = await fetchWindowGuidance(rotationEngine, mood);
+        const exp = await fetchWindowGuidance(rotationEngine, mood, { as: reading ? 'reading' : 'checkIn' });
         if (!cancelled && exp) {
           navigation.setParams({ experience: exp, islamicTerm: islamicTerm ?? mood });
         }
@@ -166,7 +164,7 @@ const GuidanceScreen: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [experience, mood, islamicTerm, rotationEngine, navigation]);
+  }, [experience, mood, islamicTerm, reading, rotationEngine, navigation]);
 
   const scrollY = useRef(new Animated.Value(0)).current;
   const [currentLayer, setCurrentLayer] = useState(0);

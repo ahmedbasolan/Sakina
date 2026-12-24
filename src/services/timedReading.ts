@@ -3,11 +3,13 @@
  * the Guidance screen. Opening one is not a check-in and saves no mood.
  */
 import type { RootStackParamList } from '../navigation/types';
-import type { Mood } from '../types';
+import type { GuidanceExperience, Mood } from '../types';
 import type { RotationEngine } from './rotationEngine';
-import { buildFridayKahfExperiences, fetchWindowGuidance } from './guidanceWindowFetch';
+import { getVerseByRef } from './dailyVerseService';
+import { buildFridayKahfExperiences, fetchWindowGuidance, persistSyntheticContent } from './guidanceWindowFetch';
 import { moodHistoryService } from './moodHistoryService';
 import PrayerTimesService from './prayerTimesService';
+import { fetchAndCacheSurah, getCachedSurah } from './quranService';
 import { logServiceError } from './errorLoggingService';
 import { formatDateYMD } from '../utils/date';
 import { getSpiritualWindowName } from '../utils/prayerContext';
@@ -39,6 +41,45 @@ async function build(engine: RotationEngine, now: Date): Promise<GuidanceParams 
   ]);
   if (!experience) return null;
   return { experience, mood, islamicTerm: getSpiritualWindowName(prayerContext), reading: true };
+}
+
+/** The one verse a lock-screen notification showed. Null for a reference we do not have. */
+export async function buildVerseReading(ref: string): Promise<GuidanceParams | null> {
+  const verse = getVerseByRef(ref);
+  if (!verse) return null;
+  const id = `daily_verse_${ref.replace(/[^a-z0-9]+/gi, '_')}`;
+  const experience: GuidanceExperience = {
+    content: {
+      id,
+      type: 'Quran',
+      primaryText: verse.translation,
+      arabicText: verse.arabic,
+      transliteration: verse.transliteration,
+      englishTranslation: verse.translation,
+      translation: verse.translation,
+      source: verse.ref,
+      whyThis: '',
+      moods: ['Calm'],
+    },
+    // No context of its own, so no context page.
+    angle: { id: `${id}_angle`, contentId: id, mood: 'Calm', angle: '' },
+  };
+  // Without its content row, a bookmark on it would vanish from Saved.
+  await persistSyntheticContent([experience]).catch((error) =>
+    logServiceError('timedReading', 'buildVerseReading', error instanceof Error ? error : new Error(String(error))),
+  );
+  return { experience, mood: 'Calm', islamicTerm: 'A Moment of Reflection', reading: true };
+}
+
+/** Friday: have Surah Al-Kahf on the phone before it is asked for. Never rejects. */
+export async function warmFridayKahf(now = new Date()): Promise<void> {
+  if (now.getDay() !== 5) return;
+  try {
+    const cached = await getCachedSurah(18);
+    if (!cached?.length) await fetchAndCacheSurah(18);
+  } catch {
+    // Offline: the reading asks for it again when it is opened.
+  }
 }
 
 /** Never rejects. Null when there is nothing to show, or after ten seconds. */

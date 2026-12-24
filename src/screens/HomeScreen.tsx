@@ -23,8 +23,7 @@ import { JourneyMandalaBackdrop } from '../components/JourneyMandalaBackdrop';
 import { logServiceError } from '../services/errorLoggingService';
 import { HapticsService } from '../services/hapticsService';
 import { fetchWindowGuidance as fetchWindowGuidanceShared } from '../services/guidanceWindowFetch';
-import { buildTimedReading } from '../services/timedReading';
-import { getCachedSurah, fetchAndCacheSurah } from '../services/quranService';
+import { buildTimedReading, warmFridayKahf } from '../services/timedReading';
 import {
   HeroHeader,
   VerseOfTheDay,
@@ -292,12 +291,7 @@ export default function HomeScreen({ navigation, route }: { navigation: any; rou
   // triggered a full network fetch of all 110 verses (fetchAndCacheSurah)
   // right before navigating, which read as the banner "hanging".
   useEffect(() => {
-    if (!isFriday) return;
-    getCachedSurah(18).then((cached) => {
-      if (!cached || cached.length === 0) {
-        fetchAndCacheSurah(18).catch(() => {});
-      }
-    });
+    if (isFriday) void warmFridayKahf();
   }, [isFriday]);
 
   // Spinner state for the spiritual-window banner (same touch-feedback

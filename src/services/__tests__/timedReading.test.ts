@@ -4,9 +4,20 @@ jest.mock('../moodHistoryService', () => ({
 }));
 const mockFetch = jest.fn();
 const mockKahf = jest.fn();
+const mockPersist = jest.fn();
+const mockCachedSurah = jest.fn();
+const mockDownload = jest.fn();
+jest.mock('../quranService', () => ({
+  getCachedSurah: () => mockCachedSurah(),
+  fetchAndCacheSurah: () => mockDownload(),
+}));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 jest.mock('../guidanceWindowFetch', () => ({
   fetchWindowGuidance: (...a: any[]) => mockFetch(...a),
   buildFridayKahfExperiences: () => mockKahf(),
+  persistSyntheticContent: (...a: any[]) => mockPersist(...a),
 }));
 const mockContext = jest.fn();
 jest.mock('../prayerTimesService', () => ({
@@ -16,7 +27,8 @@ jest.mock('../prayerTimesService', () => ({
 const mockLog = jest.fn();
 jest.mock('../errorLoggingService', () => ({ logServiceError: (...a: any[]) => mockLog(...a) }));
 
-import { buildTimedReading } from '../timedReading';
+import { buildTimedReading, buildVerseReading, warmFridayKahf } from '../timedReading';
+import { getVerseByRef } from '../dailyVerseService';
 
 const engine: any = {};
 const THURSDAY = new Date(2026, 11, 24, 15, 0);
@@ -28,6 +40,9 @@ beforeEach(() => {
   mockCalendar.mockReset().mockResolvedValue({});
   mockFetch.mockReset().mockResolvedValue(verse);
   mockKahf.mockReset();
+  mockPersist.mockReset().mockResolvedValue(undefined);
+  mockCachedSurah.mockReset().mockResolvedValue(null);
+  mockDownload.mockReset().mockResolvedValue([]);
   mockContext.mockReset().mockResolvedValue('asr');
   mockLog.mockClear();
 });
@@ -93,4 +108,48 @@ it('never reports the mood', async () => {
   mockContext.mockRejectedValue(new Error('x'));
   await buildTimedReading(engine, THURSDAY);
   expect(JSON.stringify(mockLog.mock.calls)).not.toMatch(/Lonely/);
+});
+
+describe('a lock-screen verse', () => {
+  const ref = 'Qaf 50:16';
+
+  it('opens as itself, with no context page, and can be bookmarked', async () => {
+    const params = await buildVerseReading(ref);
+    const verse = getVerseByRef(ref)!;
+    expect(params).toMatchObject({ mood: 'Calm', reading: true });
+    expect(params?.experience?.content).toMatchObject({
+      type: 'Quran', arabicText: verse.arabic, englishTranslation: verse.translation, source: ref,
+    });
+    expect(params?.experience?.content.whyThis).toBeFalsy();
+    expect(params?.experience?.angle.angle).toBe('');
+    expect(mockPersist).toHaveBeenCalledWith([params?.experience]);
+  });
+
+  it('still opens when its row cannot be saved', async () => {
+    mockPersist.mockRejectedValue(new Error('disk'));
+    expect(await buildVerseReading(ref)).not.toBeNull();
+  });
+
+  it('is null for a reference we do not have', async () => {
+    expect(await buildVerseReading('Nowhere 0:0')).toBeNull();
+  });
+});
+
+describe('having Al-Kahf ready', () => {
+  it('downloads it on a Friday when it is missing', async () => {
+    await warmFridayKahf(FRIDAY);
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing on other days, or when it is already there', async () => {
+    await warmFridayKahf(THURSDAY);
+    mockCachedSurah.mockResolvedValue([{}]);
+    await warmFridayKahf(FRIDAY);
+    expect(mockDownload).not.toHaveBeenCalled();
+  });
+
+  it('never rejects', async () => {
+    mockDownload.mockRejectedValue(new Error('offline'));
+    await expect(warmFridayKahf(FRIDAY)).resolves.toBeUndefined();
+  });
 });

@@ -42,8 +42,10 @@ function navigateFromAction(action: NotificationAction | undefined, data: Record
       break;
 
     case 'spiritual_window':
-      // Stay on HomeScreen to see the spiritual window verse banner
-      navigationRef.navigate('Main');
+      // Lock-screen verses share this action and say which verse they showed.
+      navigationRef.navigate('Reading', {
+        verseRef: typeof data.verseRef === 'string' ? data.verseRef : undefined,
+      });
       break;
 
     case 'daily_guidance':

@@ -379,6 +379,12 @@ const VERSE_POOL: Omit<DailyVerse, 'dateKey'>[] = [
 ];
 
 export const POOL_SIZE = VERSE_POOL.length;
+export const ALL_VERSE_REFS = VERSE_POOL.map((verse) => verse.ref);
+
+/** The verse a lock-screen notification showed, by the `verseRef` it carries. */
+export function getVerseByRef(ref: string): Omit<DailyVerse, 'dateKey'> | null {
+  return VERSE_POOL.find((verse) => verse.ref === ref) ?? null;
+}
 
 /**
  * Simple deterministic hash from a date string.

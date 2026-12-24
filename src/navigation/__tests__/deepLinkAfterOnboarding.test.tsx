@@ -59,6 +59,7 @@ jest.mock('../../screens/DuaScreen', () => mockStub('Dua'));
 jest.mock('../../screens/MyDuasScreen', () => mockStub('MyDuas'));
 jest.mock('../../screens/SupportSakinaScreen', () => mockStub('Support'));
 jest.mock('../../screens/WidgetLinkScreen', () => mockStub('WidgetLink'));
+jest.mock('../../screens/ReadingScreen', () => mockStub('Reading'));
 
 // Imported after the mocks so it binds to the stubs.
 import MainNavigator from '../MainNavigator';

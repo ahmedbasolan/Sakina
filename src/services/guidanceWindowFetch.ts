@@ -158,7 +158,7 @@ export async function buildFridayKahfExperiences(): Promise<GuidanceExperience[]
  * a harmless no-op for ids that happen to already exist and never touches the
  * mood-rotation queries (no content_moods / content_angles rows are written).
  */
-async function persistSyntheticContent(experiences: GuidanceExperience[]): Promise<void> {
+export async function persistSyntheticContent(experiences: GuidanceExperience[]): Promise<void> {
   await dbQuery(async (db) => {
     // Transaction, not 10 individually-committed inserts — matches
     // seedContent.ts's own bulk-insert pattern. This runs on a foreground tap
