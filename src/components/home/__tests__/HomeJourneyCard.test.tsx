@@ -40,6 +40,13 @@ it('lights the finished days and outlines the next one', () => {
   expect(s.getAllByTestId('arch-ahead', HIDDEN)).toHaveLength(1);
 });
 
+it('stands them side by side', () => {
+  const s = card();
+  measure(s, 200);
+  const places = s.getAllByTestId('arch-done', HIDDEN).map((arch) => JSON.stringify(arch.props.matrix));
+  expect(new Set(places).size).toBe(5);
+});
+
 it('counts finished days, not the current day', () => {
   card({ currentDay: 2, doneDays: 3 }).getByText('3 of 7 days done');
 });

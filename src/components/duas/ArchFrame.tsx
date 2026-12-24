@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Animated, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import { Colors, NeedArch, Spacing } from '../../theme/DesignSystem';
-import { ARCH_INSET, archPath, archTip } from '../../utils/archPath';
+import { ARCH_INSET, archPath, archTip, mihrabPath, mihrabTop } from '../../utils/archPath';
 
 /** Android draws each Svg into a bitmap its own size and crashes on a huge one. */
 const MAX_DRAWN = 640;
@@ -15,6 +15,8 @@ interface ArchFrameProps {
   light?: number | Animated.AnimatedInterpolation<number>;
   /** Almost clear, with gold light at the tip: for a verse on the night sky. */
   sky?: boolean;
+  /** The taller, curved outline of Home's verse. Goes with `sky`. */
+  mihrab?: boolean;
   /** Lantern light falling down a page, for the Journal. */
   page?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -26,6 +28,7 @@ export function ArchFrame({
   glass,
   light,
   sky = false,
+  mihrab = false,
   page = false,
   style,
   children,
@@ -35,13 +38,14 @@ export function ArchFrame({
     const { width, height } = nativeEvent.layout;
     setSize((was) => (was.width === width && was.height === height ? was : { width, height }));
   };
-  const d = archPath(size.width, size.height);
+  const outline = mihrab ? mihrabPath : archPath;
+  const d = outline(size.width, size.height);
 
   return (
     <View
       testID="arch-frame"
       onLayout={onLayout}
-      style={[style, { paddingTop: archTip(size.width) }]}
+      style={[style, { paddingTop: (mihrab ? mihrabTop : archTip)(size.width) }]}
     >
       {d !== '' && (
         <View
@@ -51,7 +55,7 @@ export function ArchFrame({
           importantForAccessibility="no-hide-descendants"
         >
           {sky ? (
-            <OpenSky d={d} {...size} />
+            <OpenSky d={d} shape={outline} {...size} />
           ) : page ? (
             <LitPage d={d} {...size} />
           ) : (
@@ -86,11 +90,11 @@ interface ArchLightProps {
   height: number;
 }
 
-function OpenSky({ d, width, height }: ArchLightProps) {
+function OpenSky({ d, shape, width, height }: ArchLightProps & { shape: typeof archPath }) {
   const drawn = Math.min(height, MAX_DRAWN);
   const tall = height > drawn;
   // Past the cut, so a tall arch's base line falls outside the drawing.
-  const outline = tall ? archPath(width, drawn + Spacing.sm) : d;
+  const outline = tall ? shape(width, drawn + Spacing.sm) : d;
 
   return (
     <>

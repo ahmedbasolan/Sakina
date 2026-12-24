@@ -39,6 +39,8 @@ import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { JourneyMandalaBackdrop } from '../JourneyMandalaBackdrop';
 import { MOOD_VISUALS, MOOD_VISUAL_MAP } from '../../constants/moodData';
 
+const LARGE_TEXT = 1.3;
+
 interface MoodCheckInModalProps {
   visible: boolean;
   window: CheckInWindow;
@@ -99,7 +101,7 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
   onDismiss,
 }) => {
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, fontScale } = useWindowDimensions();
   const reduceMotion = useReduceMotion();
   const [selectedMood, setSelectedMood] = useState<Mood | null>(null);
   const [loading, setLoading] = useState(false);
@@ -114,7 +116,9 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
     Array.from({ length: 9 }, () => new Animated.Value(0)),
   ).current;
 
-  const cardWidth = (screenWidth - Spacing.xl * 2 - Spacing.md) / 2;
+  // One card to a row for large text, so no mood's name splits in two.
+  const rowWidth = screenWidth - Spacing.xl * 2;
+  const cardWidth = fontScale > LARGE_TEXT ? rowWidth : (rowWidth - Spacing.md) / 2;
 
   useEffect(() => {
     if (visible) {
@@ -224,7 +228,8 @@ export const MoodCheckInModal: React.FC<MoodCheckInModalProps> = ({
             contentContainerStyle={[
               styles.scrollContainer,
               {
-                paddingTop: insets.top + Spacing.xl + 4,
+                // Clear of the close button.
+                paddingTop: insets.top + Spacing.xxxl + Spacing.xs,
                 paddingBottom: insets.bottom + Spacing.xl,
               },
             ]}
@@ -633,6 +638,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg + 2,
     borderWidth: 1,
     paddingHorizontal: Spacing.md,
+    gap: Spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

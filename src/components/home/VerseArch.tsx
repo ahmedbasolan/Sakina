@@ -18,7 +18,7 @@ export function verseSizes(arabicLength: number): { arabic: number; translation:
 export function VerseArch({ verse }: { verse: DailyVerse }) {
   const size = verseSizes(verse.arabic.length);
   return (
-    <ArchFrame sky style={styles.arch}>
+    <ArchFrame sky mihrab style={styles.arch}>
       <Text
         style={[styles.arabic, { fontSize: size.arabic, lineHeight: size.arabic * ARABIC_LINE }]}
         accessibilityLanguage="ar"
@@ -41,7 +41,6 @@ export function VerseArch({ verse }: { verse: DailyVerse }) {
 const styles = StyleSheet.create({
   arch: { paddingHorizontal: Spacing.xl, paddingBottom: Spacing.xxl },
   arabic: {
-    marginTop: Spacing.xxl,
     fontFamily: Typography.fonts.arabic,
     writingDirection: 'rtl',
     textAlign: 'center',

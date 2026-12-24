@@ -53,8 +53,7 @@ function ArchRow({ total, done, color }: { total: number; done: number; color: s
                 key={day}
                 testID={lit ? 'arch-done' : next ? 'arch-next' : 'arch-ahead'}
                 d={shape}
-                x={day * (width + gap)}
-                y={height - Math.min(height, width * 2)}
+                transform={`translate(${day * (width + gap)}, ${height - Math.min(height, width * 2)})`}
                 fill={lit ? tones.accent : 'none'}
                 stroke={lit || next ? tones.accent : tones.border}
                 strokeWidth={1.2}
@@ -176,6 +175,7 @@ const styles = StyleSheet.create({
   button: {
     minHeight: MIN_TOUCH,
     justifyContent: 'center',
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.xl,
     borderRadius: BorderRadius.full,
   },
