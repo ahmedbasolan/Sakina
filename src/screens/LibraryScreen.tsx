@@ -505,7 +505,7 @@ export default function LibraryScreen({ navigation, route }: any) {
             accessibilityLabel="Search surahs by name, number or meaning"
             style={styles.searchInput}
             placeholder="Search surahs, number, meaning…"
-            placeholderTextColor="rgba(176,196,215,0.35)"
+            placeholderTextColor={Colors.text.muted}
             value={searchQuery}
             onChangeText={setSearchQuery}
             returnKeyType="search"

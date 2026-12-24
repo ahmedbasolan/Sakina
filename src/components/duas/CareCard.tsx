@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CareKind } from '../../data/duaData';
-import { HELPLINE_ADDRESS, useHelpline } from '../../hooks/useHelpline';
+import { HELPLINE_FAILED } from '../../constants/support';
+import { useHelpline } from '../../hooks/useHelpline';
 import { BorderRadius, Colors, Spacing, Typography } from '../../theme/DesignSystem';
 import { CARE_MESSAGES } from '../../utils/duaSearch';
 
@@ -30,8 +31,8 @@ export function CareCard({ kind }: { kind: CareKind }) {
       </Pressable>
       <Text style={styles.body}>{body}</Text>
       {failed && (
-        <Text style={styles.body} accessibilityLiveRegion="polite" selectable>
-          Your browser didn’t open. Go to {HELPLINE_ADDRESS}
+        <Text style={styles.body} selectable>
+          {HELPLINE_FAILED}
         </Text>
       )}
     </View>

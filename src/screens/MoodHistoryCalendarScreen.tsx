@@ -553,7 +553,11 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
                       <Text style={styles.entrySource}>{entry.contentSource}</Text>
                     )}
 
-                    {entry.arabicText && <Text style={styles.entryArabic}>{entry.arabicText}</Text>}
+                    {entry.arabicText && (
+                      <Text style={styles.entryArabic} accessibilityLanguage="ar">
+                        {entry.arabicText}
+                      </Text>
+                    )}
 
                     {entry.englishTranslation && (
                       <TouchableOpacity
@@ -567,7 +571,8 @@ export default function MoodHistoryCalendarScreen({ onBack }: MoodHistoryCalenda
                           });
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel="Verse translation"
+                        accessibilityLabel={entry.englishTranslation}
+                        accessibilityHint="Shows more or less of the translation"
                         accessibilityState={{ expanded: expandedTranslations.has(i) }}
                       >
                         <Text

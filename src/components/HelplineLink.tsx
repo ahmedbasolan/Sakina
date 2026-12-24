@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { AccessibilityInfo, Linking, StyleSheet, Text } from 'react-native';
-import { HELPLINE_FAILED, HELPLINE_URL } from '../constants/support';
+import React from 'react';
+import { StyleSheet, Text } from 'react-native';
+import { HELPLINE_FAILED } from '../constants/support';
+import { useHelpline } from '../hooks/useHelpline';
 import { Colors, Typography } from '../theme/DesignSystem';
 import { PressScale } from './PressScale';
 
@@ -8,19 +9,12 @@ const MIN_TOUCH = 44;
 
 /** One tap from a person. If it cannot open, the address is shown and read out. */
 export function HelplineLink({ centred = false }: { centred?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  const callForHelp = () => {
-    setFailed(false);
-    Linking.openURL(HELPLINE_URL).catch(() => {
-      setFailed(true);
-      AccessibilityInfo.announceForAccessibility(HELPLINE_FAILED);
-    });
-  };
+  const { open, failed } = useHelpline();
 
   return (
     <>
       <PressScale
-        onPress={callForHelp}
+        onPress={open}
         style={[styles.link, centred && styles.centred]}
         accessibilityRole="link"
         accessibilityLabel="Talk to someone now"

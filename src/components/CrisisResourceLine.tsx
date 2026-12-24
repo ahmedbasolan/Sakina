@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Spacing, Typography, BorderRadius } from '../theme/DesignSystem';
 import { Mood } from '../types';
 import { formatDateYMD } from '../utils/date';
-import { HELPLINE_FAILED, HELPLINE_URL } from '../constants/support';
+import { HELPLINE_FAILED } from '../constants/support';
+import { useHelpline } from '../hooks/useHelpline';
 import { STORAGE_KEYS } from '../constants';
 
 /**
@@ -44,7 +45,7 @@ interface CrisisResourceLineProps {
 export function CrisisResourceLine({ mood, hidden = false }: CrisisResourceLineProps) {
   const [dismissed, setDismissed] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { open, failed } = useHelpline();
   const eligible = CRISIS_ELIGIBLE_MOODS.has(mood);
 
   useEffect(() => {
@@ -71,14 +72,6 @@ export function CrisisResourceLine({ mood, hidden = false }: CrisisResourceLineP
     AsyncStorage.setItem(STORAGE_KEYS.crisisLineLastShown, formatDateYMD()).catch(() => {});
   };
 
-  const openHelpline = () => {
-    setFailed(false);
-    Linking.openURL(HELPLINE_URL).catch(() => {
-      setFailed(true);
-      AccessibilityInfo.announceForAccessibility(HELPLINE_FAILED);
-    });
-  };
-
   if (hidden || dismissed || !eligible || !loaded) return null;
 
   return (
@@ -86,7 +79,7 @@ export function CrisisResourceLine({ mood, hidden = false }: CrisisResourceLineP
       <TouchableOpacity
         style={styles.tapArea}
         activeOpacity={0.7}
-        onPress={openHelpline}
+        onPress={open}
         accessibilityRole="link"
         accessibilityLabel="If today feels heavier than a verse can carry, findahelpline dot com has free, confidential support, any time."
       >

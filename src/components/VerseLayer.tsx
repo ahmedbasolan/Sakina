@@ -9,6 +9,7 @@ import { HapticsService } from '../services/hapticsService';
 import ArabicText from './ArabicText';
 import AudioPlayerButton from './AudioPlayerButton';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { useScreenReader } from '../hooks/useScreenReader';
 
 /* ─── Subtle Geometric Ornament ──────────────────────────────── */
 /* Named export: HadithLayer shares this so both immersive layers in the
@@ -224,26 +225,24 @@ const VerseLayer: React.FC<VerseLayerProps> = ({
 
   // ── Cinema-mode tap-to-reveal controls ────────────────────────
   // Default: fully immersive (no UI chrome). A single tap anywhere on the
-  // verse reveals the action bar. It auto-dismisses after 3.5 s of inactivity,
-  // or immediately on a second tap.
+  // verse reveals the action bar, and a second tap hides it. It never leaves by
+  // itself: 3.5 seconds was too short for many people. With a screen reader it is
+  // always there, since such a person cannot see that a tap would bring it.
+  const screenReader = useScreenReader();
   const [controlsVisible, setControlsVisible] = useState(false);
   const controlsAnim = useRef(new Animated.Value(0)).current;
-  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Track whether the user is mid-scroll so we don't toggle on scroll-end
   const isScrollingRef = useRef(false);
 
   const hideControls = useCallback(() => {
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     Animated.timing(controlsAnim, { toValue: 0, duration: 260, useNativeDriver: true })
-      .start(() => setControlsVisible(false));
+      .start(({ finished }) => finished && setControlsVisible(false));
   }, [controlsAnim]);
 
   const showControls = useCallback(() => {
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     setControlsVisible(true);
     Animated.spring(controlsAnim, { toValue: 1, damping: 20, stiffness: 220, useNativeDriver: true }).start();
-    hideTimerRef.current = setTimeout(hideControls, 3500);
-  }, [controlsAnim, hideControls]);
+  }, [controlsAnim]);
 
   // skipReveal must be defined before handleContentTap (hoisted here)
   const skipRevealRef = useRef<() => void>(() => {});
@@ -266,7 +265,6 @@ const VerseLayer: React.FC<VerseLayerProps> = ({
   useEffect(() => {
     setControlsVisible(false);
     controlsAnim.setValue(0);
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
   }, [arabic, translation]);
 
   useEffect(() => {
@@ -455,15 +453,15 @@ const VerseLayer: React.FC<VerseLayerProps> = ({
       {/* ── Footer: context hint always visible, action bar tap-to-reveal ── */}
       <View style={styles.footer}>
 
-        {/* Tap-to-reveal action bar — slides up on tap, auto-hides after 3.5s */}
+        {/* Tap-to-reveal action bar — slides up on tap, hides on the next */}
         <Animated.View
-          pointerEvents={controlsVisible ? 'box-none' : 'none'}
+          pointerEvents={controlsVisible || screenReader ? 'box-none' : 'none'}
           style={[
             styles.actionBar,
             {
-              opacity: controlsAnim,
+              opacity: screenReader ? 1 : controlsAnim,
               transform: [{
-                translateY: controlsAnim.interpolate({
+                translateY: screenReader ? 0 : controlsAnim.interpolate({
                   inputRange: [0, 1],
                   outputRange: [20, 0],
                 }),
@@ -486,7 +484,7 @@ const VerseLayer: React.FC<VerseLayerProps> = ({
             {/* Save */}
             {onSave && (
               <TouchableOpacity
-                onPress={() => { HapticsService.impactAsync('LIGHT'); onSave(); showControls(); }}
+                onPress={() => { HapticsService.impactAsync('LIGHT'); onSave(); }}
                 activeOpacity={0.7}
                 style={styles.actionBtn}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}

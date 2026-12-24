@@ -220,3 +220,14 @@ describe('a dua for the mood they feel most', () => {
     expect((await open()).queryByText(/of the last 30 days/)).toBeNull();
   });
 });
+
+it('reads the translation aloud, not the words "Verse translation"', async () => {
+  const s = await open();
+  mockDetail.mockResolvedValue({
+    date: '2026-12-21', mood: 'Sad', entries: [{ timestamp: 1, mood: 'Sad', arabicText: 'نص', englishTranslation: 'A whole verse' }],
+  });
+  await act(async () => { fireEvent.press(s.getByLabelText(/December 21/)); });
+  const verse = s.getByRole('button', { name: 'A whole verse' });
+  expect(verse.props.accessibilityState.expanded).toBe(false);
+  expect(s.getByText('نص').props.accessibilityLanguage).toBe('ar');
+});

@@ -13,7 +13,7 @@ const ArabicText: React.FC<ArabicTextProps> = ({ text, style, numberOfLines }) =
   const parts = text.split(ornamentRegex);
 
   return (
-    <Text style={[styles.arabicText, style]} numberOfLines={numberOfLines}>
+    <Text style={[styles.arabicText, style]} numberOfLines={numberOfLines} accessibilityLanguage="ar">
       {parts.map((part, i) => {
         if (part.match(ornamentRegex)) {
           return (

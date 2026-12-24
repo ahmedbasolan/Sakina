@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   FlatList,
   Pressable,
@@ -22,6 +23,8 @@ import { ResolvedDua, resolveKept, SKY_HEIGHT, starSpots } from '../utils/duaPag
 const STAR_MS = 400;
 const STAR_BOX = 44;
 const GLOW = 80;
+
+const LOAD_FAILED = 'Your duas could not be opened. Please try again.';
 
 /**
  * When My duas was last open in this run of the app. Only duas kept since then
@@ -46,6 +49,7 @@ export default function MyDuasScreen({ navigation }: any) {
       setStatus('ready');
     } catch {
       setStatus('failed');
+      AccessibilityInfo.announceForAccessibility(LOAD_FAILED);
     }
   }, []);
 
@@ -112,8 +116,8 @@ export default function MyDuasScreen({ navigation }: any) {
         ListEmptyComponent={
           status === 'failed' ? (
             <View style={styles.header}>
-              <Text style={styles.intro} accessibilityLiveRegion="polite">
-                Your duas could not be opened. Please try again.
+              <Text style={styles.intro}>
+                {LOAD_FAILED}
               </Text>
               <PressScale onPress={load} style={styles.retry} accessibilityRole="button">
                 <Text style={styles.retryText}>Try again</Text>

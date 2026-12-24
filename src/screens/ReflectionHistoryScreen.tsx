@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Colors, Spacing, BorderRadius, Typography, MoodColors, Layout } from '../theme/DesignSystem';
 import { logServiceError } from '../services/errorLoggingService';
 import {
+  AccessibilityInfo,
   AppState,
   View,
   Text,
@@ -51,6 +52,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 
 // Derived from the design-system source of truth so dot colors always match
 // the immersive screens the user is taken to.
+const SAVE_FAILED = 'This could not be saved. Your words are still here. Please try again.';
 const MOOD_COLORS: Record<string, string> = Object.fromEntries(
   Object.entries(MoodColors).map(([k, v]) => [k, v.accent])
 );
@@ -271,6 +273,7 @@ function NewReflectionModal({ visible, start, onClose, onSave }: {
     setSaving(false);
     if (!saved) {
       setSaveFailed(true);
+      AccessibilityInfo.announceForAccessibility(SAVE_FAILED);
       return;
     }
     setTitleText('');
@@ -395,7 +398,8 @@ function NewReflectionModal({ visible, start, onClose, onSave }: {
               editable={!saving}
               style={[styles.sheetTitleInput, { color: themeColor }]}
               placeholder="TITLE…"
-              placeholderTextColor={`${themeColor}55`}
+              placeholderTextColor={Colors.text.muted}
+              accessibilityLabel="Title"
               value={titleText}
               onChangeText={setTitleText}
               returnKeyType="next"
@@ -407,7 +411,8 @@ function NewReflectionModal({ visible, start, onClose, onSave }: {
               ref={bodyRef}
               style={[styles.sheetBodyInput, keyboardVisible && { minHeight: 90 }]}
               placeholder="Write freely — even a few words count"
-              placeholderTextColor={`${Colors.text.secondary}59`}
+              placeholderTextColor={Colors.text.muted}
+              accessibilityLabel="Your reflection"
               value={bodyText}
               onChangeText={setBodyText}
               multiline
@@ -416,8 +421,8 @@ function NewReflectionModal({ visible, start, onClose, onSave }: {
           </ScrollView>
 
           {saveFailed && (
-            <Text style={styles.saveError} accessibilityRole="alert">
-              This could not be saved. Your words are still here. Please try again.
+            <Text style={styles.saveError}>
+              {SAVE_FAILED}
             </Text>
           )}
 

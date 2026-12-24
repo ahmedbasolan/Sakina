@@ -1,7 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { HELPLINE_ADDRESS, useHelpline } from '../../hooks/useHelpline';
+import { HELPLINE_FAILED } from '../../constants/support';
+import { useHelpline } from '../../hooks/useHelpline';
 import { BorderRadius, Colors, NeedArch, Spacing, Typography } from '../../theme/DesignSystem';
 
 /** Above every set of results without a care card: no word list catches everyone. */
@@ -22,8 +23,8 @@ export function HelpRow() {
         <Ionicons name="chevron-forward" size={18} color={Colors.accent.light} />
       </Pressable>
       {failed && (
-        <Text style={styles.text} accessibilityLiveRegion="polite" selectable>
-          Your browser didn’t open. Go to {HELPLINE_ADDRESS}
+        <Text style={styles.text} selectable>
+          {HELPLINE_FAILED}
         </Text>
       )}
     </View>
