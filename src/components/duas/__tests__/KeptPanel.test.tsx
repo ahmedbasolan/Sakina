@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { AccessibilityInfo, Alert, AppState, StyleSheet } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import type { KeptDua } from '../../../services/keptDuasRepository';
 
@@ -322,5 +323,50 @@ describe('a last save that fails after leaving', () => {
     fireEvent.changeText(s.getByLabelText(NOTE), 'x');
     await wait(600);
     expect(ask).not.toHaveBeenCalled();
+  });
+});
+
+describe('compact, after a mood check-in', () => {
+  let focus: () => void = () => {};
+  const navigation: any = {
+    addListener: (event: string, fn: () => void) => {
+      if (event === 'focus') focus = fn;
+      return () => {};
+    },
+  };
+  const show = async () => {
+    const s = render(
+      <NavigationContext.Provider value={navigation}>
+        <KeptPanel compact duaId="musa" topicId="work" />
+      </NavigationContext.Provider>,
+    );
+    await settle();
+    return s;
+  };
+
+  it('has the button, and leaves the note to the page of the dua', async () => {
+    mockRepo.getKeptDuas.mockResolvedValue([row({ note: 'mine' })]);
+    const s = await show();
+    s.getByText('Kept in My duas');
+    expect(s.queryByText(NOTE)).toBeNull();
+    expect(s.queryByText(/answered/i)).toBeNull();
+  });
+
+  it('still asks before removing a dua that has a note', async () => {
+    mockRepo.getKeptDuas.mockResolvedValue([row({ note: 'mine' })]);
+    fireEvent.press((await show()).getByText('Kept in My duas'));
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(mockRepo.removeKeptDua).not.toHaveBeenCalled();
+  });
+
+  it('shows what changed on the page of the dua, without a loading flash', async () => {
+    mockRepo.getKeptDuas.mockResolvedValue([row()]);
+    const s = await show();
+    let answer: (rows: KeptDua[]) => void = () => {};
+    mockRepo.getKeptDuas.mockReturnValue(new Promise((done) => { answer = done; }));
+    act(() => focus());
+    s.getByText('Kept in My duas');
+    await act(async () => answer([]));
+    s.getByText('Keep this dua');
   });
 });

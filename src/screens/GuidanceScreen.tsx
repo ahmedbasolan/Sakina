@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
+  AccessibilityInfo,
   StyleSheet,
   View,
   Text,
@@ -24,11 +25,13 @@ import { portraitSource } from '../utils/portraitSource';
 import LayerContainer from '../components/LayerContainer';
 import LayerPager from '../components/LayerPager';
 import RestingPoint from '../components/RestingPoint';
+import { MoodDuaLayer } from '../components/duas/MoodDuaLayer';
 import { CrisisResourceLine } from '../components/CrisisResourceLine';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
 import SwipeNextOverlay from '../components/SwipeNextOverlay';
 import { useGuidanceLogic } from '../hooks/useGuidanceLogic';
 import { Colors, Spacing, Typography, MoodColors } from '../theme/DesignSystem';
+import { DUAS_ENABLED } from '../constants/features';
 import { extractVerseKey } from '../utils';
 import { logServiceError } from '../services/errorLoggingService';
 
@@ -42,6 +45,14 @@ import PrayerTimesService, { formatPrayerTime } from '../services/prayerTimesSer
 import { getUserLocation } from '../services/locationStorage';
 import { LiveActivityService } from '../services/liveActivity/liveActivityService';
 import { WidgetService } from '../services/widget/widgetService';
+
+type LayerType = 'verse' | 'context' | 'story' | 'dua';
+const PAGE_NAMES: Record<LayerType, string> = {
+  verse: 'Verse',
+  context: 'Context',
+  story: 'Story',
+  dua: 'Dua',
+};
 
 const GuidanceScreen: React.FC = () => {
   const route = useRoute<any>();
@@ -219,10 +230,12 @@ const GuidanceScreen: React.FC = () => {
 
   const hasContext = !!(experience?.content?.whyThis || experience?.angle?.angle);
   const hasStory = !!experience?.content?.story;
-  const LAYER_TYPES: Array<'verse' | 'context' | 'story'> = [
+  const hasDua = DUAS_ENABLED && isMoodCheckIn && !kahfQueue;
+  const LAYER_TYPES: LayerType[] = [
     'verse',
     ...(hasContext ? (['context'] as const) : []),
     ...(hasStory ? (['story'] as const) : []),
+    ...(hasDua ? (['dua'] as const) : []),
   ];
 
   // Layers are addressed by computed index, never a literal. Story is appended
@@ -237,8 +250,19 @@ const GuidanceScreen: React.FC = () => {
   // stale-closure bug.
   const contextIndex = LAYER_TYPES.indexOf('context');
   const storyIndex = LAYER_TYPES.indexOf('story');
+  const onDuaPage = LAYER_TYPES[currentLayer] === 'dua';
+  const pageNames = LAYER_TYPES.map((type) => PAGE_NAMES[type]);
 
   const totalLayers = LAYER_TYPES.length;
+
+  /** Someone moved between pages. Opening the screen and "next verse" do not come through here. */
+  const goToLayer = (index: number) => {
+    scrollY.setValue(0);
+    setCurrentLayer(index);
+    if (index !== currentLayer && pageNames[index]) {
+      AccessibilityInfo.announceForAccessibility(pageNames[index]);
+    }
+  };
 
   // Belt-and-suspenders reset: React Native doesn't reliably fire a focused
   // TextInput's onBlur when it unmounts (e.g. advancing past the Context
@@ -395,6 +419,7 @@ const GuidanceScreen: React.FC = () => {
       <GuidanceHeader
         mood={mood}
         islamicTerm={islamicTerm}
+        label={pageNames[currentLayer] ?? ''}
         onBack={onBack}
         onOptionsPress={() => setIsPrefsModalVisible(true)}
         activeIndex={currentLayer}
@@ -414,8 +439,7 @@ const GuidanceScreen: React.FC = () => {
             currentLayer={currentLayer}
             totalLayers={totalLayers}
             onLayerChange={(layerIndex) => {
-              scrollY.setValue(0);
-              setCurrentLayer(layerIndex);
+              goToLayer(layerIndex);
               if (layerIndex >= totalLayers) {
                 advanceGuidance();
               }
@@ -469,6 +493,14 @@ const GuidanceScreen: React.FC = () => {
                 topInset={Spacing.lg}
               />
             )}
+
+            {onDuaPage && (
+              <MoodDuaLayer
+                mood={mood}
+                topInset={Spacing.lg}
+                onOpenTopic={(topicId) => navigation.navigate('Dua', { topicId })}
+              />
+            )}
           </LayerContainer>
         </View>
       </GestureDetector>
@@ -498,21 +530,16 @@ const GuidanceScreen: React.FC = () => {
         </View>
       )}
 
-      <CrisisResourceLine mood={mood} />
+      <CrisisResourceLine mood={mood} hidden={onDuaPage} />
 
       {/* Tappable layer nav — prev/next buttons + dot track. Replaces the old
           purely-decorative swipe hint so users can navigate without swiping. */}
       <LayerPager
         total={totalLayers}
         current={currentLayer}
-        labels={LAYER_TYPES.map((t) =>
-          t === 'verse' ? 'Verse' : t === 'context' ? 'Context' : t === 'story' ? 'Story' : t,
-        )}
+        labels={pageNames}
         accentColor={(MoodColors[mood] || MoodColors.Calm).accent}
-        onLayerChange={(idx) => {
-          scrollY.setValue(0);
-          setCurrentLayer(idx);
-        }}
+        onLayerChange={goToLayer}
         onNextVerse={canAdvance ? advanceGuidance : undefined}
       />
 

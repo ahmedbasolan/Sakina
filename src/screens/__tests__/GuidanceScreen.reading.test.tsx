@@ -1,11 +1,15 @@
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { act, render } from '@testing-library/react-native';
 
 let mockParams: any;
 const mockSetParams = jest.fn();
+const mockNavigate = jest.fn();
+let mockDuas = true;
+jest.mock('../../constants/features', () => ({ get DUAS_ENABLED() { return mockDuas; } }));
 jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: mockParams }),
-  useNavigation: () => ({ setParams: (p: any) => mockSetParams(p), goBack: jest.fn(), navigate: jest.fn() }),
+  useNavigation: () => ({ setParams: (p: any) => mockSetParams(p), goBack: jest.fn(), navigate: (...a: any[]) => mockNavigate(...a) }),
   useFocusEffect: jest.fn(),
 }));
 jest.mock('react-native-gesture-handler', () => ({ GestureDetector: ({ children }: any) => children }));
@@ -13,18 +17,27 @@ jest.mock('../../components/ImmersiveBackground', () => ({
   __esModule: true, default: ({ children }: any) => children, VERSE_SCREEN_PHOTO_OPACITY: 0.5,
 }));
 jest.mock('../../components/GoldenMotes', () => ({ GoldenMotes: () => null }));
-jest.mock('../../components/GuidanceHeader', () => ({ __esModule: true, default: () => null }));
+let mockHeader: any;
+jest.mock('../../components/GuidanceHeader', () => ({ __esModule: true, default: (p: any) => { mockHeader = p; return null; } }));
+let mockDuaPage: any;
+jest.mock('../../components/duas/MoodDuaLayer', () => ({ MoodDuaLayer: (p: any) => { mockDuaPage = p; return null; } }));
 jest.mock('../../components/VerseLayer', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../components/ContextLayer', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../components/StoryLayer', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../components/ShareSheet', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../components/DisplayPreferencesModal', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../components/BackgroundThemePicker', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../components/LayerContainer', () => ({ __esModule: true, default: () => null }));
+let mockPages: any;
+jest.mock('../../components/LayerContainer', () => ({
+  __esModule: true, default: (p: any) => { mockPages = p; return p.children; },
+}));
 let mockPager: any;
 jest.mock('../../components/LayerPager', () => ({ __esModule: true, default: (p: any) => { mockPager = p; return null; } }));
 jest.mock('../../components/RestingPoint', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../components/CrisisResourceLine', () => ({ CrisisResourceLine: () => null }));
+let mockHelp: any;
+jest.mock('../../components/CrisisResourceLine', () => ({
+  CrisisResourceLine: (p: any) => { mockHelp = p; return null; },
+}));
 jest.mock('../../components/SwipeNextOverlay', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../hooks/useSwipeGesture', () => ({ useSwipeGesture: () => ({}) }));
 let mockNext: () => Promise<boolean>;
@@ -74,7 +87,9 @@ async function open(params: any) {
 }
 
 beforeEach(() => {
-  [mockSetParams, mockCache, mockFetch, mockShown, mockCheckIn, mockGet].forEach((m) => m.mockReset());
+  mockDuas = true;
+  mockDuaPage = undefined;
+  [mockSetParams, mockNavigate, mockCache, mockFetch, mockShown, mockCheckIn, mockGet].forEach((m) => m.mockReset());
   mockFetch.mockResolvedValue(verse('fallback'));
   mockGet.mockResolvedValue(verse('next'));
 });
@@ -118,5 +133,73 @@ describe('a mood check-in', () => {
   it('its fallback fetch is a check-in', async () => {
     await open({ mood: 'Sad' });
     expect(mockFetch).toHaveBeenCalledWith(expect.anything(), 'Sad', { as: 'checkIn' });
+  });
+});
+
+describe('the pages', () => {
+  const full = (id: string) => {
+    const v: any = verse(id);
+    return { ...v, content: { ...v.content, whyThis: 'Why', story: { title: 'S', body: 'B', source: 'X' } } };
+  };
+  const names = () => mockPager.labels;
+  const goTo = (index: number) => act(async () => mockPager.onLayerChange(index));
+
+  it('end with a dua after a mood check-in, and only then', async () => {
+    await open({ experience: full('v'), mood: 'Lonely' });
+    expect(names()).toEqual(['Verse', 'Context', 'Story', 'Dua']);
+    await open({ experience: verse('v'), mood: 'Lonely' });
+    expect(names()).toEqual(['Verse', 'Dua']);
+    await open({ experience: full('v'), mood: 'Calm', reading: true });
+    expect(names()).toEqual(['Verse', 'Context', 'Story']);
+    await open({ experience: full('v'), mood: 'Calm', kahfQueue: [] });
+    expect(names()).toEqual(['Verse', 'Context', 'Story']);
+    mockDuas = false;
+    await open({ experience: full('v'), mood: 'Lonely' });
+    expect(names()).toEqual(['Verse', 'Context', 'Story']);
+  });
+
+  it('have the same name at the top as at the bottom', async () => {
+    await open({ experience: full('v'), mood: 'Lonely' });
+    for (const [index, name] of ['Verse', 'Context', 'Story', 'Dua'].entries()) {
+      await goTo(index);
+      expect(mockHeader.label).toBe(name);
+    }
+  });
+
+  it('say their name once when they change, by button or swipe, and not otherwise', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    say.mockClear();
+    await open({ experience: full('v'), mood: 'Lonely' });
+    expect(say).not.toHaveBeenCalled();
+    await goTo(3);
+    expect(say.mock.calls).toEqual([['Dua']]);
+    await act(async () => mockPages.onLayerChange(2));
+    expect(say.mock.calls).toEqual([['Dua'], ['Story']]);
+    await act(async () => { await mockNext(); });
+    expect(say).toHaveBeenCalledTimes(2);
+    say.mockRestore();
+  });
+
+  it('open the whole topic from the dua', async () => {
+    await open({ experience: full('v'), mood: 'Lonely' });
+    expect(mockDuaPage).toBeUndefined();
+    await goTo(3);
+    expect(mockDuaPage.mood).toBe('Lonely');
+    mockDuaPage.onOpenTopic('lonely');
+    expect(mockNavigate).toHaveBeenCalledWith('Dua', { topicId: 'lonely' });
+  });
+
+  it('show help once: the daily line gives way on the dua page', async () => {
+    await open({ experience: full('v'), mood: 'Sad' });
+    expect(mockHelp.hidden).toBe(false);
+    await goTo(3);
+    expect(mockHelp.hidden).toBe(true);
+    await goTo(1);
+    expect(mockHelp.hidden).toBe(false);
+  });
+
+  it('still open on Context for the widget', async () => {
+    await open({ experience: full('v'), mood: 'Lonely', startLayer: 'context' });
+    expect(mockHeader.label).toBe('Context');
   });
 });

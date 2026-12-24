@@ -36,13 +36,15 @@ function offerRetry(duaId: string, text: string) {
 interface KeptPanelProps {
   duaId: string;
   topicId: string;
+  /** Only the button. The note and "answered" stay on the dua's own page. */
+  compact?: boolean;
 }
 
 /**
  * Keep a dua, with a private note. Give it `key={duaId}`: it saves a waiting
  * note as it unmounts, so the note always lands on the dua it was written for.
  */
-export function KeptPanel({ duaId, topicId }: KeptPanelProps) {
+export function KeptPanel({ duaId, topicId, compact = false }: KeptPanelProps) {
   const [status, setStatus] = useState<'loading' | 'failed' | 'ready'>('loading');
   const [kept, setKept] = useState(false);
   const [justKept, setJustKept] = useState(false);
@@ -79,8 +81,8 @@ export function KeptPanel({ duaId, topicId }: KeptPanelProps) {
     }
   }, [duaId]);
 
-  const load = useCallback(async () => {
-    setStatus('loading');
+  const load = useCallback(async (quietly = false) => {
+    if (!quietly) setStatus('loading');
     try {
       const row = (await getKeptDuas()).find((r) => r.duaId === duaId);
       if (!mounted.current) return;
@@ -90,7 +92,7 @@ export function KeptPanel({ duaId, topicId }: KeptPanelProps) {
       setAnswered(row?.answered ?? false);
       setStatus('ready');
     } catch {
-      if (mounted.current) setStatus('failed');
+      if (mounted.current && !quietly) setStatus('failed');
     }
   }, [duaId]);
 
@@ -106,6 +108,15 @@ export function KeptPanel({ duaId, topicId }: KeptPanelProps) {
       saveNote();
     };
   }, [load, saveNote]);
+
+  // Another page may have kept, removed or changed it. The full panel never
+  // reloads: that would replace words still being typed.
+  useEffect(() => {
+    if (!compact) return;
+    return navigation?.addListener('focus', () => {
+      if (!busy.current) load(true);
+    });
+  }, [compact, navigation, load]);
 
   // The page stays mounted while it slides away, so by the time it unmounts
   // My duas has already read the old note. This runs before the page changes.
@@ -204,7 +215,7 @@ export function KeptPanel({ duaId, topicId }: KeptPanelProps) {
         <Text style={styles.message} accessibilityLiveRegion="polite">
           Your saved duas could not be opened.
         </Text>
-        <QuietButton label="Try again" onPress={load} />
+        <QuietButton label="Try again" onPress={() => load()} />
       </View>
     );
   }
@@ -257,7 +268,7 @@ export function KeptPanel({ duaId, topicId }: KeptPanelProps) {
         </Text>
       )}
 
-      {kept && (
+      {kept && !compact && (
         <>
           <Text style={styles.label}>In your own words (private)</Text>
           <TextInput

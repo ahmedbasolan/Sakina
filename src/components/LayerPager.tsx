@@ -3,6 +3,7 @@ import { StyleSheet, View, Text, TouchableOpacity, Animated } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/DesignSystem';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { HapticsService } from '../services/hapticsService';
 
 interface LayerPagerProps {
@@ -38,18 +39,23 @@ const LayerPager: React.FC<LayerPagerProps> = ({
   onNextVerse,
 }) => {
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
 
   // Animated pill slides across the dots track.
   const pillAnim = useRef(new Animated.Value(current)).current;
 
   useEffect(() => {
+    if (reduceMotion) {
+      pillAnim.setValue(current);
+      return;
+    }
     Animated.spring(pillAnim, {
       toValue: current,
       useNativeDriver: true,
       damping: 18,
       stiffness: 180,
     }).start();
-  }, [current]);
+  }, [current, reduceMotion, pillAnim]);
 
   const pillTranslateX = pillAnim.interpolate({
     inputRange: [0, Math.max(total - 1, 1)],

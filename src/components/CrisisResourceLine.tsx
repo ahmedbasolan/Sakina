@@ -25,10 +25,12 @@ import { STORAGE_KEYS } from '../constants';
  * reader — applies here even more than to that section's own copy, because
  * getting it wrong here costs more than a flat sentence.
  */
-const CRISIS_ELIGIBLE_MOODS: ReadonlySet<Mood> = new Set(['Sad', 'Overwhelmed']);
+export const CRISIS_ELIGIBLE_MOODS: ReadonlySet<Mood> = new Set(['Sad', 'Overwhelmed']);
 
 interface CrisisResourceLineProps {
   mood: Mood;
+  /** Gives way to a page with its own helpline link, without using up the day. */
+  hidden?: boolean;
 }
 
 /**
@@ -39,7 +41,7 @@ interface CrisisResourceLineProps {
  * prompt would be). The "last shown" date is persisted in AsyncStorage, so a
  * fresh app launch the same day does not re-show it; the next day it returns.
  */
-export function CrisisResourceLine({ mood }: CrisisResourceLineProps) {
+export function CrisisResourceLine({ mood, hidden = false }: CrisisResourceLineProps) {
   const [dismissed, setDismissed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const eligible = CRISIS_ELIGIBLE_MOODS.has(mood);
@@ -68,7 +70,7 @@ export function CrisisResourceLine({ mood }: CrisisResourceLineProps) {
     AsyncStorage.setItem(STORAGE_KEYS.crisisLineLastShown, formatDateYMD()).catch(() => {});
   };
 
-  if (dismissed || !eligible || !loaded) return null;
+  if (hidden || dismissed || !eligible || !loaded) return null;
 
   return (
     <View style={styles.row}>
