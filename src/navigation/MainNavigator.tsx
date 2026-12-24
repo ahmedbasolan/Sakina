@@ -134,12 +134,12 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
             whole screen on every frame the content behind it changed, on all
             five tabs, forever, because this pill is mounted for the entire
             session and always sits over scrolling content. See FrostedSurface
-            for the mechanism. The pill's own fill is already ~76% opaque navy
-            once `pill` and this layer composite, so the blur was contributing
-            almost nothing visible for that cost. */}
+            for the mechanism. With no blur, this fill and `pill` together must
+            be nearly opaque: at 0.62, verse text scrolling underneath stayed
+            readable between the icons. */}
         <FrostedSurface
           intensity={48}
-          androidFill="rgba(7, 15, 26, 0.62)"
+          androidFill="rgba(7, 15, 26, 0.92)"
           style={styles.pillBlur}
           pointerEvents="none"
         />

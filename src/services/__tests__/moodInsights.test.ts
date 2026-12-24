@@ -82,7 +82,7 @@ describe('computeInsights — day dedup (taps never inflate counts)', () => {
     const card = find(rows, 'Days of Gratitude');
     expect(card).toBeDefined();
     // The user's own numbers, checkable on screen.
-    expect(card!.description).toContain('4 days you checked in, you met 4');
+    expect(card!.description).toContain('4 days you checked in over the last 30 days, you met 4');
   });
 
   it('never calls logged days "your last N days" when they are not consecutive', () => {
@@ -376,5 +376,23 @@ describe('computeInsights — the window is a parameter, not a constant', () => 
     const out = computeInsights(rows, 0, NOW, Infinity);
     expect(out.find((i) => i.title === 'Building Your Picture')?.description)
       .toContain('1 day');
+  });
+});
+
+describe('computeInsights: says which days it is counting', () => {
+  // The totals above these cards count every check-in ever made. Without the
+  // window, "25 days" beside "69 days" reads as a mistake.
+  const MOODS: Mood[] = ['Grateful', 'Hopeful', 'Sad', 'Tired', 'Calm', 'Grateful', 'Grateful'];
+  const rows = MOODS.map((mood, i) => row(i * 2, mood));
+  const cards = computeInsights(rows, 4, NOW, 90);
+
+  it.each(['When You Check In', 'Days of Gratitude', 'Emotional Awareness'])('%s', (title) => {
+    expect(cards.find((c) => c.title === title)?.description).toMatch(/the last 90 days/);
+  });
+
+  it('never calls a streak with a forgiven day "days running"', () => {
+    const streak = cards.find((c) => c.title === '4-Day Streak')!.description;
+    expect(streak).not.toContain('running');
+    expect(streak).toContain('A single missed day does not break it.');
   });
 });

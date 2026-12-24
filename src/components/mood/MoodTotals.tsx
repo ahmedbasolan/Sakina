@@ -22,7 +22,7 @@ export function MoodTotals({ counts }: { counts: Record<string, number> }) {
       </View>
       <View style={styles.list}>
         {totals.map(({ mood, label, days }) => (
-          <View key={mood} accessible style={styles.item}>
+          <View key={mood} testID="mood-total" accessible style={styles.item}>
             <View style={[styles.dot, { backgroundColor: accent(mood) }]} />
             <Text style={styles.label}>{label}</Text>
             <Text style={styles.days}>
@@ -44,10 +44,10 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     overflow: 'hidden',
   },
-  list: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.xl, rowGap: Spacing.md },
+  list: { gap: Spacing.md },
+  // One mood to a line: in two columns "Overwhelmed" split mid-word on a phone.
   item: {
-    flexGrow: 1,
-    flexBasis: '42%',
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
