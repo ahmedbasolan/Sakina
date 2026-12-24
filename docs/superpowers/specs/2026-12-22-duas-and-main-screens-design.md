@@ -169,6 +169,13 @@ The mood-to-topic matching below is the builder's call and needs Ahmed's check:
 The page shows the topic's first dua. It appears after a mood check-in only, not in journeys or the Friday
 Al-Kahf queue.
 
+Built 2026-12-24:
+- The page has the keep button only (`KeptPanel compact`). The private note and "Answered" stay on the dua's own page,
+  because typing here would fight the swipe to the next verse.
+- After Sad or Overwhelmed, "Talk to someone now" is above the dua every time. The once-a-day helpline line gives way
+  on this page, so help never shows twice.
+- It also shows the dua's title and transliteration, which the board does not.
+
 ### 3.7 Saving
 - New SQLite table `kept_duas`: `duaId` (key), `topicId`, `note`, `answered`, `keptAt`.
 - Personal data: add it to `clearAllLocalUserData` **and** the `PERSONAL` list in `verify-local-wipe.mjs`.
@@ -192,6 +199,9 @@ Verse of the Day in the open-sky arch, "How is your heart?", "Ask Allah" with th
   (`notificationRouter.ts`, `spiritual_window`), and Friday's Surah Al-Kahf reading starts from the same card.
   Decided: the reminder opens that reading directly, and Prayer Times gains one row, "A reading for this time", which
   becomes Al-Kahf on Fridays. If the reading cannot load, the reminder opens Prayer Times instead of nothing. This means moving `navigateToTimedGuidance` out of `HomeScreen.tsx`.
+- **Only a tapped mood is a check-in.** Timed readings and the verses loaded ahead during onboarding save no mood.
+- **No saved location, no city.** The prayer line then says "See prayer times", never another city's times.
+- **The Hope journey** shows its name and a way to talk to someone, with no days, count or arches.
 - **Kept:** the check-in banner, the mood check-in pop-up and the streak milestone banner.
 - **Long verses:** the arch grows and text wraps. Today `getVerseTextSizes` shrinks to 10.5 px Arabic and 9 px
   translation. Nothing goes below 22 px Arabic and 16 px translation. The longest daily verse is Aal-Imran 3:103.
@@ -211,7 +221,7 @@ Verse of the Day in the open-sky arch, "How is your heart?", "Ask Allah" with th
   check-ins as it does now.
 - Mood totals as one bar with a list, replacing the ring, percentages and titles such as "Shukr Champion".
 - One dua card, opening its topic, for the most frequent of Lonely, Overwhelmed, Sad, Guilty, Tired and Angry in the last
-  30 days. It needs at least three check-ins of that mood. Otherwise there is no card.
+  30 days. It needs that mood on at least three separate days, counting the last mood of each day. Otherwise there is no card.
 - Mood is never shown by colour alone: each star's label names the day and the mood.
 
 ### 4.4 Journal (board 15)
