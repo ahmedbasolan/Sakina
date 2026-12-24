@@ -21,6 +21,7 @@ import { ReflectionRepository, SavedReflection } from './reflectionRepository';
 import PrayerTimesService from './prayerTimesService';
 import { logDatabaseError, logServiceError } from './errorLoggingService';
 import { scoreAngle } from './rotationScoring';
+import { getRecentReadings, rememberReading } from './recentReadings';
 import { redactVariantId } from '../utils/leaderChoice';
 
 export class RotationEngine {
@@ -77,23 +78,33 @@ export class RotationEngine {
 
   // ── Public API ───────────────────────────────────────────────────────────
 
-  async getGuidance(mood: Mood): Promise<GuidanceExperience | null> {
+  /**
+   * `record: false` for anything that is not someone telling us how they feel
+   * (a reading, a warm-up): nothing is saved to the mood history.
+   * `remember` keeps those verses from repeating instead.
+   */
+  async getGuidance(
+    mood: Mood,
+    { record = true, remember = false }: { record?: boolean; remember?: boolean } = {},
+  ): Promise<GuidanceExperience | null> {
     if (!(await this.ensureDb())) {
-      logServiceError('RotationEngine', 'getGuidance', 'Database not available', { mood });
+      logServiceError('RotationEngine', 'getGuidance', 'Database not available');
       return null;
     }
 
     try {
       // Fetch angles, history, and prayer context in parallel — independent sources.
       const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-      const [availableAngles, history, prayerContext] = await Promise.all([
+      const [availableAngles, moodHistory, prayerContext, readings] = await Promise.all([
         this.contentRepo.fetchForMood(mood),
         this.supabaseData.getRecentHistory(mood, sevenDaysAgo),
         this.prayerService.getCurrentPrayerContext(),
+        remember ? getRecentReadings() : null,
       ]);
+      const history = readings ? new Map([...moodHistory, ...readings]) : moodHistory;
 
       if (availableAngles.length === 0) {
-        logServiceError('RotationEngine', 'getGuidance', `No content for mood: ${mood}`, { mood });
+        logServiceError('RotationEngine', 'getGuidance', 'No content for this mood');
         return null;
       }
 
@@ -107,26 +118,29 @@ export class RotationEngine {
       const selected = this.selectAngle(availableAngles, history, prayerContext);
 
       this.sessionShownAngles.add(selected.id);
-      if (selected.contentId) {
-        // Fire-and-forget — recording history is bookkeeping for future
-        // recency scoring, not something the current guidance delivery
-        // should ever wait on. recordHistory already falls back to local
-        // storage (and syncs later) on any network failure internally.
-        this.supabaseData.recordHistory(selected.contentId, selected.id, mood).catch((error) => {
-          logServiceError(
-            'RotationEngine',
-            'recordHistory',
-            error instanceof Error ? error : new Error(String(error)),
-            { mood },
-          );
-        });
+      if (remember && selected.contentId) {
+        void rememberReading(selected.contentId, selected.id);
       }
 
-      return this.buildExperience(selected);
+      const experience = await this.buildExperience(selected);
+      if (record) this.recordCheckIn(experience, mood);
+      return experience;
     } catch (error) {
-      logServiceError('RotationEngine', 'getGuidance', error instanceof Error ? error : new Error(String(error)), { mood });
+      logServiceError('RotationEngine', 'getGuidance', error instanceof Error ? error : new Error(String(error)));
       return null;
     }
+  }
+
+  /**
+   * Save that someone felt this today, with the verse they were given.
+   * Fire-and-forget: the verse should never wait on it, and `recordHistory`
+   * already falls back to local storage and syncs later.
+   */
+  recordCheckIn({ angle }: GuidanceExperience, mood: Mood): void {
+    if (!angle.contentId) return;
+    this.supabaseData.recordHistory(angle.contentId, angle.id, mood).catch((error) => {
+      logServiceError('RotationEngine', 'recordHistory', error instanceof Error ? error : new Error(String(error)));
+    });
   }
 
   async getGuidanceForStep(contentId: string, angleId: string): Promise<GuidanceExperience | null> {

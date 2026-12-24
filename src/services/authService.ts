@@ -9,6 +9,8 @@ import { clearAllLocalUserData } from '../database/operations';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LiveActivityService, LIVE_ACTIVITY_INVITE_KEY } from './liveActivity/liveActivityService';
 import { WidgetService } from './widget/widgetService';
+import { clearWindowGuidance } from './windowGuidanceCache';
+import { STORAGE_KEYS } from '../constants';
 import { logServiceError } from './errorLoggingService';
 
 /**
@@ -36,6 +38,9 @@ async function resetLiveActivity(): Promise<void> {
     AsyncStorage.removeItem(LIVE_ACTIVITY_INVITE_KEY),
     // The Home Screen widget holds this account's check-in and Journey.
     WidgetService.getInstance().forget(),
+    // The moods this account tapped, and the one it picked in onboarding.
+    clearWindowGuidance(),
+    AsyncStorage.removeItem(STORAGE_KEYS.onboardingMood),
   ]);
   for (const result of results) {
     if (result.status === 'rejected') {

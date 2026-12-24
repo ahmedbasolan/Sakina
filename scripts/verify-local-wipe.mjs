@@ -144,7 +144,7 @@ const PERSONAL = [
 // kv_store keys that hold personal data. Each MUST appear in the shipped wipe's key
 // list -- a hard assertion, so deleting one from operations.ts fails the run (the
 // replay above only deletes whatever keys it parsed, so it cannot notice a removal).
-const PERSONAL_KV = ['quran_reading_progress', 'last_opened_path', 'prayer_leadership_leader'];
+const PERSONAL_KV = ['quran_reading_progress', 'recent_readings', 'last_opened_path', 'prayer_leadership_leader'];
 // Seeded app content and device config, identical for every user.
 const MUST_SURVIVE = [
   'content',

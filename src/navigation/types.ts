@@ -18,6 +18,8 @@ export type RootStackParamList = {
     kahfQueue?: GuidanceExperience[];
     /** Open on the context layer (the reflection) rather than the verse. Set by a widget tap. */
     startLayer?: 'context';
+    /** A reading for this time of day, not a check-in: no mood is saved. */
+    reading?: true;
   };
   PathDetail: {
     pathId: string;

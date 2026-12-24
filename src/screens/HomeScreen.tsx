@@ -1,6 +1,5 @@
 import React, { useRef, useEffect, useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { getSpiritualWindowName } from '../utils/prayerContext';
 import { formatPrayerTime, formatCountdown } from '../services/prayerTimesService';
 import { Colors, Spacing, Typography, Animations, Layout, MoodColors } from '../theme/DesignSystem';
 import {
@@ -23,7 +22,8 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { JourneyMandalaBackdrop } from '../components/JourneyMandalaBackdrop';
 import { logServiceError } from '../services/errorLoggingService';
 import { HapticsService } from '../services/hapticsService';
-import { fetchWindowGuidance as fetchWindowGuidanceShared, buildFridayKahfExperiences } from '../services/guidanceWindowFetch';
+import { fetchWindowGuidance as fetchWindowGuidanceShared } from '../services/guidanceWindowFetch';
+import { buildTimedReading } from '../services/timedReading';
 import { getCachedSurah, fetchAndCacheSurah } from '../services/quranService';
 import {
   HeroHeader,
@@ -258,7 +258,7 @@ export default function HomeScreen({ navigation, route }: { navigation: any; rou
         }
       } else {
         setLocalSelectedMood(previousMood);
-        logServiceError('HomeScreen', 'handleMoodTap', new Error(`getGuidance returned null for mood: ${moodId}`));
+        logServiceError('HomeScreen', 'handleMoodTap', new Error('getGuidance returned null'));
       }
     } catch (error) {
       setLocalSelectedMood(previousMood);
@@ -309,43 +309,17 @@ export default function HomeScreen({ navigation, route }: { navigation: any; rou
     setWindowLoading(true);
     HapticsService.impactAsync('LIGHT');
     try {
-      // Friday: the same immersive Guidance screen as every other window,
-      // seeded with Surah Al-Kahf's first ten verses instead of a mood fetch.
-      // The queue advances for free inside GuidanceScreen; once it's
-      // exhausted, "next verse" falls through to the normal mood rotation.
-      if (isFriday) {
-        const verses = await buildFridayKahfExperiences();
-        // Guard against the user having switched tabs while this awaited —
-        // Home stays mounted inside the tab navigator, so without this a
-        // slow fetch would force-navigate on top of whatever they're on now.
-        if (verses && verses.length > 0 && navigation.isFocused()) {
-          const [experience, ...kahfQueue] = verses;
-          navigation.navigate('Guidance', {
-            experience,
-            mood: 'Calm',
-            islamicTerm: 'The Day of Light',
-            kahfQueue,
-          });
-        }
-        return;
-      }
-
-      const mood = localSelectedMoodRef.current || 'Calm';
-      const experience = await fetchWindowGuidance(mood);
-      if (experience && navigation.isFocused()) {
-        navigation.navigate('Guidance', {
-          experience,
-          mood,
-          islamicTerm: getSpiritualWindowName(prayerContext),
-        });
-      }
+      const params = await buildTimedReading(rotationEngine, new Date(now));
+      // Home stays mounted inside the tab navigator: a slow fetch must not open
+      // a page on top of whatever tab they have moved to.
+      if (params && navigation.isFocused()) navigation.navigate('Guidance', params);
     } catch (error) {
       logServiceError('HomeScreen', 'navigateToTimedGuidance', error instanceof Error ? error : new Error(String(error)));
     } finally {
       setWindowLoading(false);
       isHandlingTap.current = false;
     }
-  }, [prayerContext, navigation, fetchWindowGuidance, isFriday]);
+  }, [navigation, rotationEngine, now]);
 
   // ── Derived display values ─────────────────────────────────────
 

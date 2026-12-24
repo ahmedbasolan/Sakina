@@ -53,7 +53,7 @@ const GuidanceScreen: React.FC = () => {
   }, []));
   const freemium = FreemiumService.getInstance();
 
-  const { experience, mood, islamicTerm, kahfQueue, startLayer } = route.params;
+  const { experience, mood, islamicTerm, kahfQueue, startLayer, reading } = route.params;
   const hasKahfQueue = !!(kahfQueue && kahfQueue.length > 0);
 
   // Returns whether a new experience was actually delivered, so the caller
@@ -61,14 +61,14 @@ const GuidanceScreen: React.FC = () => {
   // failed fetch used to consume the allowance and silently do nothing.
   const onNext = async (): Promise<boolean> => {
     try {
-      const nextExp = await rotationEngine.getGuidance(mood);
+      const nextExp = await rotationEngine.getGuidance(mood, { record: !reading, remember: !!reading });
       if (nextExp) {
         navigation.setParams({ experience: nextExp });
         // Keep the window cache pointing at the latest delivered verse so a
         // Home re-tap re-enters here, not the window's first verse.
         const windowKey = freemium.getSessionInfo()?.windowKey;
         if (windowKey && !isPremium) {
-          setCachedGuidance(windowKey, mood, nextExp).catch(() => {});
+          setCachedGuidance(windowKey, mood, nextExp, reading ? 'reading' : 'checkIn').catch(() => {});
         }
         return true;
       }

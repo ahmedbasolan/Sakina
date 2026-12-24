@@ -21,7 +21,14 @@ const STORAGE_KEY = '@sakina_window_guidance';
 interface WindowCache {
   windowKey: string; // `${YYYY-MM-DD}:${PrayerContext}` from SessionService
   byMood: Partial<Record<Mood, GuidanceExperience>>;
+  /** A reading's verse, apart from `byMood`: opening one is not a check-in. */
+  reading?: { mood: Mood; experience: GuidanceExperience };
+  /** The last mood saved to the history in this window. */
+  recordedMood?: Mood;
 }
+
+/** Why a verse was fetched. Only a check-in is saved as a mood. */
+export type GuidancePurpose = 'checkIn' | 'reading' | 'warmUp';
 
 let memory: WindowCache | null = null;
 let loaded = false;
@@ -42,10 +49,18 @@ async function load(): Promise<WindowCache | null> {
 export async function getCachedGuidance(
   windowKey: string,
   mood: Mood,
+  as: GuidancePurpose = 'checkIn',
 ): Promise<GuidanceExperience | null> {
   const cache = await load();
   if (!cache || cache.windowKey !== windowKey) return null;
+  if (as === 'reading') return cache.reading?.mood === mood ? cache.reading.experience : null;
   return cache.byMood[mood] ?? null;
+}
+
+/** The last mood saved in this window, if any. */
+export async function getRecordedMood(windowKey: string): Promise<Mood | null> {
+  const cache = await load();
+  return cache?.windowKey === windowKey ? cache.recordedMood ?? null : null;
 }
 
 /**
@@ -56,17 +71,33 @@ export async function setCachedGuidance(
   windowKey: string,
   mood: Mood,
   experience: GuidanceExperience,
+  as: GuidancePurpose = 'checkIn',
 ): Promise<void> {
   const cache = await load();
   const next: WindowCache =
     cache && cache.windowKey === windowKey ? cache : { windowKey, byMood: {} };
-  next.byMood[mood] = experience;
+  if (as === 'reading') {
+    next.reading = { mood, experience };
+  } else if (as === 'checkIn') {
+    next.byMood[mood] = experience;
+    next.recordedMood = mood;
+  } else {
+    // A warm-up that finishes late must not replace a verse already delivered.
+    next.byMood[mood] ??= experience;
+  }
   memory = next;
   try {
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
     // Memory copy still serves this session; worst case a restart re-fetches once.
   }
+}
+
+/** For sign-out and account deletion: these are the last person's moods. */
+export async function clearWindowGuidance(): Promise<void> {
+  memory = null;
+  loaded = true;
+  await AsyncStorage.removeItem(STORAGE_KEY);
 }
 
 /** Test-only: reset module state between cases. */

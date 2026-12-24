@@ -200,3 +200,19 @@ describe('signOut', () => {
     expect(mockStore['@live_activity_invite_seen']).toBeUndefined();
   });
 });
+
+describe("the last person's moods", () => {
+  beforeEach(() => {
+    mockStore['@sakina_window_guidance'] = '{"windowKey":"w","byMood":{},"recordedMood":"Sad"}';
+    mockStore['@onboarding_mood'] = 'Sad';
+  });
+
+  it.each([
+    ['sign-out', () => auth.signOut()],
+    ['account deletion', () => auth.deleteAccount()],
+  ])('are cleared on %s', async (_name, leave) => {
+    await leave();
+    expect(mockStore['@sakina_window_guidance']).toBeUndefined();
+    expect(mockStore['@onboarding_mood']).toBeUndefined();
+  });
+});
