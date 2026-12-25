@@ -13,7 +13,8 @@ import { DEFAULT_BUTTONS, WIDGET_COPY, WIDGET_URLS, type WidgetButtons } from '.
 import type { WidgetBox } from '../fit';
 import { LANTERN_INITIALS, LANTERN_ORDER, lanternSvg } from '../lantern';
 import { SakinaWidget } from '../SakinaWidget';
-import { typeName, walk, type El } from '../testing/walkTree';
+import { fontMetrics } from '../testing/fontMetrics';
+import { children, typeName, walk, type El } from '../testing/walkTree';
 import { planWidget } from '../widgetLayout';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -81,9 +82,24 @@ describe('SakinaWidget: the lantern row', () => {
     expect(new Set(resting).size).toBe(1);
   });
 
-  it('labels them F D A M I', () => {
-    const initials = texts(draw(prayer('Asr'), WIDE)).map((e) => e.props.text).filter((t) => Object.values(LANTERN_INITIALS).includes(t as string));
-    expect(initials).toEqual(['F', 'D', 'A', 'M', 'I']);
+  const initialsAt = (box: WidgetBox) => texts(draw(prayer('Asr'), box)).filter((e) => Object.values(LANTERN_INITIALS).includes(e.props.text as string));
+
+  it('labels them F D A M I on the 4×2, the lit one heavier, and leaves the letters out of the 2×2', () => {
+    const initials = initialsAt(WIDE);
+    expect(initials.map((e) => e.props.text)).toEqual(['F', 'D', 'A', 'M', 'I']);
+    expect(initials.map((e) => (e.props.style as { fontFamily: string }).fontFamily)).toEqual(
+      ['NotoSerif-Regular', 'NotoSerif-Regular', 'NotoSerif-SemiBold', 'NotoSerif-Regular', 'NotoSerif-Regular'],
+    );
+    expect(lanternSvgs(draw(prayer('Asr'), SMALL))).toHaveLength(5);
+    expect(initialsAt(SMALL)).toHaveLength(0);
+  });
+
+  it('draws the lit lantern clearly larger (24 dp to 17) and the other four at one size', () => {
+    for (const box of [SMALL, WIDE]) {
+      const drawn = draw(prayer('Asr'), box).filter((e) => e.props.svg === lanternSvg(true) || e.props.svg === lanternSvg(false));
+      expect(drawn.map((e) => (e.props.style as { height: number }).height)).toEqual([17, 17, 24, 17, 17]);
+      expect(new Set(drawn.map((e) => (e.props.style as { width: number }).width)).size).toBe(2);
+    }
   });
 
   it('is left out when the planner drops it, with no empty gap element', () => {
@@ -194,5 +210,50 @@ describe('SakinaWidget: the verse block', () => {
 
   it('draws none on the 4×2', () => {
     expect(texts(draw(prayer('Asr'), WIDE, withVerse)).map((e) => e.props.text)).not.toContain(WIDGET_COPY.verseKicker);
+  });
+});
+
+/** What Android draws for an element's height, dp: a line of text is never shorter than its font's own. */
+function drawnHeight(el: El): number {
+  const style = (el.props.style ?? {}) as { height?: number | string; fontSize: number; fontFamily: string; flexDirection?: string };
+  if (typeName(el) === 'TextWidget') return fontMetrics(style.fontFamily).line * style.fontSize;
+  if (typeof style.height === 'number') return style.height;
+  const heights = children(el).map(drawnHeight);
+  return style.flexDirection === 'row' ? Math.max(0, ...heights) : heights.reduce((a, b) => a + b, 0);
+}
+
+describe('SakinaWidget: the parts keep their gaps with the real font (2026-12-25 review)', () => {
+  const cases = [DEFAULT_BUTTONS, withVerse, { ...DEFAULT_BUTTONS, journeyDay: 14, primary: 'journey' as const }];
+
+  it.each([...BOXES, { width: 140, height: 160 }, { width: 250, height: 186 }, { width: 357, height: 110 }].map((b) => [`${b.width}×${b.height}`, b] as const))(
+    'the header, lanterns and button fit %s, so the gap above the button is never squeezed out',
+    (_name, box) => {
+      for (const name of NAMES) {
+        for (const time of ['12:08 PM', '10:58 AM', '23:59']) {
+          for (const b of cases) {
+            const column = children(SakinaWidget({ prayer: prayer(name, time), buttons: b, box }) as El).at(-1)!;
+            const { paddingTop, paddingBottom } = column.props.style as { paddingTop: number; paddingBottom: number };
+            expect(paddingTop + paddingBottom + children(column).reduce((sum, c) => sum + drawnHeight(c), 0)).toBeLessThanOrEqual(box.height);
+          }
+        }
+      }
+    },
+  );
+
+  // Android lines up baselines only between texts that are direct children of one row; a nested row has none.
+  it('puts the name, the time and AM/PM in one row on the 4×2, so they share a baseline', () => {
+    const row = draw(prayer('Asr', '3:14 PM'), WIDE).find((e) => children(e).some((c) => c.props.text === 'Asr'))!;
+    expect(row.props.style).toMatchObject({ flexDirection: 'row', alignItems: 'flex-end' });
+    expect(children(row).filter((c) => typeName(c) === 'TextWidget').map((c) => c.props.text)).toEqual(['Asr', '3:14', 'PM']);
+  });
+
+  it('draws the name, time, AM/PM and button labels in the semibold', () => {
+    for (const box of BOXES) {
+      const heavy = texts(draw(prayer('Asr', '3:14 PM'), box))
+        .filter((e) => (e.props.style as { fontFamily: string }).fontFamily === 'NotoSerif-SemiBold')
+        .map((e) => e.props.text);
+      const labels = planWidget(prayer('Asr', '3:14 PM'), DEFAULT_BUTTONS, box).buttons.specs.map((b) => b.label);
+      expect(heavy).toEqual(expect.arrayContaining(['Asr', '3:14', 'PM', ...labels]));
+    }
   });
 });

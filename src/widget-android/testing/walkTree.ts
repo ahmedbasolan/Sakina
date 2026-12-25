@@ -29,3 +29,9 @@ export function walk(node: unknown, out: El[] = []): El[] {
 /** The library's own name for a primitive (FlexWidget is `LinearLayoutWidget` inside it). */
 export const typeName = (el: El): string | undefined =>
   (el.type as { __name__?: string; name?: string }).__name__ ?? (el.type as { name?: string }).name;
+
+/** An element's direct children as library primitives, our own components called. */
+export function children(el: El): El[] {
+  const kids = (el.props.children === undefined ? [] : [el.props.children]).flat(Infinity) as unknown[];
+  return kids.filter(React.isValidElement).map((k) => walk(k)[0]);
+}

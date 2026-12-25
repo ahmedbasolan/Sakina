@@ -23,32 +23,45 @@ export const VERSE_MIN = { width: 250, height: 360 } as const;
 /** Below this width the mandala is left out and the side padding narrows. */
 const MANDALA_FROM = 140;
 
-/** Vertical padding and the gap between parts: tighter in a box under 130 dp tall (the 110 dp minimum). */
+/**
+ * Padding and the gap between parts: tighter in a box under 130 dp tall (the 110 dp
+ * minimum). The top is smaller than the bottom because the first line brings about
+ * a third of an em of empty room above its capitals, and the button brings none.
+ */
 const metricsFor = (box: WidgetBox) => ({
   padX: box.width < MANDALA_FROM ? 12 : 16,
-  padY: box.height < 130 ? 10 : 12,
-  gap: box.height < 130 ? 4 : 6,
+  ...(box.height < 130 ? { padTop: 4, padBottom: 9, gap: 2 } : { padTop: 8, padBottom: 12, gap: 6 }),
 });
 const BUTTON_GAP = 8;
-/** The lantern row: the lit lantern's 18 dp slot, a 2 dp gap, the initial's 14 dp line, a 2 dp rule. */
-export const LANTERN_ROW_HEIGHT = 36;
-export const NAME_LINE = 1.15;
-/** Noto Serif's own line is about 1.36 em; android's setLineHeight does not shrink a single line below it, so 1.25 (the old prayer widget's value, drawn on a Samsung) is the least to assume. */
-export const TIME_LINE = 1.25;
+/**
+ * One line of Noto Serif as a TextView draws it: head.yMax to head.yMin, 1.44 em, with
+ * font padding on. setLineHeight cannot shrink a single line below that. Assuming less
+ * (1.15 and 1.25 until 2026-12-25) squeezed out the gap above the 2×2's button.
+ * widgetLayout.test.ts holds this, and the widths below, to the bundled file.
+ */
+export const FONT_LINE = 1.44;
+/** The lanterns, as the approved mockup draws them: the lit one is the one thing to see in the row. */
+export const LANTERN = { lit: { width: 19.2, height: 24 }, rest: { width: 13.6, height: 17 }, gap: 2, rule: { width: 17, height: 2 }, initial: 11 } as const;
+/** The lantern row: the lit lantern's slot, a gap and the gold rule; on the 4×2 the initials' line under them. */
+const lanternRowHeight = (initials: boolean) =>
+  LANTERN.lit.height + LANTERN.gap + LANTERN.rule.height + (initials ? LANTERN.initial * FONT_LINE : 0);
 const KICKER = { size: 11, line: 1.3, gap: 4 } as const;
-/** Noto Serif digits are about 0.57 em; the colon is narrow; capitals about 0.7 em. */
+/** Noto Serif SemiBold: digits are 0.563 em, the colon 0.297, "AM" 0.84 a letter. */
 const DIGIT_EM = 0.62;
 const COLON_EM = 0.3;
-const CAPITAL_EM = 0.72;
-/** A UI label in Noto Serif: measured mixed-case average is 0.48 em; 0.52 keeps a margin. */
-const LABEL_EM = 0.52;
+const CAPITAL_EM = 0.85;
+/** The widest prayer name is Dhuhr, 0.644 em a letter. */
+const NAME_EM = 0.65;
+/** A button label's letters are at most 0.561 em on average (Journey); its spaces and dot are about 0.27. */
+const LABEL_EM = 0.58;
+const LABEL_SPACE_EM = 0.3;
 const BUTTON_PAD = 12;
 const BUTTON_ICON = 14 + 5;
 
 interface TypeStep { name: number; time: number; ampm: number }
 const TYPE_STEPS: Record<'wide' | 'small', TypeStep[]> = {
   wide: [{ name: 20, time: 40, ampm: 14 }, { name: 20, time: 34, ampm: 13 }, { name: 20, time: 30, ampm: 13 }, { name: 18, time: 26, ampm: 12 }, { name: 16, time: 22, ampm: 11 }],
-  small: [{ name: 20, time: 38, ampm: 14 }, { name: 20, time: 32, ampm: 13 }, { name: 20, time: 30, ampm: 13 }, { name: 18, time: 26, ampm: 12 }, { name: 16, time: 22, ampm: 11 }],
+  small: [{ name: 20, time: 38, ampm: 14 }, { name: 20, time: 34, ampm: 13 }, { name: 20, time: 30, ampm: 13 }, { name: 18, time: 26, ampm: 12 }, { name: 16, time: 22, ampm: 11 }],
 };
 const BUTTON_HEIGHTS = { wide: [48, 44, 40, 36], small: [44, 40, 36] } as const;
 const MESSAGE_SIZES = [15, 13, 12] as const;
@@ -72,7 +85,8 @@ export interface ButtonRow {
 interface PlanBase {
   layout: 'wide' | 'small';
   padX: number;
-  padY: number;
+  padTop: number;
+  padBottom: number;
   /** Gap between the parts, dp. */
   gap: number;
   /** Width left for content, dp. */
@@ -91,6 +105,8 @@ export type WidgetPlan =
       ampmSize: number;
       stacked: boolean;
       lanterns: boolean;
+      /** F D A M I under the lanterns: the 4×2 only, the 2×2 gives their room to the lanterns. */
+      initials: boolean;
       /** The planned verse block (rows from `fit.ts`), or null. */
       verse: Row[] | null;
     })
@@ -98,8 +114,9 @@ export type WidgetPlan =
 
 const NO_BUTTONS: ButtonRow = { specs: [], height: 0, textSize: 13, icons: false };
 
-const labelWidth = (label: string, size: number) => label.length * LABEL_EM * size;
-const nameWidth = (name: string, size: number) => name.length * FIT.latinCharWidth * size;
+export const labelWidth = (label: string, size: number) =>
+  [...label].reduce((sum, c) => sum + (c === ' ' || c === '·' ? LABEL_SPACE_EM : LABEL_EM), 0) * size;
+export const nameWidth = (name: string, size: number) => name.length * NAME_EM * size;
 
 /** "12:08 PM" as digits and AM/PM; any other shape is treated as all digits. */
 function splitTime(time: string): { clock: string; ampm: string } {
@@ -108,7 +125,7 @@ function splitTime(time: string): { clock: string; ampm: string } {
 }
 export { splitTime };
 
-function timeWidth(time: string, size: number, ampmSize: number): number {
+export function timeWidth(time: string, size: number, ampmSize: number): number {
   const { clock, ampm } = splitTime(time);
   const colons = (clock.match(/:/g) ?? []).length;
   const digits = clock.length - colons;
@@ -152,10 +169,9 @@ function buttonRow(layout: 'wide' | 'small', b: WidgetButtons, contentWidth: num
 function prayerCandidates(layout: 'wide' | 'small') {
   const steps = TYPE_STEPS[layout];
   const heights = BUTTON_HEIGHTS[layout];
-  // The lantern row is half the design: shrink the time one step before giving the row up.
+  // The lantern row is half the design: shrink the time two steps, and the button one, before giving the row up.
   const list: { step: TypeStep; lanterns: boolean; bh: number }[] = [
-    { step: steps[0], lanterns: true, bh: heights[0] },
-    { step: steps[1], lanterns: true, bh: heights[0] },
+    ...steps.slice(0, 3).flatMap((step) => heights.slice(0, 2).map((bh) => ({ step, lanterns: true, bh }))),
     { step: steps[0], lanterns: false, bh: heights[0] },
   ];
   for (const step of steps.slice(1)) list.push({ step, lanterns: false, bh: heights[0] });
@@ -164,7 +180,7 @@ function prayerCandidates(layout: 'wide' | 'small') {
 }
 
 function prayerHeader(stacked: boolean, step: TypeStep): number {
-  return stacked ? step.name * NAME_LINE + step.time * TIME_LINE : Math.max(step.name * NAME_LINE, step.time * TIME_LINE);
+  return (stacked ? step.name + step.time : Math.max(step.name, step.time)) * FONT_LINE;
 }
 
 function verseRows(b: WidgetButtons, contentWidth: number, freeHeight: number): Row[] | null {
@@ -176,36 +192,39 @@ function verseRows(b: WidgetButtons, contentWidth: number, freeHeight: number): 
 
 function planPrayer(state: Extract<PrayerWidgetState, { kind: 'prayer' }>, b: WidgetButtons, box: WidgetBox): WidgetPlan {
   const layout = box.width >= WIDE_FROM ? 'wide' : 'small';
-  const { padX, padY, gap } = metricsFor(box);
+  const { padX, padTop, padBottom, gap } = metricsFor(box);
   const contentWidth = box.width - 2 * padX;
   const room = box.height - FIT.safety;
+  const stacked = layout === 'small';
+  const initials = layout === 'wide';
+  const heightOf = ({ step, lanterns, bh }: { step: TypeStep; lanterns: boolean; bh: number }) =>
+    padTop + padBottom + prayerHeader(stacked, step) + (lanterns ? gap + lanternRowHeight(initials) : 0) + gap + bh;
   const candidates = prayerCandidates(layout);
   const chosen =
-    candidates.find(({ step, lanterns, bh }) => {
-      const stacked = layout === 'small';
+    candidates.find((candidate) => {
+      const { step, lanterns } = candidate;
       const line = timeWidth(state.time, step.time, step.ampm);
       const nameW = nameWidth(state.name, step.name);
       const widthOk = stacked ? Math.max(nameW, line) <= contentWidth : nameW + 12 + line <= contentWidth;
-      const height = 2 * padY + prayerHeader(stacked, step) + (lanterns ? gap + LANTERN_ROW_HEIGHT : 0) + gap + bh;
-      return widthOk && height <= room;
+      const lanternsOk = !lanterns || contentWidth / 5 >= LANTERN.lit.width;
+      return widthOk && lanternsOk && heightOf(candidate) <= room;
     }) ?? candidates[candidates.length - 1];
   const { step, lanterns, bh } = chosen;
-  const stacked = layout === 'small';
-  const used = 2 * padY + prayerHeader(stacked, step) + (lanterns ? gap + LANTERN_ROW_HEIGHT : 0) + gap + bh;
+  const used = heightOf(chosen);
   const verse =
     layout === 'wide' && box.width >= VERSE_MIN.width && box.height >= VERSE_MIN.height
       ? verseRows(b, contentWidth, room - used - gap)
       : null;
   return {
-    kind: 'prayer', layout, padX, padY, gap, contentWidth, mandala: box.width >= MANDALA_FROM, name: state.name, time: state.time,
-    nameSize: step.name, timeSize: step.time, ampmSize: step.ampm, stacked, lanterns, verse,
+    kind: 'prayer', layout, padX, padTop, padBottom, gap, contentWidth, mandala: box.width >= MANDALA_FROM, name: state.name, time: state.time,
+    nameSize: step.name, timeSize: step.time, ampmSize: step.ampm, stacked, lanterns, initials, verse,
     buttons: buttonRow(layout, b, contentWidth, bh),
   };
 }
 
 function planMessage(state: Exclude<PrayerWidgetState, { kind: 'prayer' }>, b: WidgetButtons, box: WidgetBox): WidgetPlan {
   const layout = box.width >= WIDE_FROM ? 'wide' : 'small';
-  const { padX, padY, gap } = metricsFor(box);
+  const { padX, padTop, padBottom, gap } = metricsFor(box);
   const contentWidth = box.width - 2 * padX;
   const room = box.height - FIT.safety;
   const kicker = state.kind === 'locked' ? state.kicker : null;
@@ -219,10 +238,10 @@ function planMessage(state: Exclude<PrayerWidgetState, { kind: 'prayer' }>, b: W
     for (const bh of heights.slice(1)) candidates.push({ size: 12, bh });
   }
   for (const size of MESSAGE_SIZES) candidates.push({ size, bh: 0 });
-  const need = ({ size, bh }: { size: number; bh: number }) => 2 * padY + kickerHeight + textHeight(size) + (bh ? gap + bh : 0);
+  const need = ({ size, bh }: { size: number; bh: number }) => padTop + padBottom + kickerHeight + textHeight(size) + (bh ? gap + bh : 0);
   const { size, bh } = candidates.find((c) => need(c) <= room) ?? candidates[candidates.length - 1];
   return {
-    kind: 'message', layout, padX, padY, gap, contentWidth, mandala: box.width >= MANDALA_FROM, kicker, text: state.text, size,
+    kind: 'message', layout, padX, padTop, padBottom, gap, contentWidth, mandala: box.width >= MANDALA_FROM, kicker, text: state.text, size,
     buttons: bh ? buttonRow(layout, b, contentWidth, bh) : NO_BUTTONS,
   };
 }
@@ -243,14 +262,14 @@ export function estimatePlan(plan: WidgetPlan): { width: number; height: number 
   if (plan.kind === 'message') {
     const kicker = plan.kicker ? KICKER.size * KICKER.line + KICKER.gap : 0;
     const text = linesNeeded(plan.text, plan.size, plan.contentWidth, FIT.latinCharWidth) * plan.size * FIT.latinLineHeight;
-    const longest = Math.max(...plan.text.split(/\s+/).map((w) => nameWidth(w, plan.size)), 0);
-    return { width: 2 * plan.padX + Math.max(longest, buttonsWidth), height: 2 * plan.padY + kicker + text + buttons };
+    const longest = Math.max(...plan.text.split(/\s+/).map((w) => w.length * FIT.latinCharWidth * plan.size), 0);
+    return { width: 2 * plan.padX + Math.max(longest, buttonsWidth), height: plan.padTop + plan.padBottom + kicker + text + buttons };
   }
   const step = { name: plan.nameSize, time: plan.timeSize, ampm: plan.ampmSize };
   const line = timeWidth(plan.time, plan.timeSize, plan.ampmSize);
   const nameW = nameWidth(plan.name, plan.nameSize);
   const headerWidth = plan.stacked ? Math.max(nameW, line) : nameW + 12 + line;
   const verse = plan.verse ? plan.gap + rowsHeight(plan.verse, plan.contentWidth) : 0;
-  const height = 2 * plan.padY + prayerHeader(plan.stacked, step) + (plan.lanterns ? plan.gap + LANTERN_ROW_HEIGHT : 0) + verse + buttons;
+  const height = plan.padTop + plan.padBottom + prayerHeader(plan.stacked, step) + (plan.lanterns ? plan.gap + lanternRowHeight(plan.initials) : 0) + verse + buttons;
   return { width: 2 * plan.padX + Math.max(headerWidth, buttonsWidth), height };
 }

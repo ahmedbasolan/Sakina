@@ -21,7 +21,7 @@ import { buttonIconSvg } from './buttonIcons';
 import { FIT, type Row, type TextRole, type WidgetBox } from './fit';
 import { LANTERN_INITIALS, LANTERN_ORDER, lanternSvg, litIndex } from './lantern';
 import { mandalaSvg } from './mandala';
-import { NAME_LINE, planWidget, splitTime, TIME_LINE, type ButtonRow, type WidgetPlan } from './widgetLayout';
+import { FONT_LINE, LANTERN, planWidget, splitTime, type ButtonRow, type WidgetPlan } from './widgetLayout';
 
 const C = {
   night: '#07111E',
@@ -41,11 +41,12 @@ const C = {
 /** Font file base names bundled by the config plugin (app.json). */
 const FONT = {
   serif: 'NotoSerif-Regular',
+  /** The prayer, its time, AM/PM, the lit initial and the button labels. */
+  strong: 'NotoSerif-SemiBold',
   italic: 'NotoSerif-Italic',
   arabic: 'AmiriQuran-Regular',
 } as const;
 
-const LANTERN = { lit: { width: 14.4, height: 18 }, rest: { width: 12, height: 15 }, slot: 18, initial: 14 } as const;
 const BUTTON_GAP = 8;
 
 type Color = `#${string}` | `rgba(${number}, ${number}, ${number}, ${number})`;
@@ -67,45 +68,59 @@ const hairlineSvg = (width: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="2" viewBox="0 0 ${width} 2">` +
   `<rect x="24" y="0" width="${Math.max(0, width - 48)}" height="1.2" fill="${C.gold}" fill-opacity="0.55"/></svg>`;
 
-/** The prayer's name and time: on one line (4×2) or the time under the name (2×2). */
+/**
+ * The prayer's name and time: on one line (4×2) or the time under the name (2×2).
+ * Every word on a line is a direct child of that line's row: Android lines up the
+ * baselines of sibling texts, and a row nested in a row has no baseline to offer.
+ */
 function header(plan: Extract<WidgetPlan, { kind: 'prayer' }>): React.JSX.Element[] {
   const { clock, ampm } = splitTime(plan.time);
-  const name = <Words key="name" text={plan.name} size={plan.nameSize} lineHeight={plan.nameSize * NAME_LINE} color={C.cream} />;
-  const time = (
-    <FlexWidget key="time" style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
-      {[
-        <Words key="clock" text={clock} size={plan.timeSize} lineHeight={plan.timeSize * TIME_LINE} color={C.gold} />,
-        ...(ampm
-          ? [<Wide key="gap" w={4} />, <Words key="ampm" text={ampm.toUpperCase()} size={plan.ampmSize} lineHeight={plan.ampmSize * NAME_LINE} color={C.gold} />]
-          : []),
-      ]}
+  const strong = (key: string, text: string, size: number, color: Color) => (
+    <Words key={key} text={text} size={size} lineHeight={size * FONT_LINE} color={color} font={FONT.strong} />
+  );
+  const name = strong('name', plan.name, plan.nameSize, C.cream);
+  const time = [
+    strong('clock', clock, plan.timeSize, C.gold),
+    ...(ampm ? [<Wide key="gap" w={4} />, strong('ampm', ampm.toUpperCase(), plan.ampmSize, C.gold)] : []),
+  ];
+  const line = (words: React.JSX.Element[]) => (
+    <FlexWidget key="line" style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'flex-end' }}>
+      {words}
     </FlexWidget>
   );
-  return plan.stacked
-    ? [name, time]
-    : [
-        <FlexWidget key="line" style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'flex-end' }}>
-          {[name, <Wide key="gap" w={12} />, time]}
-        </FlexWidget>,
-      ];
+  return plan.stacked ? [name, line(time)] : [line([name, <Wide key="between" w={12} />, ...time])];
 }
 
 /** Five lanterns; only the shown prayer's is lit, and the other four are one glyph. */
-function lanternRow(name: PrayerWidgetState & { kind: 'prayer' }): React.JSX.Element {
-  const lit = litIndex(name.name);
+function lanternRow(plan: Extract<WidgetPlan, { kind: 'prayer' }>): React.JSX.Element {
+  const lit = litIndex(plan.name);
   return (
     <FlexWidget key="lanterns" style={{ flexDirection: 'row', width: 'match_parent' }}>
       {LANTERN_ORDER.map((prayer, i) => {
         const on = i === lit;
         const size = on ? LANTERN.lit : LANTERN.rest;
+        const parts = [
+          <FlexWidget key="slot" style={{ height: LANTERN.lit.height, justifyContent: 'flex-end' }}>
+            <SvgWidget svg={lanternSvg(on)} style={{ width: size.width, height: size.height }} />
+          </FlexWidget>,
+          <Gap key="gap" h={LANTERN.gap} />,
+          <FlexWidget key="rule" style={{ ...LANTERN.rule, backgroundColor: on ? C.gold : C.clear }} />,
+        ];
+        if (plan.initials) {
+          parts.push(
+            <Words
+              key="initial"
+              text={LANTERN_INITIALS[prayer]}
+              size={LANTERN.initial}
+              lineHeight={LANTERN.initial * FONT_LINE}
+              color={on ? C.gold : C.initial}
+              font={on ? FONT.strong : FONT.serif}
+            />,
+          );
+        }
         return (
           <FlexWidget key={prayer} style={{ flex: 1, flexDirection: 'column', alignItems: 'center' }}>
-            <FlexWidget style={{ height: LANTERN.slot, justifyContent: 'flex-end' }}>
-              <SvgWidget svg={lanternSvg(on)} style={{ width: size.width, height: size.height }} />
-            </FlexWidget>
-            <Gap h={2} />
-            <Words text={LANTERN_INITIALS[prayer]} size={11} lineHeight={LANTERN.initial} color={on ? C.gold : C.initial} />
-            <FlexWidget style={{ width: 10, height: 2, backgroundColor: on ? C.gold : C.clear }} />
+            {parts}
           </FlexWidget>
         );
       })}
@@ -164,7 +179,7 @@ function buttonRow(row: ButtonRow): React.JSX.Element {
       inner.push(<SvgWidget key="icon" svg={buttonIconSvg(spec.id, ink)} style={{ width: 14, height: 14 }} />);
       inner.push(<Wide key="gap" w={5} />);
     }
-    inner.push(<Words key="label" text={spec.label} size={row.textSize} lineHeight={row.textSize * NAME_LINE} color={ink} />);
+    inner.push(<Words key="label" text={spec.label} size={row.textSize} lineHeight={row.textSize * FONT_LINE} color={ink} font={FONT.strong} />);
     return (
       <FlexWidget
         key={spec.id}
@@ -213,7 +228,7 @@ function content(state: PrayerWidgetState, plan: WidgetPlan): React.JSX.Element[
     out.push(...header(plan));
     if (plan.lanterns) {
       out.push(<Gap key="g1" h={plan.gap} />);
-      out.push(lanternRow(state));
+      out.push(lanternRow(plan));
     }
     if (plan.verse) {
       out.push(<Gap key="g2" h={plan.gap} />);
@@ -261,7 +276,7 @@ export function SakinaWidget({ prayer, buttons, box }: { prayer: PrayerWidgetSta
   layers.push(
     <FlexWidget
       key="content"
-      style={{ flexDirection: 'column', width: 'match_parent', height: 'match_parent', paddingHorizontal: plan.padX, paddingVertical: plan.padY }}
+      style={{ flexDirection: 'column', width: 'match_parent', height: 'match_parent', paddingHorizontal: plan.padX, paddingTop: plan.padTop, paddingBottom: plan.padBottom }}
     >
       {content(prayer, plan)}
     </FlexWidget>,

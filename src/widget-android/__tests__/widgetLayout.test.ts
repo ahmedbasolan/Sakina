@@ -13,7 +13,8 @@ import type { PrayerWidgetState } from '../../services/widget/prayerTimeline';
 import { DEFAULT_BUTTONS, WIDGET_COPY, WIDGET_URLS, type WidgetButtons } from '../../services/widget/widgetState';
 import { FIT, type WidgetBox } from '../fit';
 import { LANTERN_ORDER } from '../lantern';
-import { VERSE_MIN, estimatePlan, planWidget, type WidgetPlan } from '../widgetLayout';
+import { fontMetrics } from '../testing/fontMetrics';
+import { FONT_LINE, VERSE_MIN, estimatePlan, labelWidth, nameWidth, planWidget, timeWidth, type WidgetPlan } from '../widgetLayout';
 
 const box = (width: number, height: number): WidgetBox => ({ width, height });
 const MIN = box(110, 110);
@@ -63,12 +64,12 @@ describe('planWidget: layout and buttons', () => {
     // Two digits: the compass icon goes before the day does (the spec names "Journey · Day 14" as a worst case).
     expect(label(buttons({ journeyDay: 14, primary: 'journey' }), SMALL)).toBe('Journey · Day 14');
     expect(asPrayer(planWidget(prayer('Asr', '3:14 PM'), buttons({ journeyDay: 14, primary: 'journey' }), SMALL)).buttons.icons).toBe(false);
-    expect(label(buttons({ journeyDay: 3, primary: 'journey' }), box(128, 186))).toBe('Journey');
+    expect(label(buttons({ journeyDay: 3, primary: 'journey' }), box(120, 186))).toBe('Journey');
   });
 
-  // Android's setLineHeight does not shrink a single line below the font's own (~1.36 em), so the
-  // estimate uses 1.25 and the planner shrinks the time one step before it gives the lanterns up.
-  it('keeps the lantern row at the two reference sizes, the time at 38 on the wide one only if it fits', () => {
+  // Android's setLineHeight does not shrink a single line below the font's own (1.44 em), so the
+  // planner shrinks the time one step before it gives the lanterns up.
+  it('keeps the lantern row at the two reference sizes, the time at 40 on the wide one and 34 on the small', () => {
     for (const ref of [SMALL, WIDE]) {
       const plan = asPrayer(planWidget(prayer('Maghrib', '12:08 PM'), buttons(), ref));
       expect(plan.lanterns).toBe(true);
@@ -76,7 +77,12 @@ describe('planWidget: layout and buttons', () => {
       expect(estimatePlan(plan).height).toBeLessThanOrEqual(ref.height);
     }
     expect(asPrayer(planWidget(prayer('Maghrib', '12:08 PM'), buttons(), WIDE)).timeSize).toBe(40);
-    expect(asPrayer(planWidget(prayer('Maghrib', '12:08 PM'), buttons(), SMALL)).timeSize).toBe(32);
+    expect(asPrayer(planWidget(prayer('Maghrib', '12:08 PM'), buttons(), SMALL)).timeSize).toBe(34);
+  });
+
+  it('keeps the lanterns on a 4×2 with shorter rows (170 dp): the time and 4 dp of button give way first', () => {
+    const plan = asPrayer(planWidget(prayer('Maghrib', '12:08 PM'), buttons(), box(357, 170)));
+    expect([plan.lanterns, plan.timeSize, plan.buttons.height]).toEqual([true, 30, 44]);
   });
 
   it('gives way in the spec order at 110 × 110: mandala, then lanterns, then type — never the name, time or primary button', () => {
@@ -181,6 +187,22 @@ describe('planWidget: the verse block (Review Focus 4)', () => {
         expect(hasInvitation ? !hasArabic && !hasEnglish : hasEnglish).toBe(true);
         expect(estimatePlan(plan).height + FIT.safety).toBeLessThanOrEqual(b.height);
       }
+    }
+  });
+});
+
+describe('the planner against the bundled semibold file', () => {
+  const font = fontMetrics('NotoSerif-SemiBold');
+
+  it('assumes at least the line and the widths the font really has', () => {
+    expect(FONT_LINE).toBeGreaterThanOrEqual(font.line);
+    for (const name of LANTERN_ORDER) expect(nameWidth(name, 1)).toBeGreaterThanOrEqual(font.width(name));
+    for (const time of ['12:08 PM', '10:58 AM', '23:59']) {
+      const [clock, ampm = ''] = time.split(' ');
+      expect(timeWidth(time, 40, 14)).toBeGreaterThanOrEqual(font.width(clock) * 40 + (ampm ? 4 + font.width(ampm) * 14 : 0));
+    }
+    for (const label of ['Check in', 'Reflect', 'Journey', 'Verse', 'Journey · Day 3', 'Journey · Day 14']) {
+      expect(labelWidth(label, 1)).toBeGreaterThanOrEqual(font.width(label));
     }
   });
 });

@@ -125,9 +125,9 @@ about 168 × 186 dp, 4×2 about 357 × 186 dp. The mockups are drawn at those si
 
 | Part | 4×2 | 2×2 |
 |---|---|---|
-| Prayer name | Noto Serif 600, 20 | same |
-| Time | Noto Serif 500, 40, gold; "AM/PM" 14 beside it | 38, gold |
-| Lantern row | five lanterns with an initial under each (F D A M I) | five lanterns, initials |
+| Prayer name | Noto Serif 600, 20, on the time's baseline | Noto Serif 600, 20 |
+| Time | Noto Serif 600, 40, gold; "AM/PM" 14 beside it | 34, gold (38 when the box is taller) |
+| Lantern row | five lanterns with an initial under each (F D A M I) | five lanterns, no initials (as in the mockup) |
 | Buttons | three pills in a row, 48 dp high (the mockup draws 44) | one pill, 40–44 dp high |
 | Mandala | top-right corner behind everything | same |
 | Top edge | a 1.2 dp gold hairline inset 24 dp, 55% opacity | same |
@@ -141,8 +141,8 @@ at the right of the name is empty; nothing replaces it.
 - Five lanterns in prayer order: Fajr, Dhuhr, Asr, Maghrib, Isha. Sunrise is not
   shown.
 - The lantern of the prayer being shown (the state's `name`) is **lit**: gold
-  body, pale window (`#FFF1C2`), drawn larger, with a short gold rule under it
-  and its initial in gold bold.
+  body, pale window (`#FFF1C2`), drawn larger (24 dp tall to the others' 17), with
+  a short gold rule under it and, on the 4×2, its initial in gold bold.
 - **Every other lantern is one glyph**: the same filled cream shape at 50%
   opacity with a navy window. No outline version, no passed/upcoming
   difference. Same size, same opacity, in every state and every size.
@@ -166,10 +166,8 @@ as on iPhone), 0.6 dp gold lines. The change is to drop the inner lattice
 (220/300, turned 15°) and the {12/4} chords, and to keep the {12/3} web, the
 outer ring and the core. Flat, no glow, no blur.
 
-**The mockup draws it stronger than the code does.** The code's stroke opacity
-is 0.35 × 0.32 ≈ 0.11 (a faint backdrop, as on Home); the mockup uses about
-0.25 for the ring and 0.13 for the web so it is visible in a screenshot. The
-builder keeps the code's values unless Ahmed asks for it to read stronger.
+**Strength: the mockup's**, 0.25 for the rings and 0.13 for the web. It was first
+built at 0.35 × 0.32 ≈ 0.11 and could barely be seen (Ahmed, 2026-12-25).
 
 ### Buttons
 
@@ -251,7 +249,7 @@ glow, blur or shadow. Corner radius 24 dp (follow the system radius if the libra
 exposes it). Noto Serif for name and time. Button labels are Noto Sans in the
 mockup; **built in Noto Serif** because no static Noto Sans TTF is bundled and the
 library cannot use a variable font (swap in later by adding the TTF and changing
-`FONT.serif` for the labels in `SakinaWidget.tsx`). The picker preview image is
+`FONT.strong` for the labels in `SakinaWidget.tsx`). The picker preview image is
 rendered from the mockup, so it shows Noto Sans.
 Always dark, as before.
 
@@ -466,8 +464,16 @@ the shell gradient and corner radius follow the mockup, not the system.
 
 ## Built differently from the above (recorded 2026-12-16, final review)
 
-- Name and time are Noto Serif Regular (no 600/500 weights bundled).
 - Button heights step down to 36 dp at the smallest sizes (the table's 40–44 is the first choice); a "no times" / "no location" message drops its buttons at the very smallest sizes; the locked state never has buttons.
-- Line heights are estimated at 1.25 em for the time (Android's `setLineHeight` does not shrink a single line below the font's own, ~1.36 em); the 2×2 therefore shows its time at 32 sp to keep the lantern row.
+- One line of text is planned at 1.44 em, the font's own line (Android's `setLineHeight` does not shrink a single line below it). It was 1.15–1.25 until 2026-12-25, which squeezed out the gap above the 2×2's button.
 - `SakinaPath` stays in the picker as "Sakina (earlier version)": the config plugin has no hide option. A widget placed from that entry in this release will have to be re-added when the alias is dropped, so dropping it must be announced, not silent.
 
+## Visual review (2026-12-25)
+
+The built widget was drawn on the PC with Android's text rules beside the
+mockup, and five differences were fixed: the 2×2's gold rule ran into its
+button; the name sat about 8 dp below the time on the 4×2; the lit lantern was
+only 3 dp taller than the others; every word was Noto Serif Regular (now
+`NotoSerif-SemiBold.ttf`, downloaded from the same Noto site as the others, for
+the name, time, AM/PM, lit initial and button labels); and the mandala was
+nearly invisible. Not yet seen on a phone.

@@ -18,13 +18,14 @@ describe('mandalaSvg', () => {
     expect(count(/M /g)).toBe(12);
   });
 
-  it('draws one lattice with its three rings (outer, middle, core) and no turned copy', () => {
-    expect(count('<circle')).toBe(3);
+  it('draws the outer ring and the core, no middle ring and no turned copy', () => {
+    expect(count('<circle')).toBe(2);
     expect(svg).not.toContain('rotate(');
   });
 
-  it('keeps the faint Home-screen opacity, not the stronger mockup one', () => {
-    expect(svg).toContain(`stroke-opacity="${0.35 * 0.32}"`);
+  it('draws at the strength of the approved mockup: rings 0.25, web 0.13', () => {
+    expect(svg.match(/<circle [^>]*stroke-opacity="0\.25"/g)).toHaveLength(2);
+    expect(svg).toMatch(/<path [^>]*stroke-opacity="0\.13"/);
   });
 
   it('puts the centre 23 dp in from the top-right corner, as on iPhone', () => {

@@ -65,6 +65,7 @@ describe('android widget plugin config', () => {
     expect(widgetPlugin()?.fonts).toEqual([
       './assets/widget/fonts/AmiriQuran-Regular.ttf',
       './assets/widget/fonts/NotoSerif-Regular.ttf',
+      './assets/widget/fonts/NotoSerif-SemiBold.ttf',
       './assets/widget/fonts/NotoSerif-Italic.ttf',
     ]);
   });
