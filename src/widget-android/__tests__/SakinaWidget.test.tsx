@@ -124,12 +124,26 @@ describe('SakinaWidget: words', () => {
     );
   });
 
-  it('shows the message words, and no lantern row, under each message', () => {
+  it('shows the message words beside one lit lantern, never the row, under each message', () => {
     const shown = (s: PrayerWidgetState) => texts(draw(s, SMALL)).map((e) => e.props.text);
     expect(shown(LOCKED)).toEqual(['Sakina Pro', PRAYER_COPY.lockedText]);
     expect(shown(NO_TIMES)).toContain(PRAYER_COPY.noTimes);
     expect(shown(NO_LOCATION)).toContain(PRAYER_COPY.noLocation);
-    for (const s of [LOCKED, NO_TIMES, NO_LOCATION]) expect(lanternSvgs(draw(s, SMALL))).toHaveLength(0);
+    for (const s of [LOCKED, NO_TIMES, NO_LOCATION]) {
+      for (const box of [SMALL, WIDE]) expect(lanternSvgs(draw(s, box))).toEqual([lanternSvg(true)]);
+      expect(lanternSvgs(draw(s, BOXES[0]))).toHaveLength(0);
+    }
+  });
+
+  it('puts the lantern above the words on the 2×2 and beside them on the 4×2', () => {
+    const holder = (box: WidgetBox) => draw(LOCKED, box).find((e) => children(e).some((c) => c.props.svg === lanternSvg(true)))!;
+    expect((holder(WIDE).props.style as { flexDirection: string }).flexDirection).toBe('row');
+    expect((holder(SMALL).props.style as { flexDirection: string }).flexDirection).toBe('column');
+  });
+
+  it('never leaves the last word of a message alone on a line on the 4×2', () => {
+    const drawn = texts(draw(LOCKED, WIDE)).map((e) => e.props.text as string);
+    expect(drawn).toContain('Your day with Sakina, on your Home\u00a0Screen.');
   });
 
   it('says nothing about time left, or "next"', () => {
@@ -206,6 +220,15 @@ describe('SakinaWidget: the verse block', () => {
     expect(shown).toEqual(expect.arrayContaining([WIDGET_COPY.verseKicker]));
     const block = flexWith(els, 'clickAction').find((e) => (e.props.clickActionData as { uri?: string })?.uri === WIDGET_URLS.verse && e.props.accessibilityLabel);
     expect(block).toBeDefined();
+  });
+
+  // A break is still allowed between words, so no letter of the ayah changes: only the last space cannot break.
+  it('keeps the ayah number on the line of the last word, and changes nothing else in the Arabic', () => {
+    const arabic = 'قُلْ هُوَ ٱللَّهُ أَحَدٌ ﴿1﴾ ٱللَّهُ ٱلصَّمَدُ ﴿2﴾';
+    const buttons = { ...withVerse, verse: { ...withVerse.verse!, arabic } };
+    const drawn = texts(draw(prayer('Asr'), TALL, buttons)).map((e) => e.props.text as string).find((t) => t.includes('﴿'))!;
+    expect(drawn).toBe(arabic.replace(/ ﴿/g, '\u00a0﴿'));
+    expect(drawn.replace(/\u00a0/g, ' ')).toBe(arabic);
   });
 
   it('draws none on the 4×2', () => {

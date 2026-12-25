@@ -45,6 +45,11 @@ export const LANTERN = { lit: { width: 19.2, height: 24 }, rest: { width: 13.6, 
 /** The lantern row: the lit lantern's slot, a gap and the gold rule; on the 4×2 the initials' line under them. */
 const lanternRowHeight = (initials: boolean) =>
   LANTERN.lit.height + LANTERN.gap + LANTERN.rule.height + (initials ? LANTERN.initial * FONT_LINE : 0);
+/** The one lit lantern a message carries: beside the words on the 4×2, above them on the 2×2. */
+export const MESSAGE_LANTERN = {
+  wide: { width: 38.4, height: 48, gap: 16, text: 17 },
+  small: { width: 28.8, height: 36, gap: 8, text: 15 },
+} as const;
 const KICKER = { size: 11, line: 1.3, gap: 4 } as const;
 /** Noto Serif SemiBold: digits are 0.563 em, the colon 0.297, "AM" 0.84 a letter. */
 const DIGIT_EM = 0.62;
@@ -110,7 +115,7 @@ export type WidgetPlan =
       /** The planned verse block (rows from `fit.ts`), or null. */
       verse: Row[] | null;
     })
-  | (PlanBase & { kind: 'message'; kicker: string | null; text: string; size: number });
+  | (PlanBase & { kind: 'message'; kicker: string | null; text: string; size: number; lantern: boolean });
 
 const NO_BUTTONS: ButtonRow = { specs: [], height: 0, textSize: 13, icons: false };
 
@@ -155,9 +160,9 @@ function buttonRow(layout: 'wide' | 'small', b: WidgetButtons, contentWidth: num
     id === 'checkIn' ? FIRST_LABEL.checkIn : id === 'reflect' ? FIRST_LABEL.reflect : id === 'journey' ? 'Journey' : 'Verse';
   const url = id === 'checkIn' ? WIDGET_URLS.checkIn : id === 'reflect' ? WIDGET_URLS.reflect : id === 'journey' ? WIDGET_URLS.journey : WIDGET_URLS.verse;
   const withDay = id === 'journey' && b.journeyDay !== null ? `Journey · Day ${b.journeyDay}` : null;
-  // Give way in this order: the icon, then the type size, then the day. The icon is decoration; the day is content.
+  // Give way in this order: one step of type, then the icon, then the day. The icon is decoration; the day is content.
   const tries: { label: string; size: number; icons: boolean }[] = [];
-  if (withDay) for (const size of [13, 12]) for (const icons of [true, false]) tries.push({ label: withDay, size, icons });
+  if (withDay) for (const icons of [true, false]) for (const size of [13, 12]) tries.push({ label: withDay, size, icons });
   tries.push({ label: base, size: 13, icons: true }, { label: base, size: 13, icons: false });
   const pick =
     tries.find((t) => labelWidth(t.label, t.size) <= contentWidth - BUTTON_PAD - (t.icons ? BUTTON_ICON : 0)) ??
@@ -222,26 +227,40 @@ function planPrayer(state: Extract<PrayerWidgetState, { kind: 'prayer' }>, b: Wi
   };
 }
 
+/** Height of a message's words and lantern, without padding or buttons, dp. */
+function messageHeight(layout: 'wide' | 'small', m: { kicker: string | null; text: string; size: number; lantern: boolean }, contentWidth: number): number {
+  const lantern = MESSAGE_LANTERN[layout];
+  const beside = layout === 'wide' && m.lantern;
+  const width = contentWidth - (beside ? lantern.width + lantern.gap : 0);
+  const words =
+    (m.kicker ? KICKER.size * KICKER.line + KICKER.gap : 0) +
+    linesNeeded(m.text, m.size, width, FIT.latinCharWidth) * m.size * FIT.latinLineHeight;
+  if (!m.lantern) return words;
+  return beside ? Math.max(lantern.height, words) : lantern.height + lantern.gap + words;
+}
+
 function planMessage(state: Exclude<PrayerWidgetState, { kind: 'prayer' }>, b: WidgetButtons, box: WidgetBox): WidgetPlan {
   const layout = box.width >= WIDE_FROM ? 'wide' : 'small';
   const { padX, padTop, padBottom, gap } = metricsFor(box);
   const contentWidth = box.width - 2 * padX;
   const room = box.height - FIT.safety;
   const kicker = state.kind === 'locked' ? state.kicker : null;
-  const kickerHeight = kicker ? KICKER.size * KICKER.line + KICKER.gap : 0;
-  const textHeight = (size: number) => linesNeeded(state.text, size, contentWidth, FIT.latinCharWidth) * size * FIT.latinLineHeight;
   const heights = BUTTON_HEIGHTS[layout];
   const keepsButtons = state.kind !== 'locked';
-  const candidates: { size: number; bh: number }[] = [];
+  // The lantern is there only with the words at full size: it goes before they shrink or lose their buttons.
+  const candidates: { size: number; bh: number; lantern: boolean }[] = [
+    { size: MESSAGE_LANTERN[layout].text, bh: keepsButtons ? heights[0] : 0, lantern: true },
+  ];
   if (keepsButtons) {
-    for (const size of MESSAGE_SIZES) candidates.push({ size, bh: heights[0] });
-    for (const bh of heights.slice(1)) candidates.push({ size: 12, bh });
+    for (const size of MESSAGE_SIZES) candidates.push({ size, bh: heights[0], lantern: false });
+    for (const bh of heights.slice(1)) candidates.push({ size: 12, bh, lantern: false });
   }
-  for (const size of MESSAGE_SIZES) candidates.push({ size, bh: 0 });
-  const need = ({ size, bh }: { size: number; bh: number }) => padTop + padBottom + kickerHeight + textHeight(size) + (bh ? gap + bh : 0);
-  const { size, bh } = candidates.find((c) => need(c) <= room) ?? candidates[candidates.length - 1];
+  for (const size of MESSAGE_SIZES) candidates.push({ size, bh: 0, lantern: false });
+  const need = ({ size, bh, lantern }: (typeof candidates)[number]) =>
+    padTop + padBottom + messageHeight(layout, { kicker, text: state.text, size, lantern }, contentWidth) + (bh ? gap + bh : 0);
+  const { size, bh, lantern } = candidates.find((c) => need(c) <= room) ?? candidates[candidates.length - 1];
   return {
-    kind: 'message', layout, padX, padTop, padBottom, gap, contentWidth, mandala: box.width >= MANDALA_FROM, kicker, text: state.text, size,
+    kind: 'message', layout, padX, padTop, padBottom, gap, contentWidth, mandala: box.width >= MANDALA_FROM, kicker, text: state.text, size, lantern,
     buttons: bh ? buttonRow(layout, b, contentWidth, bh) : NO_BUTTONS,
   };
 }
@@ -260,10 +279,9 @@ export function estimatePlan(plan: WidgetPlan): { width: number; height: number 
       (plan.buttons.specs.length - 1) * BUTTON_GAP
     : 0;
   if (plan.kind === 'message') {
-    const kicker = plan.kicker ? KICKER.size * KICKER.line + KICKER.gap : 0;
-    const text = linesNeeded(plan.text, plan.size, plan.contentWidth, FIT.latinCharWidth) * plan.size * FIT.latinLineHeight;
+    const beside = plan.lantern && plan.layout === 'wide' ? MESSAGE_LANTERN.wide.width + MESSAGE_LANTERN.wide.gap : 0;
     const longest = Math.max(...plan.text.split(/\s+/).map((w) => w.length * FIT.latinCharWidth * plan.size), 0);
-    return { width: 2 * plan.padX + Math.max(longest, buttonsWidth), height: plan.padTop + plan.padBottom + kicker + text + buttons };
+    return { width: 2 * plan.padX + Math.max(beside + longest, buttonsWidth), height: plan.padTop + plan.padBottom + messageHeight(plan.layout, plan, plan.contentWidth) + buttons };
   }
   const step = { name: plan.nameSize, time: plan.timeSize, ampm: plan.ampmSize };
   const line = timeWidth(plan.time, plan.timeSize, plan.ampmSize);

@@ -61,9 +61,10 @@ describe('planWidget: layout and buttons', () => {
     const label = (b: WidgetButtons, at: WidgetBox) => asPrayer(planWidget(prayer('Asr', '3:14 PM'), b, at)).buttons.specs[0].label;
     expect(label(buttons({ primary: 'journey' }), SMALL)).toBe('Journey');
     expect(label(buttons({ journeyDay: 3, primary: 'journey' }), SMALL)).toBe('Journey · Day 3');
-    // Two digits: the compass icon goes before the day does (the spec names "Journey · Day 14" as a worst case).
+    // Two digits: the type steps down before the compass icon goes, and the icon before the day.
     expect(label(buttons({ journeyDay: 14, primary: 'journey' }), SMALL)).toBe('Journey · Day 14');
-    expect(asPrayer(planWidget(prayer('Asr', '3:14 PM'), buttons({ journeyDay: 14, primary: 'journey' }), SMALL)).buttons.icons).toBe(false);
+    expect(asPrayer(planWidget(prayer('Asr', '3:14 PM'), buttons({ journeyDay: 14, primary: 'journey' }), SMALL)).buttons).toMatchObject({ icons: true, textSize: 12 });
+    expect(asPrayer(planWidget(prayer('Asr', '3:14 PM'), buttons({ journeyDay: 3, primary: 'journey' }), SMALL)).buttons).toMatchObject({ icons: true, textSize: 13 });
     expect(label(buttons({ journeyDay: 3, primary: 'journey' }), box(120, 186))).toBe('Journey');
   });
 
@@ -141,6 +142,21 @@ describe('planWidget: fit (Review Focus 3)', () => {
         expect(plan.kind).toBe('message');
         if (m.kind === 'locked') expect(plan.buttons.specs).toEqual([]);
       }
+    }
+  });
+
+  it('gives a message its lantern at the reference sizes with the words at full size, and drops it before the words shrink', () => {
+    const locked: PrayerWidgetState = { kind: 'locked', kicker: 'Sakina Pro', text: 'Your day with Sakina, on your Home Screen.', url: WIDGET_URLS.pro };
+    const noTimes: PrayerWidgetState = { kind: 'noTimes', text: 'Open Sakina to update prayer times.' };
+    for (const m of [locked, noTimes]) {
+      for (const b of [SMALL, WIDE, TALL]) {
+        const plan = planWidget(m, buttons(), b);
+        if (plan.kind !== 'message') throw new Error('expected a message plan');
+        expect([plan.lantern, plan.size]).toEqual([true, b.width >= 250 ? 17 : 15]);
+        expect(plan.buttons.specs.length > 0).toBe(m.kind === 'noTimes');
+      }
+      const tiny = planWidget(m, buttons(), MIN);
+      expect(tiny.kind === 'message' && tiny.lantern).toBe(false);
     }
   });
 

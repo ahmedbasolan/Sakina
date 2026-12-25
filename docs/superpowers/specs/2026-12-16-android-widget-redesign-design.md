@@ -220,8 +220,8 @@ moment asks for; the others are outlined (cream hairline, 7% fill).
 | State | Draws | Tap |
 |---|---|---|
 | **Prayer** | everything above | root: `sakina://prayer-times`; buttons as above |
-| **Locked** (not Pro, or signed out until a new session) | the same shell with "Sakina Pro" over "Your day with Sakina, on your Home Screen." No times, no lantern row, no buttons | `sakina://pro` |
-| **No times** (none stored, nothing stored yet after a fresh add, or every stored prayer is past) | "Open Sakina to update prayer times." in the name/time area, no lantern row; buttons stay | opens the app |
+| **Locked** (not Pro, or signed out until a new session) | the same shell with "Sakina Pro" over "Your day with Sakina, on your Home Screen." One lit lantern beside the words (above them on the 2×2). No times, no lantern row, no buttons | `sakina://pro` |
+| **No times** (none stored, nothing stored yet after a fresh add, or every stored prayer is past) | "Open Sakina to update prayer times." with the same single lantern, no lantern row; buttons stay | opens the app |
 | **No saved location** | "Set your location in Sakina.", same layout as no times | opens the app |
 
 "Nothing stored yet" is **no times**, never locked: asking a Pro user to buy
@@ -476,4 +476,9 @@ button; the name sat about 8 dp below the time on the 4×2; the lit lantern was
 only 3 dp taller than the others; every word was Noto Serif Regular (now
 `NotoSerif-SemiBold.ttf`, downloaded from the same Noto site as the others, for
 the name, time, AM/PM, lit initial and button labels); and the mandala was
-nearly invisible. Not yet seen on a phone.
+nearly invisible. Three smaller ones followed: the locked, no-times and
+no-location screens were bare (now one lit lantern, and 17 sp words on the 4×2;
+the lantern goes first when the box is small); "Journey · Day 14" lost its icon
+(the label now steps down to 12 first); and an ayah number could sit alone on a
+line (it is drawn with a non-breaking space before it, in the widget only; the
+stored Arabic is untouched). Not yet seen on a phone.

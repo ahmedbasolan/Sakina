@@ -21,7 +21,7 @@ import { buttonIconSvg } from './buttonIcons';
 import { FIT, type Row, type TextRole, type WidgetBox } from './fit';
 import { LANTERN_INITIALS, LANTERN_ORDER, lanternSvg, litIndex } from './lantern';
 import { mandalaSvg } from './mandala';
-import { FONT_LINE, LANTERN, planWidget, splitTime, type ButtonRow, type WidgetPlan } from './widgetLayout';
+import { FONT_LINE, LANTERN, MESSAGE_LANTERN, planWidget, splitTime, type ButtonRow, type WidgetPlan } from './widgetLayout';
 
 const C = {
   night: '#07111E',
@@ -138,6 +138,9 @@ const ROLE: Record<TextRole, { font: string; color: Color }> = {
   dayLabel: { font: FONT.serif, color: C.gold },
 };
 
+/** The ayah number stays with the last word: alone on a line it reads as a stray mark. Only that space changes. */
+const keepAyahNumber = (arabic: string) => arabic.replace(/ ﴿/g, '\u00a0﴿');
+
 /** The planned verse rows as a plain array, so what is drawn is what was measured. */
 function verseRows(rows: Row[]): React.JSX.Element[] {
   return rows.map((row) => {
@@ -146,7 +149,7 @@ function verseRows(rows: Row[]): React.JSX.Element[] {
         return (
           <Words
             key={row.key}
-            text={row.text}
+            text={row.role === 'arabic' ? keepAyahNumber(row.text) : row.text}
             size={row.size}
             lineHeight={row.size * (row.role === 'arabic' ? FIT.arabicLineHeight : FIT.latinLineHeight)}
             color={ROLE[row.role].color}
@@ -222,6 +225,32 @@ function label(state: PrayerWidgetState): string {
   }
 }
 
+/** A message's words with the lit lantern beside them (4×2) or above them (2×2). */
+function message(plan: Extract<WidgetPlan, { kind: 'message' }>): React.JSX.Element[] {
+  const words: React.JSX.Element[] = [];
+  if (plan.kicker) {
+    words.push(<Words key="kicker" text={plan.kicker} size={11} lineHeight={14} color={C.gold} font={FONT.italic} />);
+    words.push(<Gap key="kgap" h={4} />);
+  }
+  // On the 4×2 the last two words break together, so none is left alone. The 2×2 is too narrow for that to help.
+  const text = plan.layout === 'wide' ? plan.text.replace(/ (?=\S+$)/, '\u00a0') : plan.text;
+  words.push(<Words key="text" text={text} size={plan.size} lineHeight={plan.size * FIT.latinLineHeight} color={C.cream} />);
+  if (!plan.lantern) return words;
+  const { width, height, gap } = MESSAGE_LANTERN[plan.layout];
+  const lantern = <SvgWidget key="lantern" svg={lanternSvg(true)} style={{ width, height }} />;
+  return plan.layout === 'wide'
+    ? [
+        <FlexWidget key="message" style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center' }}>
+          {[lantern, <Wide key="lgap" w={gap} />, <FlexWidget key="words" style={{ flex: 1, flexDirection: 'column' }}>{words}</FlexWidget>]}
+        </FlexWidget>,
+      ]
+    : [
+        <FlexWidget key="message" style={{ flexDirection: 'column', width: 'match_parent' }}>
+          {[lantern, <Gap key="lgap" h={gap} />, ...words]}
+        </FlexWidget>,
+      ];
+}
+
 function content(state: PrayerWidgetState, plan: WidgetPlan): React.JSX.Element[] {
   const out: React.JSX.Element[] = [];
   if (plan.kind === 'prayer' && state.kind === 'prayer') {
@@ -250,11 +279,7 @@ function content(state: PrayerWidgetState, plan: WidgetPlan): React.JSX.Element[
   }
   if (plan.kind === 'message') {
     out.push(<FlexWidget key="above" style={{ flex: 1 }} />);
-    if (plan.kicker) {
-      out.push(<Words key="kicker" text={plan.kicker} size={11} lineHeight={14} color={C.gold} font={FONT.italic} />);
-      out.push(<Gap key="kgap" h={4} />);
-    }
-    out.push(<Words key="text" text={plan.text} size={plan.size} lineHeight={plan.size * FIT.latinLineHeight} color={C.cream} />);
+    out.push(...message(plan));
     out.push(<FlexWidget key="below" style={{ flex: 1 }} />);
     if (plan.buttons.specs.length > 0) {
       out.push(<Gap key="bgap" h={plan.gap} />);
