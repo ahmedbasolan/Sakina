@@ -258,7 +258,10 @@ function content(state: PrayerWidgetState, plan: WidgetPlan): React.JSX.Element[
   if (plan.kind === 'prayer' && state.kind === 'prayer') {
     out.push(...header(plan));
     if (plan.lanterns) {
-      out.push(<Gap key="g1" h={plan.gap} />);
+      // On the 4×2 a quarter of the spare height goes above the lanterns: the time's line already leaves
+      // room under its digits. The 2×2 has too little to share, and with a verse it all goes above the buttons.
+      const shares = plan.layout === 'wide' && !plan.verse;
+      out.push(shares ? <FlexWidget key="g1" style={{ flex: 1, height: plan.gap }} /> : <Gap key="g1" h={plan.gap} />);
       out.push(lanternRow(plan));
     }
     if (plan.verse) {
@@ -275,7 +278,7 @@ function content(state: PrayerWidgetState, plan: WidgetPlan): React.JSX.Element[
         </FlexWidget>,
       );
     }
-    out.push(<FlexWidget key="space" style={{ flex: 1, height: plan.gap }} />);
+    out.push(<FlexWidget key="space" style={{ flex: 3, height: plan.gap }} />);
     out.push(buttonRow(plan.buttons));
     return out;
   }

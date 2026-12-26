@@ -28,7 +28,21 @@ describe('mandalaSvg', () => {
     expect(svg).toMatch(/<path [^>]*stroke-opacity="0\.13"/);
   });
 
-  it('puts the centre 23 dp in from the top-right corner, as on iPhone', () => {
-    expect(svg).toContain('cx="145" cy="23"');
+  it('puts the centre 23 dp in from the top-right corner on the 4×2, as on iPhone', () => {
+    const wide = mandalaSvg({ width: 357, height: 186 });
+    expect(wide).toContain('cx="334" cy="23"');
+    expect(wide).toContain('r="81.60"');
+  });
+
+  // On a Samsung (2026-12-26) the 4×2's mandala crossed the "PM" of the 2×2. The longest time ends
+  // 16 dp from the right edge; the top of its "PM" and of a message's first line is 57 dp down or more.
+  it('stays in the corner on the 2×2, clear of the time and of a message', () => {
+    for (const width of [140, 168, 200]) {
+      const small = mandalaSvg({ width, height: 186 });
+      const [, cx, cy, r] = small.match(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/)!.map(Number);
+      const reach = Math.hypot(cx - (width - 16), cy - 57);
+      expect(r).toBeLessThan(reach);
+      expect(r).toBeGreaterThan(40);
+    }
   });
 });

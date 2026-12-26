@@ -141,6 +141,22 @@ describe('SakinaWidget: words', () => {
     expect((holder(SMALL).props.style as { flexDirection: string }).flexDirection).toBe('column');
   });
 
+  // The time's own line leaves about 12 dp empty under its digits, so an even split would sit too low.
+  // Measured on a Samsung: 4×2 was 19 dp above and 30 below; the 2×2 was already even (17 and 21).
+  it('gives a quarter of the 4×2\'s spare height to the gap above the lanterns, and none on the 2×2', () => {
+    for (const [box, share] of [[WIDE, 1], [SMALL, undefined]] as const) {
+      const tree = draw(prayer('Asr'), box);
+      const column = tree.find((e) => children(e).some((c) => c.key === 'lanterns'))!;
+      const kids = children(column);
+      const at = kids.findIndex((c) => c.key === 'lanterns');
+      const above = kids[at - 1].props.style as { flex?: number; height?: number };
+      const below = kids[at + 1].props.style as { flex?: number; height?: number };
+      expect(above.flex).toBe(share);
+      expect(below.flex).toBe(3);
+      expect(above.height).toBe(below.height);
+    }
+  });
+
   // Android shares out only the room left after each child's own width, so a flex child of a row
   // without width 0 gets wider with its label: on a phone the three buttons were 276, 294 and 254 px.
   it('gives every flex child of a row width 0, so buttons and lantern cells come out equal', () => {

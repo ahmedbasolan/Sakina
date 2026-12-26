@@ -487,4 +487,10 @@ stored Arabic is untouched).
 mandala match the drawing. The three buttons came out at different widths (276,
 294 and 254 px): the library turns `flex` into a weight but leaves the width at
 wrap-content, so a longer label made a wider pill. Every flex child of a row now
-has `width: 0`. Button taps and the 2×2 are still unchecked on a phone.
+has `width: 0`.
+
+**2×2 on the same phone:** resizing works, nothing is cut, and Journey opens
+today's day. Two small faults fixed: the 2×2 has its own, smaller mandala centred
+on the corner (at the 4×2's size it crossed the "PM"), and on the 4×2 a quarter
+of the spare height now goes above the lanterns (it was 19 dp above, 30 below).
+Reflect, Verse and these two fixes are still unchecked on a phone.
