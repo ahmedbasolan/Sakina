@@ -16,9 +16,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatDateYMD, subtractDays } from '../utils/date';
-import { Colors } from '../theme/DesignSystem';
 import { getPathVisual } from '../constants/pathVisuals';
-import { Mood, PrayerContext } from '../types';
+import { Mood } from '../types';
 import PrayerTimesService, { PrayerTimings, PrayerTimesData } from '../services/prayerTimesService';
 import { getUserLocation } from '../services/locationStorage';
 import NotificationService from '../services/notificationService';
@@ -32,16 +31,21 @@ import { WidgetService } from '../services/widget/widgetService';
 import { loadSchedulingTimings } from '../services/schedulingTimings';
 import { loadSeenStreakMilestones, saveSeenStreakMilestones } from '../services/streakMilestoneStore';
 import { STREAK_MILESTONES } from '../constants';
+import { moodHistoryService } from '../services/moodHistoryService';
+import { PathsService } from '../services/pathsService';
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
 export interface ActivePath {
   /** Lets the Home card open this journey directly instead of the list. */
   pathId: string;
+  title: string;
   pathLabel: string;
   stepTitle: string;
   stepFocus?: string;
   currentDay: number;
+  /** Finished days, which need not be the first ones. */
+  doneDays: number;
   totalDays: number;
   // Both come from getPathVisual(pathId) — the same registry PathsScreen and
   // PathDetailScreen use — so this card matches the journey's identity
@@ -72,20 +76,19 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
 
   // ── Prayer state ─────────────────────────────────────────────────────────
   const [prayerTimings, setPrayerTimings] = useState<PrayerTimings | null>(null);
-  const [prayerContext, setPrayerContext] = useState<PrayerContext>('general');
   const [nextPrayer, setNextPrayer] = useState<{
     name: string;
     time: string;
     minutesRemaining: number;
   } | null>(null);
-  const [loadingPrayers, setLoadingPrayers] = useState(true);
-  const [showLocationModal, setShowLocationModal] = useState(false);
   const [currentCity, setCurrentCity] = useState('Dubai');
-  const [currentCountry, setCurrentCountry] = useState('UAE');
-  const [fajrTime, setFajrTime] = useState<string | null>(null);
+  /** False until they choose a place: the times are then Dubai's, not theirs. */
+  const [located, setLocated] = useState(false);
+  /** The place the times on screen belong to, and the newest load. */
+  const timesPlace = useRef<string | null>(null);
+  const latestPrayerLoad = useRef(0);
 
   // ── Streak / mood state ───────────────────────────────────────────────────
-  const [streakDays, setStreakDays] = useState(0);
   const [checkedInToday, setCheckedInToday] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [lastCheckin, setLastCheckin] = useState<LastCheckin | null>(null);
@@ -105,31 +108,42 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
   // Sync fallback renders immediately; async getDailyVerse() replaces it with
   // the history-deduplicated version once AsyncStorage is ready.
   const [dailyVerse, setDailyVerse] = useState<DailyVerse>(getDailyVerseSync());
-  const [lastOpenDate, setLastOpenDate] = useState<string | null>(null);
+
+  /** The day the verse and prayer times on screen were loaded for. */
+  const openDay = useRef(formatDateYMD());
 
   // ── Prayer helpers ────────────────────────────────────────────────────────
 
   const updatePrayerStatus = useCallback(
     (timings: PrayerTimings) => {
-      setPrayerContext(prayerService.determineContextFromTimings(timings));
       setNextPrayer(prayerService.getNextPrayerInfo(timings));
     },
     [prayerService],
   );
 
   const loadPrayerData = useCallback(async () => {
+    const load = ++latestPrayerLoad.current;
     try {
-      setLoadingPrayers(true);
       const savedLocation = await getUserLocation();
+      if (load !== latestPrayerLoad.current) return;
       const city = savedLocation?.city || 'Dubai';
       const country = savedLocation?.country || 'UAE';
       setCurrentCity(city);
-      setCurrentCountry(country);
+      setLocated(!!savedLocation);
 
       // `!== undefined`, not truthiness — latitude/longitude of exactly 0
       // (equator / prime meridian) are valid coordinates.
       const lat = savedLocation?.latitude;
       const lon = savedLocation?.longitude;
+
+      // Another place: the old times must go before its name appears, or a failed
+      // fetch leaves one city's prayer time under another city's name.
+      const place = JSON.stringify([city, country, lat, lon]);
+      if (timesPlace.current !== place) {
+        timesPlace.current = null;
+        setNextPrayer(null);
+        setPrayerTimings(null);
+      }
 
       let data: PrayerTimesData;
       if (lat !== undefined && lon !== undefined) {
@@ -138,9 +152,10 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
         data = await prayerService.getTimingsByCity(city, country);
       }
 
+      if (load !== latestPrayerLoad.current) return;
+      timesPlace.current = place;
       setPrayerTimings(data.timings);
       updatePrayerStatus(data.timings);
-      if (data.timings.Fajr) setFajrTime(data.timings.Fajr);
 
       // Re-schedule notifications in the background — prayer UI must not wait
       // for OS scheduling calls, which can take 100-500ms on cold start. Each
@@ -190,8 +205,6 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
       void WidgetService.getInstance().refreshTimings();
     } catch (error) {
       logServiceError('useHomeData', 'loadPrayerData', error instanceof Error ? error : new Error(String(error)));
-    } finally {
-      setLoadingPrayers(false);
     }
   }, [prayerService, updatePrayerStatus]);
 
@@ -199,9 +212,7 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
 
   const loadStreakData = useCallback(async () => {
     try {
-      const { moodHistoryService } = await import('../services/moodHistoryService');
       const stats = await moodHistoryService.getStats();
-      setStreakDays(stats.currentStreak);
       setStreakCount(stats.currentStreak);
 
       // Surface the smallest not-yet-acknowledged milestone the streak has
@@ -237,9 +248,9 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
     setStreakMilestone(null);
   }, [streakMilestone]);
 
+  const moodDay = useRef(formatDateYMD());
   const checkTodayMood = useCallback(async () => {
     try {
-      const { moodHistoryService } = await import('../services/moodHistoryService');
 
       // "Checked in today" must reflect whether TODAY actually has an entry —
       // not the streak. getStats keeps currentStreak > 0 through a one-day grace
@@ -256,12 +267,16 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
         setLastCheckin({ moodId: last.mood, timestamp: last.timestamp });
         setLocalSelectedMood(last.mood);
       } else {
+        // A new day: yesterday's mood is no longer how they feel. On the same day
+        // it may be a tap that is still being saved, so leave it.
+        if (moodDay.current !== todayStr) setLocalSelectedMood(null);
         const yestStr = formatDateYMD(subtractDays(new Date(), 1));
         const yDetail = await moodHistoryService.getDayDetail(yestStr);
         if (yDetail && yDetail.entries.length > 0) {
           setLastCheckin({ moodId: yDetail.entries[0].mood, timestamp: yDetail.entries[0].timestamp });
         }
       }
+      moodDay.current = todayStr;
     } catch {
       // Non-fatal: mood check-in state is cosmetic
     }
@@ -271,7 +286,6 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
 
   const loadActivePath = useCallback(async () => {
     try {
-      const { PathsService } = await import('../services/pathsService');
       const pathsService = PathsService.getInstance();
       const allProgress = await pathsService.getAllProgress();
 
@@ -313,10 +327,12 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
       const visual = getPathVisual(path.id);
       setActivePath({
         pathId: path.id,
+        title: path.title,
         pathLabel: `${path.duration}-DAY PATH`,
         stepTitle: currentStep?.title || path.title,
         stepFocus: currentStep?.focus || path.description,
         currentDay: latest.currentDay,
+        doneDays: latest.completedDays.length,
         totalDays: path.duration,
         color: visual.color,
         icon: visual.icon,
@@ -345,9 +361,7 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
     const bootstrap = async () => {
       // Key migration (@noor_last_open → @sakina_last_open) runs as a side
       // effect — it is cosmetic and must not block the data Promise.all below.
-      AsyncStorage.getItem('@sakina_last_open').then(async (v) => {
-        const lastOpen = v ?? (await AsyncStorage.getItem('@noor_last_open'));
-        setLastOpenDate(lastOpen);
+      AsyncStorage.getItem('@sakina_last_open').then(async () => {
         await AsyncStorage.setItem('@sakina_last_open', new Date().toISOString());
         await AsyncStorage.removeItem('@noor_last_open').catch(() => {});
       });
@@ -385,6 +399,7 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active' || !mounted) return;
       setNow(Date.now());
+      openDay.current = formatDateYMD(); // everything is loaded right here
       loadPrayerData();
       loadStreakData();
       loadActivePath();
@@ -401,19 +416,24 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
     };
   }, [loadPrayerData, loadStreakData, loadActivePath, checkTodayMood]);
 
+  // Left open past midnight, nothing else would notice the new day.
+  const today = formatDateYMD(new Date(now));
+  useEffect(() => {
+    if (moodDay.current !== today) void checkTodayMood();
+    if (openDay.current === today) return;
+    openDay.current = today;
+    void loadPrayerData();
+    getDailyVerse().then(setDailyVerse).catch(() => {});
+  }, [today, checkTodayMood, loadPrayerData]);
+
   // ── Exposed interface ─────────────────────────────────────────────────────
 
   return {
     // Prayer
     prayerTimings,
-    prayerContext,
     nextPrayer,
-    loadingPrayers,
     currentCity,
-    currentCountry,
-    fajrTime,
-    showLocationModal,
-    setShowLocationModal,
+    located,
     loadPrayerData,
     // Exposed so HomeScreen can refresh the Sacred Journey card on focus.
     // Without it the card reloaded only on mount, app-foreground and
@@ -421,7 +441,6 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
     loadActivePath,
 
     // Streak / mood
-    streakDays,
     checkedInToday,
     setCheckedInToday,
     bannerDismissed,
@@ -438,7 +457,6 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
     // Content
     activePath,
     dailyVerse,
-    lastOpenDate,
     now,
 
     // Refresh

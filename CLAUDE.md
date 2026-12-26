@@ -104,8 +104,9 @@ translate to our stack — never paste web code.
 ## Quoting Quran Text — non-negotiable
 
 This exact bug shipped three times in one session (`dailyVerseService.ts`,
-`StreakBar.tsx`, `SpiritualWindowBanner.tsx` all quoted verse fragments as if
-they were the full ayah). Treat these as hard rules, not style preferences:
+and Home's streak and spiritual-time cards, both since removed, all quoted
+verse fragments as if they were the full ayah). Treat these as hard rules, not
+style preferences:
 
 1. **Always the complete ayah, never a clause.** If a UI cites "Surah X:Y",
    the Arabic + translation must be the full text of that ayah, start to end
@@ -143,15 +144,14 @@ they were the full ayah). Treat these as hard rules, not style preferences:
    that flips to `undefined` on tap, per `QuranLibraryScreen.tsx`'s
    `VerseCard`) is fine — the complete ayah is still genuinely reachable, not
    hidden. What's banned is a clamp with no expand affordance at all. If a
-   fixed-height container is used instead of expand-on-tap (e.g.
-   `VerseOfTheDay.tsx`), don't pair it with `overflow: 'hidden'` unless
-   you've actually budgeted the height for the longest real entry with
+   fixed-height container is used instead of expand-on-tap, don't pair it
+   with `overflow: 'hidden'` unless you've actually budgeted the height for the longest real entry with
    margin — an unverified fixed height + hidden overflow is a silent clip
-   with extra steps.
+   with extra steps. Home's `VerseArch.tsx` is the pattern to copy: it grows.
 5. **Places with verse content, so far:** `src/data/quranData.ts` (already
-   sourced from the Quran.com API — the standard to match), and the three
-   files above. Swept 2026-08-12 and currently clean: `dailyVerseService.ts`
-   and `StreakBar.tsx` (every entry carries a sibling `ref` field with the
+   sourced from the Quran.com API — the standard to match), and
+   `dailyVerseService.ts`. Swept 2026-08-12 and currently clean:
+   `dailyVerseService.ts` (every entry carries a sibling `ref` field with the
    ayah complete), `pathsService.ts`'s `getStepMotivation`, and
    `NotificationScreen.tsx`'s onboarding previews. `quranService.ts`,
    `contentRepository.ts` and `sunnahEnricher.ts` were checked the same day
@@ -775,7 +775,7 @@ availability, or it will route users into an empty journey.
 Deleting the account must clear the device too, and local rows must never be
 uploaded under an account that did not write them. Both shipped broken.
 
-- **`clearAllLocalUserData()`** (`database/operations.ts`) empties the seven
+- **`clearAllLocalUserData()`** (`database/operations.ts`) empties the eight
   personal tables plus the personal `kv_store` keys, and is called from
   `AuthService.deleteAccount()` after the server delete confirms. Before it,
   "Delete Account" cleared Supabase only — the confirmation's "deleted forever"
@@ -993,6 +993,17 @@ photo circle:
   and, like `RT_INJECT`, exits 0 only when the assertions actually failed.
   **Both modes exiting 0 is the green state.** The header lists what it does
   not catch — notably that it never proves anything *calls* the wipe.
+- `node scripts/verify-duas.mjs` — compares the Arabic, English and transliteration
+  of every dua in `src/data/duas.json` with the source it cites (network). Run it
+  after any edit to that file. `DUAS_INJECT=1` is its negative mode; **both modes
+  exiting 0 is the green state**. `DUAS_FILL=1` fetches missing Quran
+  transliterations and never overwrites one. `DUAS_RELEASE=1` exits 1 until every
+  transliteration and both human reviews (`reviews` in the JSON, as `{ by, date }`) are recorded: do
+  not ship the duas while it fails, and never record a review nobody did. The
+  header lists what it does not catch, notably that the stories are true and that
+  a dua suits its topic. Read filled transliterations against the Arabic: the
+  online one repeated a phrase in 21:87, and a check against that same source
+  passed it.
 - (Run on device via Expo to verify visual changes — visuals can't be confirmed from a typecheck alone.)
 
 ## Agent skills

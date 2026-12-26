@@ -16,7 +16,7 @@ jest.mock('../supabaseDataService', () => ({
   },
 }));
 
-import { computeStats, computeStreaks, moodHistoryService } from '../moodHistoryService';
+import { computeStats, computeStreaks, moodForDua, moodHistoryService } from '../moodHistoryService';
 import { Mood } from '../../types';
 
 // Fixed "now": 2026-07-10 (local midnight-safe).
@@ -106,6 +106,14 @@ const newestFirst = (rows: ReturnType<typeof at>[]) =>
 const statsOf = (rows: ReturnType<typeof at>[]) => computeStats(newestFirst(rows), NOW);
 
 describe('computeStats', () => {
+  it('marks this week Sunday to Saturday and leaves last Saturday out', () => {
+    const tuesday = new Date('2026-07-07T10:00:00');
+    const rows = newestFirst([at('2026-07-07', 'Calm'), at('2026-07-06', 'Sad'), at('2026-07-04', 'Sad')]);
+    expect(computeStats(rows, tuesday).loggedThisWeek).toEqual([
+      false, true, true, false, false, false, false,
+    ]);
+  });
+
   it('returns zeroed stats when there is no history', () => {
     expect(computeStats([], NOW)).toEqual({
       totalDaysTracked: 0,
@@ -114,6 +122,7 @@ describe('computeStats', () => {
       mostCommonMood: null,
       positivePercentage: 0,
       moodCounts: {},
+      loggedThisWeek: [false, false, false, false, false, false, false],
     });
   });
 
@@ -247,5 +256,54 @@ describe('getStatsAndInsights', () => {
     // ...but the insight copy may only ever speak for the last 30.
     const building = insights.find((i) => i.title === 'Building Your Picture');
     expect(building?.description).toContain('2 days');
+  });
+});
+
+describe('moodForDua', () => {
+  const NOW = new Date(2026, 11, 24, 21);
+  const on = (daysAgo: number, mood: string, hour = 12) => ({
+    mood,
+    created_at: new Date(2026, 11, 24 - daysAgo, hour).toISOString(),
+  });
+
+  it('counts days, not taps, by the last mood of each day', () => {
+    const refreshes = Array.from({ length: 8 }, (_, i) => on(1, 'Lonely', 10 + i));
+    expect(moodForDua(refreshes, NOW)).toBeNull();
+    const changed = [on(1, 'Lonely', 9), on(1, 'Calm', 20), on(2, 'Lonely'), on(3, 'Lonely')];
+    expect(moodForDua(changed, NOW)).toBeNull();
+  });
+
+  it('needs three days', () => {
+    expect(moodForDua([on(1, 'Sad'), on(2, 'Sad')], NOW)).toBeNull();
+    expect(moodForDua([on(1, 'Sad'), on(2, 'Sad'), on(9, 'Sad')], NOW)).toEqual({ mood: 'Sad', days: 3 });
+  });
+
+  it('looks at the last 30 days only', () => {
+    expect(moodForDua([on(1, 'Sad'), on(2, 'Sad'), on(29, 'Sad')], NOW)?.days).toBe(3);
+    expect(moodForDua([on(1, 'Sad'), on(2, 'Sad'), on(30, 'Sad')], NOW)).toBeNull();
+  });
+
+  it('is for hard feelings, not good ones', () => {
+    const good = [0, 1, 2, 3, 4].map((d) => on(d, d % 2 ? 'Calm' : 'Grateful'));
+    expect(moodForDua([...good, ...[5, 6, 7, 8].map((d) => on(d, 'Hopeful'))], NOW)).toBeNull();
+  });
+
+  it('settles a tie by the most recent, whatever order the rows come in', () => {
+    const rows = [on(6, 'Angry'), on(5, 'Tired'), on(4, 'Angry'), on(3, 'Tired'), on(2, 'Angry'), on(1, 'Tired')];
+    expect(moodForDua(rows, NOW)).toEqual({ mood: 'Tired', days: 3 });
+    expect(moodForDua([...rows].reverse(), NOW)).toEqual({ mood: 'Tired', days: 3 });
+  });
+
+  it('comes with the stats, from the same read', async () => {
+    const row = (daysAgo: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      return { content_id: 'c', angle_id: 'a', mood: 'Lonely', created_at: d.toISOString() };
+    };
+    mockGetMoodHistory.mockClear();
+    mockGetMoodHistory.mockResolvedValue([row(0), row(1), row(2)]);
+    const { duaMood } = await moodHistoryService.getStatsAndInsights();
+    expect(duaMood).toEqual({ mood: 'Lonely', days: 3 });
+    expect(mockGetMoodHistory).toHaveBeenCalledTimes(1);
   });
 });

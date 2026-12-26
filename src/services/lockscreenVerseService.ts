@@ -175,7 +175,8 @@ export async function buildWindowContent(
     // import (notificationService.ts already imports buildWindowContent
     // from this file). cancelByCategory() there filters pending
     // notifications on this exact field before rescheduling the category.
-    data: { action: 'spiritual_window', window, category: 'spiritual' },
+    // `verseRef` makes a tap open the verse they were shown.
+    data: { action: 'spiritual_window', window, category: 'spiritual', verseRef: verse.ref },
   };
 
   // Attachments are genuinely iOS-only, confirmed by reading the native

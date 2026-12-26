@@ -13,6 +13,7 @@ import { dbQuery } from '../database/connection';
 import { clearAllLocalUserData, LOCAL_DATA_OWNER_KEY } from '../database/operations';
 import { Mood, PrayerContext } from '../types';
 import { withTimeout } from '../utils';
+import { clearWindowGuidance } from './windowGuidanceCache';
 
 // Supabase client has no built-in request timeout, so a degraded connection
 // can otherwise hang far longer than the OS default before falling back to
@@ -580,6 +581,9 @@ export class SupabaseDataService {
             // only safe direction when the alternative is filing one person's
             // spiritual history under another person's name.
             await clearAllLocalUserData();
+            // Not in SQLite: the moods they tapped in this prayer window. An expired
+            // session never went through sign-out, which clears them too.
+            await clearWindowGuidance().catch(() => {});
             await this.setLocalDataOwner(userId);
             return { migratedCount: 0, wipedForeignData: true };
         }

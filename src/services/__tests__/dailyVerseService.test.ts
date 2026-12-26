@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  ALL_VERSE_REFS,
   getDailyVerse,
+  getVerseByRef,
   getWindowVerse,
   selectWindowIndices,
   SPIRITUAL_WINDOWS,
@@ -106,4 +108,11 @@ describe('dailyVerseService — window-seeded selection', () => {
     // window verse.
     expect(windows.every((v) => v.dateKey === daily.dateKey)).toBe(true);
   });
+});
+
+it('finds every verse in the pool by its own reference, and no two share one', () => {
+  expect(ALL_VERSE_REFS).toHaveLength(POOL_SIZE);
+  expect(new Set(ALL_VERSE_REFS).size).toBe(POOL_SIZE);
+  for (const ref of ALL_VERSE_REFS) expect(getVerseByRef(ref)?.ref).toBe(ref);
+  expect(getVerseByRef('Nowhere 0:0')).toBeNull();
 });

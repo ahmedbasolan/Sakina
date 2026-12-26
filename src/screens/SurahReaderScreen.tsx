@@ -25,13 +25,13 @@ import {
   QuranVerse,
 } from '../services/quranService';
 import {
-  ReadingProgress,
   loadReadingProgress,
   saveProgress,
   loadBookmarksForSurah,
   addBookmark,
   removeBookmark,
 } from '../services/readerRepository';
+import { ReaderControls } from '../components/reader/ReaderControls';
 import { CornerFrame } from '../components/CornerFrame';
 import ArabicText from '../components/ArabicText';
 import AudioPlayerButton from '../components/AudioPlayerButton';
@@ -43,6 +43,7 @@ import { FreemiumService } from '../services/freemiumService';
 import { StackScreenProps } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/types';
 import { isolateBidiRuns } from '../utils/bidiText';
+import { tafsirText } from '../utils/tidyTafsir';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import {
   buildWordIndex,
@@ -83,6 +84,8 @@ const MUSHAF_FALLBACK_TEXT_HEIGHT_RATIO = 0.5;
 // Height the fixed bottom bar (page nav + audio + translation toggle) takes
 // out of the leaf, on top of the safe-area inset.
 const PAGE_BOTTOM_BAR_HEIGHT = 60;
+/** Until the verse page's controls have been measured. */
+const CONTROLS_HEIGHT_GUESS = 180;
 
 // -- Page turn ----------------------------------------------------------
 // The leaf pivots about its RIGHT edge because that is where a mushaf is
@@ -258,23 +261,7 @@ async function fetchTafsir(surahNumber: number, verseNumber: number): Promise<Ta
           )
         : [key];
 
-    // Strip HTML tags then decode common entities
-    const text = html
-      .replace(/<[^>]+>/g, '')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;|&apos;/g, "'")
-      .replace(/&rsquo;|&lsquo;/g, "'")
-      .replace(/&rdquo;|&ldquo;/g, '"')
-      .replace(/&ndash;/g, '–')
-      .replace(/&mdash;/g, '—')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&#(\d+);/g, (_, c) => String.fromCharCode(Number(c)))
-      .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
-      .replace(/\s+/g, ' ')
-      .trim();
+    const text = tafsirText(html);
     if (!text) {
       for (const k of rangeKeys) tafsirCache.set(k, null);
       return null;
@@ -309,6 +296,7 @@ type Props = StackScreenProps<RootStackParamList, 'SurahReader'>;
 
 export default function SurahReaderScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const [controlsHeight, setControlsHeight] = useState(insets.bottom + CONTROLS_HEIGHT_GUESS);
   // Page recitation is unmounted when this screen is not focused, which
   // releases its native player. AudioPlayerButton owns its player privately —
   // a parent cannot pause it — so unmounting is the only way to guarantee the
@@ -1409,7 +1397,7 @@ export default function SurahReaderScreen({ route, navigation }: Props) {
           style={styles.scroll}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: insets.bottom + 180 },
+            { paddingBottom: controlsHeight + Spacing.xl },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -1636,7 +1624,7 @@ export default function SurahReaderScreen({ route, navigation }: Props) {
       )}
       {/* ── Fixed bottom: action pill + navigation ─────────────────── */}
       {viewMode === 'single' && !loading && !error && !!verse && (
-        <View style={[styles.bottomArea, { paddingBottom: insets.bottom + Spacing.md }]}>
+        <ReaderControls bottomInset={insets.bottom} onHeight={setControlsHeight}>
 
           {/* Save · Share · Audio */}
           <View style={styles.pill}>
@@ -1739,7 +1727,7 @@ export default function SurahReaderScreen({ route, navigation }: Props) {
             </TouchableOpacity>
           </View>
 
-        </View>
+        </ReaderControls>
       )}
 
       {/* ── Mushaf page mode: footnote drawer + page nav ─────────────── */}

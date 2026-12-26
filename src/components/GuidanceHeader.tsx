@@ -4,11 +4,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mood } from '../types';
 import { Colors, Spacing, MoodColors } from '../theme/DesignSystem';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { HapticsService } from '../services/hapticsService';
 
 interface GuidanceHeaderProps {
   mood: Mood;
   islamicTerm: string;
+  /** Name of the page being shown. Not drawn on the verse itself. */
+  label: string;
   onBack: () => void;
   onOptionsPress: () => void;
   activeIndex: number;
@@ -16,10 +19,9 @@ interface GuidanceHeaderProps {
   scrollY?: Animated.Value;
 }
 
-const LAYER_LABELS = ['Verse', 'Context', 'Practice', 'Reflection'];
-
 const GuidanceHeader: React.FC<GuidanceHeaderProps> = ({
   mood,
+  label,
   onBack,
   onOptionsPress,
   activeIndex,
@@ -27,6 +29,7 @@ const GuidanceHeader: React.FC<GuidanceHeaderProps> = ({
   scrollY,
 }) => {
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
   const moodStyle = MoodColors[mood] || MoodColors.Calm;
 
   // Subtle fade for progress dots. Rebuilt via useMemo (not a one-time useRef)
@@ -43,6 +46,10 @@ const GuidanceHeader: React.FC<GuidanceHeaderProps> = ({
 
   useEffect(() => {
     dotAnims.forEach((anim, i) => {
+      if (reduceMotion) {
+        anim.setValue(i <= activeIndex ? 1 : 0);
+        return;
+      }
       Animated.spring(anim, {
         toValue: i <= activeIndex ? 1 : 0,
         useNativeDriver: false,
@@ -50,7 +57,7 @@ const GuidanceHeader: React.FC<GuidanceHeaderProps> = ({
         stiffness: 120,
       }).start();
     });
-  }, [activeIndex, dotAnims]);
+  }, [activeIndex, dotAnims, reduceMotion]);
 
   const handleBack = () => {
     HapticsService.impactAsync('MEDIUM');
@@ -132,8 +139,11 @@ const GuidanceHeader: React.FC<GuidanceHeaderProps> = ({
             },
           ]}
         >
-          <Text style={[styles.layerLabel, { color: moodStyle.accent }]}>
-            {LAYER_LABELS[activeIndex]}
+          <Text
+            style={[styles.layerLabel, { color: moodStyle.accent }]}
+            accessibilityRole="header"
+          >
+            {label}
           </Text>
         </Animated.View>
       )}
@@ -153,8 +163,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   iconButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'center',
   },

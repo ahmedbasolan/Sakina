@@ -5,7 +5,7 @@ import { Colors, Spacing, BorderRadius, Animations, MoodColors } from '../../the
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { CrescentIcon } from './CrescentIcon';
 
-// Same deliberate exception as StreakBar — reuses the Calm mood's emerald so
+// A deliberate exception: reuses the Calm mood's emerald so
 // every streak-related surface reads as one family.
 const STREAK_ACCENT = MoodColors.Calm.accent;
 
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: Spacing.sm,
+    minHeight: 44,
   },
   supportLineText: {
     fontSize: 13,

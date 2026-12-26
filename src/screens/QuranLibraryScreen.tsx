@@ -98,7 +98,11 @@ function VerseCard({ verse }: { verse: Content }) {
           <Text style={styles.cardSource}>{verse.source.toUpperCase()}</Text>
 
           {verse.arabicText ? (
-            <Text style={styles.cardArabic} numberOfLines={expanded ? undefined : 2}>
+            <Text
+              style={styles.cardArabic}
+              numberOfLines={expanded ? undefined : 2}
+              accessibilityLanguage="ar"
+            >
               {verse.arabicText}
             </Text>
           ) : null}

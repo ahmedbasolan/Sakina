@@ -654,7 +654,7 @@ export const STATIC_SPIRITUAL_PATHS: SpiritualPath[] = [
   // --- PREMIUM (Inner Peace & Crisis) ---
   {
     id: 'path_hope_after_crisis',
-    title: 'Suicidal Thoughts → Hope',
+    title: 'Holding On to Hope',
     description: 'A 7-day emergency spiritual anchor for when life feels too heavy.',
     duration: 7,
     theme: 'Sad',

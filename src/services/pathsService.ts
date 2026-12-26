@@ -25,7 +25,7 @@ const LAST_OPENED_PATH_KEY = 'last_opened_path';
  * Imported lazily rather than at module scope: `database/connection` pulls in
  * the seeder and its AsyncStorage-backed dependencies, and importing that
  * eagerly here broke pathsService.test.ts, which has no reason to know about
- * the DB layer. Same pattern useHomeData uses to reach PathsService itself.
+ * the DB layer.
  * Both callers are cold paths (opening a journey day, loading Home).
  * A lazy `require` rather than `import()` because jest-expo cannot run dynamic
  * import without --experimental-vm-modules; the laziness is unchanged.
@@ -256,11 +256,16 @@ export class PathsService {
     return migrated;
   }
 
+  /** Like loadProgress, but a failed read throws instead of looking like "never begun". */
+  async readProgress(pathId: string): Promise<UserPathProgress | null> {
+    await this.refreshLeaderChoice();
+    const progress = await this.supabaseData.getPathProgress(pathId);
+    return progress ? await this.applyMigrations(progress) : null;
+  }
+
   async loadProgress(pathId: string): Promise<UserPathProgress | null> {
     try {
-      await this.refreshLeaderChoice();
-      const progress = await this.supabaseData.getPathProgress(pathId);
-      return progress ? await this.applyMigrations(progress) : progress;
+      return await this.readProgress(pathId);
     } catch (error) {
       console.error('Error loading path progress:', error);
       return null;

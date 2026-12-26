@@ -17,6 +17,8 @@ interface PathTopBarProps {
   accentColor?: string;
   /** Phase label for long, chunked journeys (e.g. "Week 1 — Foundations"). */
   phaseLabel?: string;
+  /** Shown in place of any count: the Hope journey is never counted. */
+  title?: string;
 }
 
 const PathTopBar: React.FC<PathTopBarProps> = ({
@@ -27,6 +29,7 @@ const PathTopBar: React.FC<PathTopBarProps> = ({
   onBack,
   accentColor = Colors.accent.primary,
   phaseLabel,
+  title,
 }) => {
   const insets = useSafeAreaInsets();
   // Use completed-days count if provided; fall back to currentDay-1 otherwise.
@@ -58,17 +61,18 @@ const PathTopBar: React.FC<PathTopBarProps> = ({
 
       <View style={styles.centerContent}>
         <Text style={styles.progressLabel}>
-          {phaseLabel
-            ? phaseLabel
-            : `Day ${currentDay}/${totalDays}${doneCount > 0 ? ` — ${Math.round(progress)}%` : ''}`}
+          {title ?? phaseLabel ??
+            `Day ${currentDay}/${totalDays}${doneCount > 0 ? ` — ${Math.round(progress)}%` : ''}`}
         </Text>
-        <View style={styles.progressBarWrapper}>
-          <View style={styles.progressBarTrack}>
-            <View
-              style={[styles.progressBarFill, { width: `${progress}%`, backgroundColor: accentColor }]}
-            />
+        {!title && (
+          <View style={styles.progressBarWrapper}>
+            <View style={styles.progressBarTrack}>
+              <View
+                style={[styles.progressBarFill, { width: `${progress}%`, backgroundColor: accentColor }]}
+              />
+            </View>
           </View>
-        </View>
+        )}
       </View>
 
       <View style={styles.rightAction}>

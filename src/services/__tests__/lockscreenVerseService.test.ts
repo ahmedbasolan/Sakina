@@ -116,3 +116,13 @@ describe('lockscreenVerseService', () => {
     });
   });
 });
+
+it('a verse notification says which verse it shows', async () => {
+  const prefs = { ...DEFAULT_LOCKSCREEN_PREFS, enabled: true };
+  const content = await buildWindowContent('morning', new Date(), prefs);
+  const { getVerseByRef } = jest.requireActual('../dailyVerseService');
+  const verse = getVerseByRef(content?.data?.verseRef as string);
+  expect(content?.data?.action).toBe('spiritual_window');
+  expect(verse).not.toBeNull();
+  expect(content?.body).toContain(verse.translation.slice(0, 20));
+});

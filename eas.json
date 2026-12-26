@@ -23,6 +23,7 @@
       },
       "channel": "preview",
       "env": {
+        "EXPO_PUBLIC_DUAS": "preview",
         "SUPABASE_URL": "https://kfoogulmkylgtxwqbeat.supabase.co"
       }
     },

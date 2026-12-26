@@ -2,14 +2,14 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Colors, Spacing, BorderRadius, Typography, MoodColors, Layout } from '../theme/DesignSystem';
 import { logServiceError } from '../services/errorLoggingService';
 import {
+  AccessibilityInfo,
+  AppState,
   View,
   Text,
   StyleSheet,
   ScrollView,
   FlatList,
   TouchableOpacity,
-  useWindowDimensions,
-  Animated,
   TextInput,
   Modal,
   KeyboardAvoidingView,
@@ -20,22 +20,28 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { FrostedSurface } from '../components/FrostedSurface';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { AnimatedMandala } from '../components/AnimatedMandala';
-import { TwinklingStar } from '../components/TwinklingStar';
+import { HeaderStars } from '../components/HeaderStars';
+import { JournalPage } from '../components/journal/JournalPage';
+import { MainScreenHeader } from '../components/MainScreenHeader';
+import { PressScale } from '../components/PressScale';
 import {
   getFreeformReflections,
   insertFreeformReflection,
 } from '../services/reflectionRepository';
 import { RotationEngine } from '../services/rotationEngine';
+import { moodHistoryService } from '../services/moodHistoryService';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { MOOD_ICON } from '../constants/moodIcons';
 import { Mood } from '../types';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { FreemiumService, PREMIUM_HISTORY_WINDOW_DAYS } from '../services/freemiumService';
 import { HistoryWindowNotice } from '../components/HistoryWindowNotice';
 import { earliestVisibleTimestamp } from '../utils/historyWindow';
+import { journalQuestion } from '../utils/journalPrompt';
+import { formatDateYMD } from '../utils/date';
+import { moodLabel } from '../constants';
 
 // Legacy-architecture Android requires this opt-in for LayoutAnimation
 // (used below for the mood capsule's icon-to-label expand); a no-op if the
@@ -44,26 +50,12 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-const STARS = [
-  { x: '6%',  y: '4%',  size: 2.5, delay: 0 },
-  { x: '91%', y: '6%',  size: 2,   delay: 500 },
-  { x: '15%', y: '14%', size: 1.5, delay: 250 },
-  { x: '83%', y: '10%', size: 2,   delay: 750 },
-  { x: '49%', y: '7%',  size: 1.5, delay: 100 },
-  { x: '94%', y: '22%', size: 2.5, delay: 600 },
-  { x: '3%',  y: '32%', size: 1.5, delay: 350 },
-];
-
 // Derived from the design-system source of truth so dot colors always match
 // the immersive screens the user is taken to.
+const SAVE_FAILED = 'This could not be saved. Your words are still here. Please try again.';
 const MOOD_COLORS: Record<string, string> = Object.fromEntries(
   Object.entries(MoodColors).map(([k, v]) => [k, v.accent])
 );
-
-// One deliberate exception to the app's single-gold-accent rule, scoped to
-// this screen's compose card only (owner decision, matches the reference
-// design). Everything else on this screen stays gold/steel/cream.
-const COMPOSE_ACCENT = '#A78BFA';
 
 // ── Merged entry shape ──────────────────────────────────────────────────
 // This screen is reflections only — things the user actually wrote, whether
@@ -81,75 +73,39 @@ interface JournalEntry {
   source?: string; // Quran citation — only present for verse-linked entries
 }
 
-// ── Entry card ───────────────────────────────────────────────────────
-// Memoised: the list is virtualised, so every scroll re-renders the parent and
-// would otherwise re-render every mounted card. `onSelect` is a stable
-// useCallback in the parent rather than an inline arrow, which is what makes
-// the memo actually hold.
-const ReflectionCard = React.memo(function ReflectionCard({
+// ── Entry row ────────────────────────────────────────────────────────
+// Memoised: the list is virtualised, so every scroll re-renders the parent.
+// `onSelect` is a stable useCallback there, which is what makes the memo hold.
+const ReflectionRow = React.memo(function ReflectionRow({
   entry,
-  index,
   onSelect,
-}: { entry: JournalEntry; index: number; onSelect: (e: JournalEntry) => void }) {
-  const moodColor = entry.mood ? (MOOD_COLORS[entry.mood] || Colors.accent.primary) : null;
+}: { entry: JournalEntry; onSelect: (e: JournalEntry) => void }) {
   const moodIcon = entry.mood ? MOOD_ICON[entry.mood as Mood] : null;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(16)).current;
-  const onPress = useCallback(() => onSelect(entry), [onSelect, entry]);
-
-  useEffect(() => {
-    // Stagger is capped: under a ScrollView every card mounted at once and the
-    // ladder read as one entrance. A FlatList mounts them as they scroll in, so
-    // an uncapped index * 60 would leave entry 200 invisible for 12 seconds.
-    const delay = 60 + Math.min(index, 6) * 60;
-    Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 400, delay, useNativeDriver: true }),
-      Animated.timing(slideAnim, { toValue: 0, duration: 400, delay, useNativeDriver: true }),
-    ]).start();
-  }, []);
-
-  const formatDate = (ts: number) => {
-    const d = new Date(ts);
-    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  };
-
-  const tintColor = moodColor || Colors.accent.primary;
+  const date = new Date(entry.createdAt).toLocaleDateString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric',
+  });
 
   return (
-    <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={onPress}
-        style={[styles.entryCard, { borderColor: `${tintColor}40` }]}
-        accessibilityRole="button"
-        accessibilityLabel={`${entry.title}, ${formatDate(entry.createdAt)}. Double tap to open.`}
-      >
-        <LinearGradient colors={[Colors.background.secondary, Colors.background.primary]} style={StyleSheet.absoluteFill} />
-        <LinearGradient
-          colors={[`${tintColor}1F`, `${tintColor}05`]}
-          style={StyleSheet.absoluteFill}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          pointerEvents="none"
-        />
-        <View style={styles.entryTop}>
-          <Text style={styles.entryTitle} numberOfLines={1}>{entry.title}</Text>
-          {moodColor && moodIcon && (
-            <View style={[styles.entryMoodBadge, { backgroundColor: `${moodColor}26` }]}>
-              <Ionicons name={moodIcon as any} size={13} color={moodColor} />
-            </View>
-          )}
-        </View>
-        <Text style={styles.entryDate}>{formatDate(entry.createdAt)}</Text>
-        <Text style={styles.entryPreview} numberOfLines={3}>{entry.body}</Text>
-        {entry.source && (
-          <View style={styles.entrySource}>
-            <Ionicons name="book-outline" size={12} color={`${Colors.accent.primary}B3`} />
-            <Text style={styles.entrySourceText}>{entry.source}</Text>
-          </View>
+    <PressScale
+      onPress={() => onSelect(entry)}
+      style={styles.entryRow}
+      accessibilityRole="button"
+      accessibilityLabel={`${entry.title}, ${date}. Double tap to open.`}
+    >
+      <View style={styles.entryTop}>
+        <Text style={styles.entryTitle}>{entry.title}</Text>
+        {moodIcon && (
+          <Ionicons
+            name={moodIcon as any}
+            size={16}
+            color={MOOD_COLORS[entry.mood as string] || Colors.accent.primary}
+          />
         )}
-      </TouchableOpacity>
-    </Animated.View>
+      </View>
+      <Text style={styles.entryDate}>{date}</Text>
+      <Text style={styles.entryPreview} numberOfLines={3}>{entry.body}</Text>
+      {entry.source && <Text style={styles.entrySourceText}>{entry.source}</Text>}
+    </PressScale>
   );
 });
 
@@ -235,23 +191,47 @@ const SHEET_MOODS = [
   { id: 'Lonely',      label: 'LONELY' },
   { id: 'Sad',         label: 'SAD' },
   { id: 'Angry',       label: 'ANGRY' },
+  { id: 'Guilty',      label: 'GUILTY' },
 ].map((m) => ({ ...m, color: MOOD_COLORS[m.id], icon: MOOD_ICON[m.id as Mood] }));
 
-function NewReflectionModal({ visible, onClose, onSave }: {
+interface SheetStart {
+  title: string;
+  mood?: Mood;
+}
+
+function NewReflectionModal({ visible, start, onClose, onSave }: {
   visible: boolean;
+  start: SheetStart;
   onClose: () => void;
-  onSave: (text: string, title: string, mood?: string) => void;
+  /** True only once the entry is stored. */
+  onSave: (text: string, title: string, mood?: string) => Promise<boolean>;
 }) {
   const [titleText, setTitleText] = useState('');
   const [bodyText, setBodyText] = useState('');
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const startTitle = useRef('');
   const insets = useSafeAreaInsets();
   const bodyRef = useRef<TextInput>(null);
   const reduceMotion = useReduceMotion();
 
   const activeMood = SHEET_MOODS.find((m) => m.id === selectedMood);
-  const themeColor = activeMood?.color || COMPOSE_ACCENT;
+  const themeColor = activeMood?.color || Colors.accent.primary;
+
+  // A start fills an untouched sheet only. Closing the sheet keeps what was
+  // written, so a different start must never replace it.
+  useEffect(() => {
+    if (!visible) return;
+    setSaveFailed(false);
+    if (bodyText.trim() || (titleText && titleText !== startTitle.current)) return;
+    startTitle.current = start.title;
+    setTitleText(start.title);
+    setSelectedMood(start.mood ?? null);
+    // Only on opening: typing must not re-run this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
 
   // Reclaim vertical space for the title/body inputs while the keyboard is
   // up by collapsing the MOOD row — it's only needed before/after typing;
@@ -285,13 +265,27 @@ function NewReflectionModal({ visible, onClose, onSave }: {
     setSelectedMood((prev) => (prev === id ? null : id));
   };
 
-  const handleSave = () => {
-    if (!bodyText.trim()) return;
-    onSave(bodyText, titleText, selectedMood || undefined);
+  const handleSave = async () => {
+    if (!bodyText.trim() || saving) return;
+    setSaving(true);
+    setSaveFailed(false);
+    const saved = await onSave(bodyText, titleText, selectedMood || undefined);
+    setSaving(false);
+    if (!saved) {
+      setSaveFailed(true);
+      AccessibilityInfo.announceForAccessibility(SAVE_FAILED);
+      return;
+    }
     setTitleText('');
     setBodyText('');
     setSelectedMood(null);
     onClose();
+  };
+  const canSave = !!bodyText.trim() && !saving;
+  // The sheet holds still while a save runs: closing it would hide a failure,
+  // and words typed meanwhile would be cleared with the saved ones.
+  const close = () => {
+    if (!saving) onClose();
   };
 
   return (
@@ -299,7 +293,7 @@ function NewReflectionModal({ visible, onClose, onSave }: {
       visible={visible}
       animationType="none"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={close}
       onShow={() => bodyRef.current?.focus()}
     >
       {/*
@@ -324,7 +318,7 @@ function NewReflectionModal({ visible, onClose, onSave }: {
         <TouchableOpacity
           style={StyleSheet.absoluteFillObject}
           activeOpacity={1}
-          onPress={onClose}
+          onPress={close}
           accessibilityRole="button"
           accessibilityLabel="Dismiss new reflection"
         />
@@ -339,7 +333,7 @@ function NewReflectionModal({ visible, onClose, onSave }: {
           <View style={styles.sheetHeader}>
             <Text style={[styles.sheetTitle, { color: themeColor }]}>NEW REFLECTION</Text>
             <TouchableOpacity
-              onPress={onClose}
+              onPress={close}
               style={styles.sheetClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
@@ -401,9 +395,11 @@ function NewReflectionModal({ visible, onClose, onSave }: {
             contentContainerStyle={styles.sheetScrollContent}
           >
             <TextInput
+              editable={!saving}
               style={[styles.sheetTitleInput, { color: themeColor }]}
               placeholder="TITLE…"
-              placeholderTextColor={`${themeColor}55`}
+              placeholderTextColor={Colors.text.muted}
+              accessibilityLabel="Title"
               value={titleText}
               onChangeText={setTitleText}
               returnKeyType="next"
@@ -411,10 +407,12 @@ function NewReflectionModal({ visible, onClose, onSave }: {
               blurOnSubmit={false}
             />
             <TextInput
+              editable={!saving}
               ref={bodyRef}
               style={[styles.sheetBodyInput, keyboardVisible && { minHeight: 90 }]}
               placeholder="Write freely — even a few words count"
-              placeholderTextColor={`${Colors.text.secondary}59`}
+              placeholderTextColor={Colors.text.muted}
+              accessibilityLabel="Your reflection"
               value={bodyText}
               onChangeText={setBodyText}
               multiline
@@ -422,20 +420,26 @@ function NewReflectionModal({ visible, onClose, onSave }: {
             />
           </ScrollView>
 
+          {saveFailed && (
+            <Text style={styles.saveError}>
+              {SAVE_FAILED}
+            </Text>
+          )}
+
           <TouchableOpacity
             onPress={handleSave}
-            disabled={!bodyText.trim()}
+            disabled={!canSave}
             activeOpacity={0.9}
             style={[
               styles.sheetSaveBtn,
               { backgroundColor: themeColor, shadowColor: themeColor },
-              !bodyText.trim() && { opacity: 0.4 },
+              !canSave && { opacity: 0.4 },
             ]}
             accessibilityRole="button"
             accessibilityLabel="Save reflection"
-            accessibilityState={{ disabled: !bodyText.trim() }}
+            accessibilityState={{ disabled: !canSave, busy: saving }}
           >
-            <Text style={styles.sheetSaveText}>SAVE REFLECTION</Text>
+            <Text style={styles.sheetSaveText}>{saving ? 'SAVING…' : 'SAVE REFLECTION'}</Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -453,26 +457,26 @@ export default function ReflectionHistoryScreen() {
   const [windowDays, setWindowDays] = useState(
     () => FreemiumService.getInstance().getCurrentLimits().historyWindowDays,
   );
+  const [todayMood, setTodayMood] = useState<Mood | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [start, setStart] = useState<SheetStart>({ title: '' });
   const [selectedEntry, setSelectedEntry] = useState<JournalEntry | null>(null);
-  const headerOpacity = useRef(new Animated.Value(0)).current;
+
+  const beginWith = (next: SheetStart) => {
+    setStart(next);
+    setShowModal(true);
+  };
+  const beginToday = () => beginWith({ title: '', mood: todayMood ?? undefined });
 
   // Stable across renders so React.memo on ReflectionCard is not defeated by a
   // fresh closure on every scroll frame.
   const handleSelect = useCallback((entry: JournalEntry) => setSelectedEntry(entry), []);
   const renderEntry = useCallback(
-    ({ item, index }: { item: JournalEntry; index: number }) => (
-      <ReflectionCard entry={item} index={index} onSelect={handleSelect} />
-    ),
+    ({ item }: { item: JournalEntry }) => <ReflectionRow entry={item} onSelect={handleSelect} />,
     [handleSelect],
   );
 
-  useEffect(() => {
-    Animated.timing(headerOpacity, { toValue: 1, duration: 600, useNativeDriver: true }).start();
-    loadReflections();
-  }, []);
-
-  const loadReflections = async () => {
+  const loadReflections = useCallback(async () => {
     try {
       // Re-read the tier here, not just at mount: a purchase completed in this
       // session must widen the journal without an app restart.
@@ -501,7 +505,7 @@ export default function ReflectionHistoryScreen() {
         .filter((r) => r.reflection?.trim())
         .map((r) => ({
           id: r.id,
-          title: r.mood ? `${r.mood} Reflection` : 'Reflection',
+          title: r.mood ? `${moodLabel(r.mood)} Reflection` : 'Reflection',
           body: r.reflection,
           mood: r.mood,
           createdAt: r.timestamp,
@@ -514,18 +518,44 @@ export default function ReflectionHistoryScreen() {
       setReflections(merged);
     } catch (e) {
       logServiceError('ReflectionHistoryScreen', 'loadReflections', e instanceof Error ? e : new Error(String(e)));
-      setReflections([]);
+      // Keep whatever is already on screen: a failed reload is not an empty journal.
     }
-  };
+  }, []);
+
+  // On every focus, not only on mount: this tab stays mounted, so a check-in on
+  // Home or a note written in a Journey would otherwise not show until restart.
+  // The two loads are separate so one failing cannot hide the other.
+  const loadTodayMood = useCallback(() => {
+    const now = new Date();
+    moodHistoryService
+      .getMoodCalendar(now.getFullYear(), now.getMonth())
+      .then((days) => setTodayMood(days[formatDateYMD(now)]?.mood ?? null))
+      .catch(() => setTodayMood(null));
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadReflections();
+      loadTodayMood();
+    }, [loadReflections, loadTodayMood]),
+  );
+  // An app left open overnight must not ask about yesterday.
+  useEffect(() => {
+    const app = AppState.addEventListener('change', (state) => {
+      if (state === 'active') loadTodayMood();
+    });
+    return () => app.remove();
+  }, [loadTodayMood]);
 
   const handleSaveReflection = async (text: string, title: string, mood?: string) => {
     try {
       const id = `reflection_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       await insertFreeformReflection(id, title, text, mood);
-      await loadReflections();
     } catch (e) {
       logServiceError('ReflectionHistoryScreen', 'saveReflection', e instanceof Error ? e : new Error(String(e)));
+      return false;
     }
+    loadReflections(); // handles its own errors; the sheet need not wait for it
+    return true;
   };
 
   return (
@@ -537,23 +567,10 @@ export default function ReflectionHistoryScreen() {
         end={{ x: 0.5, y: 1 }}
       />
 
-      {STARS.map((s, i) => (
-        <TwinklingStar key={i} x={s.x} y={s.y} size={s.size} delay={s.delay} color={Colors.accent.primary} />
-      ))}
-
+      <HeaderStars />
       <View style={styles.mandalaWrap} pointerEvents="none">
         <AnimatedMandala size={270} color={Colors.accent.primary} opacity={0.12} />
       </View>
-
-      {/* Header */}
-      <Animated.View style={[styles.header, { paddingTop: insets.top + Spacing.lg, opacity: headerOpacity }]}>
-        <Text style={styles.headerPretitle}>BETWEEN YOU AND ALLAH</Text>
-        <Text style={styles.headerTitle}>Reflections</Text>
-        <View style={styles.privacyRow}>
-          <MaterialCommunityIcons name="lock" size={12} color={`${Colors.accent.primary}99`} />
-          <Text style={styles.privacyText}>Encrypted · Local only · Never shared</Text>
-        </View>
-      </Animated.View>
 
       {/* FlatList, not ScrollView + .map: every entry used to mount at once, so
           the screen's cost grew with the size of the journal — the one list in
@@ -562,15 +579,11 @@ export default function ReflectionHistoryScreen() {
         data={reflections}
         keyExtractor={(r) => r.id}
         renderItem={renderEntry}
-        // Reflection history is unbounded user data and each row is a card
-        // with its own entrance animation, so the default windowSize of 21
-        // means a long-time user mounts (and animates) dozens of off-screen
-        // rows on every open. See PathsScreen for why removeClippedSubviews
-        // is deliberately left off.
+        // Reflection history is unbounded user data, so bound what is mounted.
         initialNumToRender={8}
         maxToRenderPerBatch={8}
         windowSize={7}
-        contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + Layout.tabBarClearance }]}
+        contentContainerStyle={[styles.listContent, { paddingTop: insets.top + Spacing.lg, paddingBottom: insets.bottom + Layout.tabBarClearance }]}
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={EntrySeparator}
         // Only when there is something above it — a window notice under an
@@ -586,56 +599,30 @@ export default function ReflectionHistoryScreen() {
             />
           ) : null
         }
-        ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <MaterialCommunityIcons name="notebook-heart-outline" size={52} color={`${Colors.accent.primary}40`} />
-            <Text style={styles.emptyTitle}>Your journal is empty</Text>
-            <Text style={styles.emptySub}>
-              Nothing here yet.{'\n'}The first entry is usually the hardest.
-            </Text>
-          </View>
-        }
         ListHeaderComponent={
-          <View style={styles.composeHeader}>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => setShowModal(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Write a new reflection"
-            >
-              {/* composeCard carries no fill of its own, so on Android this
-                  surface was expo-blur's grey fallback at ~10% — very close to
-                  invisible against the celestial wash. Same light-glass value
-                  LibraryScreen's header surfaces use. */}
-              <FrostedSurface
-                intensity={14}
-                androidFill="rgba(255, 255, 255, 0.055)"
-                style={styles.composeCard}
-              >
-                <LinearGradient
-                  colors={[`${COMPOSE_ACCENT}1F`, `${COMPOSE_ACCENT}08`]}
-                  style={[StyleSheet.absoluteFill, { borderRadius: BorderRadius.xl }]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                />
-                <View style={[styles.composeIconCircle, { backgroundColor: `${COMPOSE_ACCENT}26` }]}>
-                  <Ionicons name="add" size={20} color={COMPOSE_ACCENT} />
-                </View>
-                <View style={styles.composeTextWrap}>
-                  <Text style={styles.composeTitle}>Write a New Reflection</Text>
-                  <Text style={styles.composeSubtitle}>A private space, just for you</Text>
-                </View>
-                <View style={[styles.composeIconCircle, { backgroundColor: `${COMPOSE_ACCENT}26` }]}>
-                  <MaterialCommunityIcons name="pen" size={16} color={COMPOSE_ACCENT} />
-                </View>
-              </FrostedSurface>
-            </TouchableOpacity>
+          <View style={styles.listHeader}>
+            <MainScreenHeader
+              eyebrow="BETWEEN YOU AND ALLAH"
+              title="Reflections"
+              note="Stays on this phone."
+            />
+
+            <JournalPage
+              question={journalQuestion(todayMood)}
+              onStart={beginToday}
+              onBegin={({ title }) => beginWith({ title })}
+            />
+
+            {reflections.length > 0 && (
+              <Text style={styles.pastTitle} accessibilityRole="header">Past reflections</Text>
+            )}
           </View>
         }
       />
 
       <NewReflectionModal
         visible={showModal}
+        start={start}
         onClose={() => setShowModal(false)}
         onSave={handleSaveReflection}
       />
@@ -652,102 +639,28 @@ const styles = StyleSheet.create({
     alignSelf: 'center', top: 15, zIndex: 0,
   },
 
-  header: {
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing.md,
-    zIndex: 2,
-  },
-  headerPretitle: {
-    fontSize: Typography.sizes.detail - 2,
-    color: `${Colors.accent.primary}99`,
-    letterSpacing: 2.5, marginBottom: Spacing.xs,
-    fontFamily: Typography.fonts.serif,
-  },
-  headerTitle: {
-    fontSize: Typography.sizes.hero,
-    color: Colors.text.primary,
-    fontFamily: Typography.fonts.serif,
-    fontWeight: '700', letterSpacing: 1.2,
-    textShadowColor: `${Colors.accent.primary}33`,
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 10,
-    marginBottom: Spacing.sm,
-  },
-  privacyRow: {
-    flexDirection: 'row', alignItems: 'center', gap: Spacing.xs,
-  },
-  privacyText: {
-    fontSize: Typography.sizes.detail - 1,
-    color: Colors.text.muted,
-    letterSpacing: 0.3,
-  },
 
   listContent: {
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.sm,
-    // No `gap` here any more. Under the old ScrollView it spaced the compose
-    // card from the entry block; a FlatList would apply it between header,
-    // every row and the footer, double-spacing against ItemSeparatorComponent.
-    // Header margin and the separator carry it explicitly instead.
-  },
-  composeHeader: {
-    marginBottom: Spacing.lg,
   },
   entrySeparator: {
-    height: Spacing.md,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.glass.heavy,
   },
 
   // ── Compose CTA ──────────────────────────────────────────────────
-  composeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    borderRadius: BorderRadius.xl,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: `${COMPOSE_ACCENT}40`,
-    padding: Spacing.lg,
-  },
-  composeIconCircle: {
-    width: 40, height: 40, borderRadius: 20,
-    alignItems: 'center', justifyContent: 'center',
-    flexShrink: 0,
-  },
-  composeTextWrap: { flex: 1, gap: 2 },
-  composeTitle: {
-    fontFamily: Typography.fonts.serif,
-    fontSize: Typography.sizes.body,
-    fontWeight: '700',
-    color: COMPOSE_ACCENT,
-    letterSpacing: 0.3,
-  },
-  composeSubtitle: {
-    fontSize: Typography.sizes.small - 1,
-    color: Colors.text.secondary,
-  },
 
   // ── Entry list ───────────────────────────────────────────────────
-  entryCard: {
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    overflow: 'hidden',
-    padding: Spacing.lg,
-    gap: Spacing.xs,
-  },
   entryTop: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: Spacing.sm,
   },
   entryTitle: {
-    fontFamily: Typography.fonts.serif,
-    fontSize: Typography.sizes.small,
-    color: Colors.accent.light,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
     flex: 1,
-    marginRight: Spacing.sm,
+    fontSize: Typography.sizes.body,
+    fontFamily: Typography.fonts.serif,
+    color: Colors.text.primary,
   },
   entryMoodBadge: {
     width: 26, height: 26, borderRadius: 13,
@@ -760,10 +673,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   entryPreview: {
-    fontSize: Typography.sizes.small - 1,
+    fontSize: Typography.sizes.small,
+    lineHeight: 21,
     color: Colors.text.secondary,
-    lineHeight: 20,
-    marginTop: Spacing.xs,
   },
   entrySource: {
     flexDirection: 'row',
@@ -772,10 +684,8 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   entrySourceText: {
-    fontSize: Typography.sizes.detail - 1,
-    color: `${Colors.accent.primary}B3`,
-    fontFamily: Typography.fonts.serif,
-    letterSpacing: 0.3,
+    fontSize: Typography.sizes.small,
+    color: Colors.accent.primary,
   },
   detailHeaderLeft: {
     flexDirection: 'row',
@@ -790,24 +700,26 @@ const styles = StyleSheet.create({
   },
 
   // ── Empty state ──────────────────────────────────────────────────
-  emptyState: { alignItems: 'center', paddingTop: 60, gap: Spacing.md },
-  emptyTitle: {
-    fontSize: Typography.sizes.h2 - 1,
-    color: `${Colors.text.primary}99`,
-    fontFamily: Typography.fonts.serif,
-    fontWeight: '600',
-  },
-  emptySub: {
-    fontSize: Typography.sizes.small,
-    color: Colors.text.secondary,
-    textAlign: 'center', lineHeight: 22,
-  },
 
-  // ── Bottom sheet ─────────────────────────────────────────────────
-  sheetBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+  listHeader: {
+    gap: Spacing.xl,
   },
+  pastTitle: {
+    fontSize: Typography.sizes.h2,
+    fontFamily: Typography.fonts.serif,
+    color: Colors.text.primary,
+  },
+  entryRow: {
+    paddingVertical: Spacing.lg,
+    gap: Spacing.xs,
+  },
+  saveError: {
+    fontSize: Typography.sizes.small,
+    lineHeight: 21,
+    color: Colors.text.primary,
+    marginBottom: Spacing.sm,
+  },
+  // ── Bottom sheet ─────────────────────────────────────────────────
   sheetWrap: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -822,7 +734,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: 'rgba(167,139,250,0.18)',
+    borderColor: Colors.accent.muted,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -8 },
     shadowOpacity: 0.5,

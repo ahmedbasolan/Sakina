@@ -3,7 +3,7 @@
  *
  * They were described in three, and the file that was supposed to be canonical
  * said so in its own header: "This is NOT actually imported by HomeScreen's
- * SmartMoodGrid or MoodCheckInModal — both of those hardcode their own separate
+ * mood grid (since replaced) or MoodCheckInModal — both of those hardcode their own separate
  * mood arrays... the Arabic word for 'Lonely' had quietly drifted apart as a
  * result (وَحْدَة here vs وَحْشَة in the other two, fixed 2026-08-23). Keep the
  * Arabic field here in sync with MoodCheckInModal's GRID_MOODS by hand until
