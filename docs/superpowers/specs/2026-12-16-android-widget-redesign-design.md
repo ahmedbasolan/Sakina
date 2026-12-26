@@ -481,4 +481,10 @@ no-location screens were bare (now one lit lantern, and 17 sp words on the 4×2;
 the lantern goes first when the box is small); "Journey · Day 14" lost its icon
 (the label now steps down to 12 first); and an ayah number could sit alone on a
 line (it is drawn with a non-breaking space before it, in the widget only; the
-stored Arabic is untouched). Not yet seen on a phone.
+stored Arabic is untouched).
+
+**First look on a Samsung (2026-12-26, 4×2):** gap, baseline, lanterns, fonts and
+mandala match the drawing. The three buttons came out at different widths (276,
+294 and 254 px): the library turns `flex` into a weight but leaves the width at
+wrap-content, so a longer label made a wider pill. Every flex child of a row now
+has `width: 0`. Button taps and the 2×2 are still unchecked on a phone.

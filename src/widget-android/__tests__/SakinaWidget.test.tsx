@@ -141,6 +141,26 @@ describe('SakinaWidget: words', () => {
     expect((holder(SMALL).props.style as { flexDirection: string }).flexDirection).toBe('column');
   });
 
+  // Android shares out only the room left after each child's own width, so a flex child of a row
+  // without width 0 gets wider with its label: on a phone the three buttons were 276, 294 and 254 px.
+  it('gives every flex child of a row width 0, so buttons and lantern cells come out equal', () => {
+    let seen = 0;
+    for (const s of [prayer('Asr'), LOCKED, NO_TIMES]) {
+      for (const box of [SMALL, WIDE, TALL]) {
+        for (const row of draw(s, box)) {
+          if ((row.props.style as { flexDirection?: string } | undefined)?.flexDirection !== 'row') continue;
+          for (const child of children(row)) {
+            const style = child.props.style as { flex?: number; width?: unknown } | undefined;
+            if (!style?.flex) continue;
+            seen += 1;
+            expect(style.width).toBe(0);
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+
   it('never leaves the last word of a message alone on a line on the 4×2', () => {
     const drawn = texts(draw(LOCKED, WIDE)).map((e) => e.props.text as string);
     expect(drawn).toContain('Your day with Sakina, on your Home\u00a0Screen.');

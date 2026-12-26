@@ -14,6 +14,14 @@ const entries = {
   '2026-12-22': entry('2026-12-22', 'Lonely'),
 };
 
+// The lock rule reads the real clock, so it has to agree with the `today` below.
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 22, 12) });
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 function sky(onSelect = jest.fn()) {
   return {
     onSelect,

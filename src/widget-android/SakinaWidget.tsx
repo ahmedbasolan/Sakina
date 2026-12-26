@@ -119,7 +119,7 @@ function lanternRow(plan: Extract<WidgetPlan, { kind: 'prayer' }>): React.JSX.El
           );
         }
         return (
-          <FlexWidget key={prayer} style={{ flex: 1, flexDirection: 'column', alignItems: 'center' }}>
+          <FlexWidget key={prayer} style={{ flex: 1, width: 0, flexDirection: 'column', alignItems: 'center' }}>
             {parts}
           </FlexWidget>
         );
@@ -191,6 +191,8 @@ function buttonRow(row: ButtonRow): React.JSX.Element {
         accessibilityLabel={spec.label.replace(' · Day ', ', day ')}
         style={{
           flex: 1,
+          // Android adds the shared room to the label's own width; from 0, all pills come out equal.
+          width: 0,
           height: row.height,
           borderRadius: row.height / 2,
           flexDirection: 'row',
@@ -241,7 +243,7 @@ function message(plan: Extract<WidgetPlan, { kind: 'message' }>): React.JSX.Elem
   return plan.layout === 'wide'
     ? [
         <FlexWidget key="message" style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center' }}>
-          {[lantern, <Wide key="lgap" w={gap} />, <FlexWidget key="words" style={{ flex: 1, flexDirection: 'column' }}>{words}</FlexWidget>]}
+          {[lantern, <Wide key="lgap" w={gap} />, <FlexWidget key="words" style={{ flex: 1, width: 0, flexDirection: 'column' }}>{words}</FlexWidget>]}
         </FlexWidget>,
       ]
     : [
