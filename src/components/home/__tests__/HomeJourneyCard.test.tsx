@@ -3,6 +3,7 @@ import { Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { HOPE_PATH_ID } from '../../../utils/journeyShelf';
 import { HomeJourneyCard, smallArches } from '../HomeJourneyCard';
+import { journeyTones } from '../../../utils/journeyTones';
 
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: () => null, Ionicons: () => null }));
 
@@ -105,4 +106,17 @@ it('the Hope journey shows its name and help, and no number at all', () => {
   };
   walk(s.toJSON());
   expect(words.join(' ')).not.toMatch(/\d|days/);
+});
+
+it("names the journey above the lesson, in the journey's colour", () => {
+  const s = card();
+  const words = s.getAllByText(/Salah Transformation|Let Your Body Speak/).map((t) => t.props.children);
+  expect(words).toEqual(['Salah Transformation', 'Let Your Body Speak']);
+  expect(StyleSheet.flatten(s.getByText('Salah Transformation').props.style).color).toBe(
+    journeyTones(path.color).accent,
+  );
+});
+
+it('says the name once when there is no lesson title to show', () => {
+  expect(card({ stepTitle: path.title }).getAllByText('Salah Transformation')).toHaveLength(1);
 });

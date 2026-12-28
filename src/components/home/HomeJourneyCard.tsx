@@ -117,6 +117,9 @@ function JourneyBox({ path, onOpen }: Pick<HomeJourneyCardProps, 'path' | 'onOpe
       <View style={styles.titleRow}>
         <MaterialCommunityIcons name={path.icon} size={28} color={tones.accent} />
         <View style={styles.words}>
+          {path.title !== path.stepTitle ? (
+            <Text style={[styles.name, { color: tones.accent }]}>{path.title}</Text>
+          ) : null}
           <Text style={styles.title}>{path.stepTitle}</Text>
           {path.stepFocus ? <Text style={styles.focus}>{path.stepFocus}</Text> : null}
         </View>
@@ -163,6 +166,7 @@ const styles = StyleSheet.create({
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg },
   words: { flex: 1 },
+  name: { marginBottom: Spacing.xs, fontSize: Typography.sizes.small },
   title: {
     fontFamily: Typography.fonts.serif,
     fontSize: Typography.sizes.h2,
