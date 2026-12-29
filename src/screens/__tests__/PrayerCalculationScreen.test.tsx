@@ -1,4 +1,5 @@
 import React from 'react';
+import { Switch } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -25,8 +26,13 @@ const mockService = {
 jest.mock('../../services/preferencesService', () => ({
   PreferencesService: { getInstance: () => mockService },
 }));
+const mockRefresh = jest.fn(async () => {});
 jest.mock('../../services/widget/widgetService', () => ({
-  WidgetService: { getInstance: () => ({ refreshTimings: jest.fn() }) },
+  WidgetService: { getInstance: () => ({ refreshTimings: mockRefresh }) },
+}));
+const mockTopUp = jest.fn(async () => true);
+jest.mock('../../services/notificationTopUpTask', () => ({
+  topUpScheduledNotifications: () => mockTopUp(),
 }));
 
 import PrayerCalculationScreen from '../PrayerCalculationScreen';
@@ -90,4 +96,24 @@ it('resets to automatic', async () => {
   await press(s.getByLabelText('Reset to automatic'));
   expect(mockService.resetPrayerCalculation).toHaveBeenCalled();
   expect(s.getByText('Automatic (UAE Awqaf)')).toBeTruthy();
+});
+
+it.each([
+  ['a minute', ['Fajr later']],
+  ['a method', ['Method', 'Karachi']],
+  ['the Asr school', []],
+  ['a reset', ['Reset to automatic']],
+])('reschedules once after changing %s', async (_name, presses) => {
+  const s = await open();
+  for (const label of presses) await press(s.getByLabelText(label));
+  if (!presses.length) await act(async () => { fireEvent(s.UNSAFE_getByType(Switch), 'valueChange', true); });
+  expect(mockTopUp).toHaveBeenCalledTimes(1);
+  expect(mockRefresh).not.toHaveBeenCalled();
+});
+
+it('still refreshes the widgets when there is nothing to reschedule', async () => {
+  mockTopUp.mockResolvedValueOnce(false);
+  const s = await open();
+  await press(s.getByLabelText('Fajr later'));
+  expect(mockRefresh).toHaveBeenCalledTimes(1);
 });

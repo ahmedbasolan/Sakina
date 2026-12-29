@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -9,6 +9,8 @@ import { PreferencesService } from '../services/preferencesService';
 import { METHOD_IDS, methodForCountry, methodLabel } from '../services/prayer/methods';
 import { getUserLocation } from '../services/locationStorage';
 import { WidgetService } from '../services/widget/widgetService';
+import { topUpScheduledNotifications } from '../services/notificationTopUpTask';
+import { logServiceError } from '../services/errorLoggingService';
 import { Colors, Spacing, Typography } from '../theme/DesignSystem';
 import { MethodChoice, PrayerName } from '../types';
 
@@ -33,14 +35,34 @@ export default function PrayerCalculationScreen({ navigation }: { navigation: an
     });
   }, [service]);
 
+  // One reschedule at a time: quick taps must not cancel and schedule over
+  // each other, and one still waiting already covers any later change.
+  const running = useRef<Promise<void>>(Promise.resolve());
+  const queued = useRef(false);
+  const reschedule = useCallback(() => {
+    if (queued.current) return;
+    queued.current = true;
+    running.current = running.current.then(async () => {
+      queued.current = false;
+      try {
+        // Reschedules alerts and refreshes widgets and the Live Activity. It
+        // does nothing with every reminder off, so the widgets are done here.
+        if (!(await topUpScheduledNotifications())) {
+          await WidgetService.getInstance().refreshTimings();
+        }
+      } catch (error) {
+        logServiceError('PrayerCalculationScreen', 'reschedule', error instanceof Error ? error : new Error(String(error)));
+      }
+    });
+  }, []);
+
   const apply = useCallback(
     async (change: () => Promise<void>) => {
       await change();
       setPrefs({ ...service.getPreferences() });
-      // The prayer widget prints these times: reload its days now.
-      void WidgetService.getInstance().refreshTimings();
+      reschedule();
     },
-    [service],
+    [service, reschedule],
   );
 
   const automatic = `Automatic (${methodLabel(methodForCountry(country), country)})`;

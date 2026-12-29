@@ -12,6 +12,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, BorderRadius, Typography } from '../theme/DesignSystem';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PRAYER_NOTICE_KEY } from '../constants/prayerNotice';
 import { getUserLocation, UserLocation } from '../services/locationStorage';
 import PrayerTimesService, { PrayerTimesData, formatPrayerTime, formatCountdown, TimeFormat } from '../services/prayerTimesService';
 import { LocationPickerModal } from '../components/LocationPickerModal';
@@ -57,6 +59,16 @@ export default function PrayerTimesScreen({
   const [isLoading, setIsLoading] = useState(true);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [showLiveInvite, setShowLiveInvite] = useState(false);
+  const [showAccuracyNotice, setShowAccuracyNotice] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(PRAYER_NOTICE_KEY)
+      .then((flag) => setShowAccuracyNotice(flag === 'pending'))
+      .catch(() => {});
+  }, []);
+  const dismissAccuracyNotice = () => {
+    setShowAccuracyNotice(false);
+    AsyncStorage.removeItem(PRAYER_NOTICE_KEY).catch(() => {});
+  };
   // Ticks every minute so the live countdown / next-prayer highlight stay fresh.
   const [now, setNow] = useState(Date.now());
   // Bumped on every fetchTimings call so a slower, older request (e.g. a
@@ -276,6 +288,22 @@ export default function PrayerTimesScreen({
             </View>
           ) : prayerData ? (
             <>
+              {showAccuracyNotice && (
+                <View style={styles.notice}>
+                  <Text style={styles.noticeText}>
+                    We improved prayer time accuracy. Compare with your local mosque and adjust if needed.
+                  </Text>
+                  <TouchableOpacity
+                    onPress={dismissAccuracyNotice}
+                    hitSlop={{ top: 14, right: 14, bottom: 14, left: 14 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Dismiss"
+                  >
+                    <Ionicons name="close" size={16} color={Colors.text.muted} />
+                  </TouchableOpacity>
+                </View>
+              )}
+
               {/* One-time Live Activity invitation: Pro, supported device,
                   switch off, never answered. Either answer retires it. */}
               {showLiveInvite && (
@@ -691,6 +719,17 @@ const styles = StyleSheet.create({
     color: Colors.accent.primary,
   },
 
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: Typography.sizes.small,
+    color: Colors.text.muted,
+  },
   infoBox: {
     marginTop: Spacing.xl,
     padding: Spacing.lg,

@@ -1,4 +1,5 @@
 import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AccessibilityInfo, Alert } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 
@@ -16,6 +17,8 @@ jest.mock('../../services/liveActivity/liveActivitySwitch', () => ({
   markLiveActivityInviteSeen: jest.fn(),
   turnOnLiveActivity: jest.fn(),
 }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 const mockLocation = jest.fn();
 jest.mock('../../services/locationStorage', () => ({ getUserLocation: () => mockLocation() }));
 const mockTimings = jest.fn();
@@ -144,4 +147,21 @@ it('reloads the times when the screen is returned to', async () => {
   mockTimings.mockResolvedValue({ ...(await mockTimings()), meta: { method: { name: 'Karachi' }, timezone: 'Asia/Dubai' } });
   await act(async () => focus());
   s.getByText('Karachi · Asia/Dubai');
+});
+
+const NOTICE =
+  'We improved prayer time accuracy. Compare with your local mosque and adjust if needed.';
+
+it('says once that the times were improved, until dismissed', async () => {
+  await AsyncStorage.setItem('@prayer_accuracy_notice', 'pending');
+  const s = await open();
+  s.getByText(NOTICE);
+  await act(async () => { fireEvent.press(s.getByRole('button', { name: 'Dismiss' })); });
+  expect(s.queryByText(NOTICE)).toBeNull();
+  expect((await open()).queryByText(NOTICE)).toBeNull();
+});
+
+it('says nothing on a fresh install', async () => {
+  await AsyncStorage.clear();
+  expect((await open()).queryByText(NOTICE)).toBeNull();
 });
