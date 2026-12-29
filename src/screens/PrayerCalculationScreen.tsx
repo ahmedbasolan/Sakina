@@ -31,7 +31,7 @@ export default function PrayerCalculationScreen({ navigation }: { navigation: an
   useEffect(() => {
     service.initialize().then(() => setPrefs({ ...service.getPreferences() }));
     getUserLocation().then((saved) => {
-      if (saved?.country) setCountry(saved.country);
+      if (saved && (saved.country || saved.latitude !== undefined)) setCountry(saved.country);
     });
   }, [service]);
 

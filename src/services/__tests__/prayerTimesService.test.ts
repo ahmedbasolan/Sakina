@@ -169,3 +169,49 @@ describe('the Hijri date', () => {
     expect((await pending).timings.Fajr).toMatch(/^\d\d:\d\d$/);
   });
 });
+
+describe('a city week beside a phone on another date', () => {
+  // Alerts and widgets count the days from the phone's own date.
+  it("starts from the phone's date, not the city's", () => {
+    phoneZone('Asia/Dubai');
+    at('2027-02-07T20:30:00Z'); // 8 February in Dubai, still the 7th in Makkah
+    const [first] = service.getWeeklyCityTimings('Mecca', 'Saudi Arabia');
+    // 8 February is 1 Ramadan: Isha is two hours after Maghrib.
+    expect(minutes(first.Isha) - minutes(first.Maghrib)).toBe(120);
+  });
+});
+
+describe('an Isha after midnight', () => {
+  const late = { Fajr: '03:00', Sunrise: '05:20', Dhuhr: '13:30', Asr: '17:45', Maghrib: '21:35', Isha: '00:10' };
+  const clock = (h: number, m: number) => jest.useFakeTimers({ now: new Date(2027, 5, 15, h, m) });
+
+  it.each([
+    [23, 0, 'Isha', 70],
+    [0, 5, 'Isha', 5],
+    [0, 20, 'Fajr', 160],
+    [12, 0, 'Dhuhr', 90],
+  ])('at %i:%i the next prayer is %s', (h, m, name, inMinutes) => {
+    clock(h, m);
+    expect(service.getNextPrayerInfo(late)).toMatchObject({ name, minutesRemaining: inMinutes });
+  });
+
+  it.each([
+    [23, 0, 'maghrib_post'],
+    [0, 5, 'maghrib_post'],
+    [0, 30, 'isha'],
+  ])('at %i:%i the window is %s', (h, m, context) => {
+    clock(h, m);
+    expect(service.determineContextFromTimings(late)).toBe(context);
+  });
+});
+
+describe('GPS with no country', () => {
+  it('uses the same method in the prayer context as on the screens', async () => {
+    getUserLocation.mockResolvedValue({ city: '', country: '', latitude: 48.85, longitude: 2.35 });
+    phoneZone('Europe/Paris');
+    const shown = await service.getTimingsByCoordinates(48.85, 2.35, '');
+    const decide = jest.spyOn(service, 'determineContextFromTimings');
+    await service.getCurrentPrayerContext();
+    expect(decide).toHaveBeenCalledWith(shown.timings);
+  });
+});

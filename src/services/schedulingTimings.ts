@@ -66,13 +66,12 @@ export async function loadWidgetTimings(): Promise<WidgetTimings> {
   });
 
   if (!saved) return nothingReal();
-  // The same fallbacks Home uses for what it shows (`useHomeData`): a GPS save
-  // whose reverse geocode failed stores country ''.
+  // The same fallbacks Home uses for what it shows (`useHomeData`).
   const city = saved.city || 'Dubai';
   const country = saved.country || 'UAE';
   let weekly: PrayerTimings[];
   if (saved.latitude !== undefined && saved.longitude !== undefined) {
-    weekly = prayerService.getWeeklyLocalTimings(saved.latitude, saved.longitude, country);
+    weekly = prayerService.getWeeklyLocalTimings(saved.latitude, saved.longitude, saved.country);
   } else if (findCity(city, country)) {
     weekly = prayerService.getWeeklyCityTimings(city, country);
   } else {

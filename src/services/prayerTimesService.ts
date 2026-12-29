@@ -183,6 +183,10 @@ class PrayerTimesService {
     return this.week(place.lat, place.lon, place.country, place.timeZone);
   }
 
+  /**
+   * Seven days counted from the phone's date, because that is how alerts, the
+   * widgets and the Live Activity place them. Each is formatted at `timeZone`.
+   */
   private week(
     lat: number,
     lon: number,
@@ -192,7 +196,7 @@ class PrayerTimesService {
   ): PrayerTimings[] {
     const now = new Date();
     return Array.from({ length: 7 }, (_, offset) =>
-      computeTimings(dayIn(timeZone, now, offset), lat, lon, country, timeZone, madhab).timings,
+      computeTimings(dayIn(phoneTimeZone(), now, offset), lat, lon, country, timeZone, madhab).timings,
     );
   }
 
@@ -293,7 +297,7 @@ class PrayerTimesService {
       if (saved?.latitude !== undefined && saved?.longitude !== undefined) {
         const zone = phoneTimeZone();
         const { timings } = computeTimings(
-          dayIn(zone, now), saved.latitude, saved.longitude, saved.country || 'UAE', zone,
+          dayIn(zone, now), saved.latitude, saved.longitude, saved.country, zone,
         );
         return this.determineContextFromTimings(timings);
       }
@@ -330,6 +334,8 @@ class PrayerTimesService {
     const asr = parseTime(timings.Asr);
     const maghrib = parseTime(timings.Maghrib);
     const isha = parseTime(timings.Isha);
+    // A summer Isha can fall after midnight; until then it is still after Maghrib.
+    if (isha < maghrib && (currentTime >= maghrib || currentTime < isha)) return 'maghrib_post';
 
     // 1. Pre-Fajr (Tahajjud window: 2 hours before Fajr).
     // Use modulo to handle midnight wrap (e.g. Fajr at 01:00 → window starts 23:00 prev day).
@@ -395,8 +401,15 @@ class PrayerTimesService {
     // Sunrise is informational — not a salah — so skip it for the "next prayer" display.
     const prayerOrder: (keyof PrayerTimings)[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
+    // A summer Isha can fall after midnight: it then ends the day, not starts it.
+    const ishaTime = parseTime(timings.Isha);
+    const ishaIsTomorrow = ishaTime < parseTime(timings.Maghrib);
+    if (ishaIsTomorrow && currentTime < ishaTime) {
+      return { name: 'Isha', time: timings.Isha, minutesRemaining: ishaTime - currentTime };
+    }
+
     for (const key of prayerOrder) {
-      const prayerTime = parseTime(timings[key]);
+      const prayerTime = parseTime(timings[key]) + (key === 'Isha' && ishaIsTomorrow ? 1440 : 0);
       if (prayerTime > currentTime) {
         return {
           name: key,

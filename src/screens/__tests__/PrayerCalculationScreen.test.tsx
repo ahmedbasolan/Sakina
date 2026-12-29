@@ -117,3 +117,9 @@ it('still refreshes the widgets when there is nothing to reschedule', async () =
   await press(s.getByLabelText('Fajr later'));
   expect(mockRefresh).toHaveBeenCalledTimes(1);
 });
+
+it('names the general method for a GPS save with no country', async () => {
+  mockLocation.mockResolvedValue({ city: '', country: '', latitude: 48.85, longitude: 2.35 });
+  const s = await open();
+  expect(s.getByText('Automatic (Muslim World League)')).toBeTruthy();
+});

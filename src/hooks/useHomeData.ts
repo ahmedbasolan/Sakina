@@ -127,7 +127,9 @@ export function useHomeData({ setStreakCount }: UseHomeDataOptions) {
       const savedLocation = await getUserLocation();
       if (load !== latestPrayerLoad.current) return;
       const city = savedLocation?.city || 'Dubai';
-      const country = savedLocation?.country || 'UAE';
+      // A GPS save with no country keeps it blank, as every screen does.
+      const country =
+        savedLocation?.latitude !== undefined ? savedLocation.country : savedLocation?.country || 'UAE';
       setCurrentCity(city);
       setLocated(!!savedLocation);
 
