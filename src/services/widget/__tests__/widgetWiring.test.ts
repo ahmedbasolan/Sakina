@@ -28,7 +28,7 @@ describe('the app keeps the widget current', () => {
     ['src/hooks/useHomeData.ts', 'WidgetService.getInstance().refresh()'],
     ['src/services/notificationTopUpTask.ts', 'WidgetService.getInstance().refreshTimings()'],
     // The prayer widget prints the time: these settings change it at once.
-    ['src/screens/SettingsScreen.tsx', 'WidgetService.getInstance().refreshTimings()'],
+    ['src/screens/PrayerCalculationScreen.tsx', 'WidgetService.getInstance().refreshTimings()'],
     ['src/components/LocationCompass.tsx', 'WidgetService.getInstance().refreshTimings()'],
     ['src/context/AppContext.tsx', 'WidgetService.getInstance().refresh()'],
     ['src/services/authService.ts', 'WidgetService.getInstance().forget()'],
