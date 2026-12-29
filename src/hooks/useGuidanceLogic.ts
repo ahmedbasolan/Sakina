@@ -45,6 +45,8 @@ export const useGuidanceLogic = (
     showTransliteration: true,
     autoPlayAudio: false,
     asrMadhab: 'standard',
+    calculationMethod: 'auto',
+    prayerAdjustments: {},
   });
   // Initialized synchronously from the service so premium reads Infinity on
   // first render (no flash of budget dots before the async sync).

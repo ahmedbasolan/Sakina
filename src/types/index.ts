@@ -313,6 +313,10 @@ export interface UserPreferences {
   autoPlayAudio: boolean;
   /** Asr calculation school (see AsrMadhab). Default 'standard'. */
   asrMadhab: AsrMadhab;
+  /** Prayer calculation method. Default 'auto'. */
+  calculationMethod: MethodChoice;
+  /** The user's minute corrections per prayer. */
+  prayerAdjustments: Adjustments;
 }
 
 export type BackgroundThemeCategory =

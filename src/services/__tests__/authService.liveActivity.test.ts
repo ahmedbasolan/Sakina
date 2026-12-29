@@ -30,6 +30,11 @@ jest.mock('../../database/operations', () => ({
   clearAllLocalUserData: (...a: unknown[]) => mockClearAll(...a),
 }));
 
+const mockResetPrayer = jest.fn(() => Promise.resolve());
+jest.mock('../preferencesService', () => ({
+  PreferencesService: { getInstance: () => ({ resetPrayerCalculation: mockResetPrayer }) },
+}));
+
 const mockStore: Record<string, string> = {};
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn((key: string) => Promise.resolve(mockStore[key] ?? null)),
@@ -119,6 +124,12 @@ function expectOptInReset() {
 }
 
 describe('deleteAccount', () => {
+  it('forgets the prayer method and minute corrections', async () => {
+    await auth.deleteAccount();
+
+    expect(mockResetPrayer).toHaveBeenCalledTimes(1);
+  });
+
   it('removes the live activity before wiping local data, and before the session is dropped', async () => {
     await auth.deleteAccount();
 

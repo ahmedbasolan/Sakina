@@ -6,6 +6,7 @@ import * as QueryParams from 'expo-auth-session/build/QueryParams';
 import { supabase } from '../config/supabaseClient';
 import { Session } from '@supabase/supabase-js';
 import { clearAllLocalUserData } from '../database/operations';
+import { PreferencesService } from './preferencesService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LiveActivityService, LIVE_ACTIVITY_INVITE_KEY } from './liveActivity/liveActivityService';
 import { WidgetService } from './widget/widgetService';
@@ -341,6 +342,9 @@ export class AuthService {
     let localWipeFailed = false;
     try {
       await clearAllLocalUserData();
+      // The method and minute corrections are personal; the rest of
+      // user_preferences is device config and stays.
+      await PreferencesService.getInstance().resetPrayerCalculation();
     } catch (wipeError) {
       // Past the point of no return: the account is gone server-side. Do NOT
       // rethrow as a deletion failure — the caller would tell the user to retry
