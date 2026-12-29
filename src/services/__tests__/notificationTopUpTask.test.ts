@@ -31,15 +31,13 @@ jest.mock('../notificationService', () => {
 
 jest.mock('../prayerTimesService', () => {
   const instance = {
-    getTimingsByCity: jest.fn(),
+    getWeeklyCityTimings: jest.fn(),
     getWeeklyLocalTimings: jest.fn(),
-    getCalendarByCity: jest.fn(),
   };
   return { __esModule: true, default: { getInstance: () => instance }, __instance: instance };
 });
 
-// The real one opens SQLite and retries on timers; the calendar test fakes
-// timers, so it only passed after another test had loaded preferences.
+// The real one opens SQLite and retries on timers.
 jest.mock('../preferencesService', () => ({
   PreferencesService: { getInstance: () => ({ initialize: jest.fn().mockResolvedValue({}) }) },
 }));
@@ -102,6 +100,8 @@ const TIMINGS = {
 // The GPS path computes per-day timings for the whole week on-device.
 const WEEKLY_TIMINGS = Array.from({ length: 7 }, (_, i) => ({ ...TIMINGS, Fajr: `04:0${i}` }));
 
+const CITY_WEEK = Array.from({ length: 7 }, (_, i) => ({ ...TIMINGS, Fajr: `05:2${i}` }));
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockGetPermissions.mockResolvedValue({ status: 'granted' });
@@ -111,7 +111,7 @@ beforeEach(() => {
   mockNotificationInstance.scheduleSpiritualReminders.mockResolvedValue(undefined);
   mockNotificationInstance.schedulePrayerNotifications.mockResolvedValue(undefined);
   mockNotificationInstance.scheduleMoodCheckinNotifications.mockResolvedValue(undefined);
-  mockPrayerInstance.getTimingsByCity.mockResolvedValue({ timings: TIMINGS });
+  mockPrayerInstance.getWeeklyCityTimings.mockReturnValue(CITY_WEEK);
   mockPrayerInstance.getWeeklyLocalTimings.mockReturnValue(WEEKLY_TIMINGS);
   mockRegisterTaskAsync.mockResolvedValue(undefined);
   mockLiveActivityInstance.sync.mockResolvedValue(undefined);
@@ -130,48 +130,34 @@ describe('topUpScheduledNotifications', () => {
     expect(mockPrayerInstance.getWeeklyLocalTimings).toHaveBeenCalledWith(25.2, 55.3, 'AE');
     // No network fetch at all on the GPS path — background connectivity is
     // the least reliable place to depend on it.
-    expect(mockPrayerInstance.getTimingsByCity).not.toHaveBeenCalled();
+    expect(mockPrayerInstance.getWeeklyCityTimings).not.toHaveBeenCalled();
     expect(mockNotificationInstance.scheduleSpiritualReminders).toHaveBeenCalledWith(WEEKLY_TIMINGS);
     expect(mockNotificationInstance.schedulePrayerNotifications).toHaveBeenCalledWith(WEEKLY_TIMINGS);
     expect(mockNotificationInstance.scheduleMoodCheckinNotifications).toHaveBeenCalledWith(WEEKLY_TIMINGS);
   });
 
-  it('falls back to city lookup (Dubai default) when no location is saved', async () => {
+  it('uses Dubai\'s week when no location is saved', async () => {
     mockGetUserLocation.mockResolvedValue(null);
 
     const ran = await topUpScheduledNotifications();
 
     expect(ran).toBe(true);
-    expect(mockPrayerInstance.getTimingsByCity).toHaveBeenCalledWith('Dubai', 'UAE');
+    expect(mockPrayerInstance.getWeeklyCityTimings).toHaveBeenCalledWith('Dubai', 'UAE');
     expect(mockPrayerInstance.getWeeklyLocalTimings).not.toHaveBeenCalled();
-    // No location: Dubai's one day, repeated across the week, as before.
-    expect(mockNotificationInstance.scheduleSpiritualReminders).toHaveBeenCalledWith(Array(7).fill(TIMINGS));
-    expect(mockNotificationInstance.scheduleMoodCheckinNotifications).toHaveBeenCalledWith(Array(7).fill(TIMINGS));
+    expect(mockNotificationInstance.scheduleSpiritualReminders).toHaveBeenCalledWith(CITY_WEEK);
+    expect(mockNotificationInstance.scheduleMoodCheckinNotifications).toHaveBeenCalledWith(CITY_WEEK);
   });
 
   // 2026-11-30 (Ahmed: "both, card and notifications"): a typed city gets each
-  // day's own times from the calendar, not day one copied across the week.
-  it('top-up schedules the real calendar days', async () => {
-    jest.useFakeTimers({ now: new Date(2026, 10, 20, 3, 0), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
-    try {
-      mockGetUserLocation.mockResolvedValue({ city: 'London', country: 'UK' });
-      mockPrayerInstance.getCalendarByCity.mockResolvedValue(
-        Array.from({ length: 30 }, (_, i) => ({
-          date: `2026-11-${String(i + 1).padStart(2, '0')}`,
-          timings: { ...TIMINGS, Fajr: `05:${String(i + 1).padStart(2, '0')}` },
-        })),
-      );
+  // day's own times, not day one copied across the week.
+  it('schedules a picked city\'s own seven days', async () => {
+    mockGetUserLocation.mockResolvedValue({ city: 'London', country: 'United Kingdom' });
 
-      await topUpScheduledNotifications();
+    await topUpScheduledNotifications();
 
-      const [prayerWeek] = mockNotificationInstance.schedulePrayerNotifications.mock.calls[0];
-      expect(prayerWeek.map((d: { Fajr: string }) => d.Fajr)).toEqual(['05:20', '05:21', '05:22', '05:23', '05:24', '05:25', '05:26']);
-      const [cardWeek] = mockLiveActivityInstance.sync.mock.calls[0];
-      expect(cardWeek).toEqual(prayerWeek);
-      expect(mockPrayerInstance.getTimingsByCity).not.toHaveBeenCalled();
-    } finally {
-      jest.useRealTimers();
-    }
+    expect(mockPrayerInstance.getWeeklyCityTimings).toHaveBeenCalledWith('London', 'United Kingdom');
+    expect(mockNotificationInstance.schedulePrayerNotifications).toHaveBeenCalledWith(CITY_WEEK);
+    expect(mockLiveActivityInstance.sync).toHaveBeenCalledWith(CITY_WEEK, '24h');
   });
 
   it('does nothing without notification permission (never prompts headless)', async () => {
@@ -192,14 +178,16 @@ describe('topUpScheduledNotifications', () => {
     const ran = await topUpScheduledNotifications();
 
     expect(ran).toBe(false);
-    expect(mockPrayerInstance.getTimingsByCity).not.toHaveBeenCalled();
+    expect(mockPrayerInstance.getWeeklyCityTimings).not.toHaveBeenCalled();
   });
 
-  it('propagates fetch errors so the task can report Failed to the OS', async () => {
+  it('propagates errors so the task can report Failed to the OS', async () => {
     mockGetUserLocation.mockResolvedValue(null);
-    mockPrayerInstance.getTimingsByCity.mockRejectedValue(new Error('offline, no cache'));
+    mockPrayerInstance.getWeeklyCityTimings.mockImplementation(() => {
+      throw new Error('boom');
+    });
 
-    await expect(topUpScheduledNotifications()).rejects.toThrow('offline, no cache');
+    await expect(topUpScheduledNotifications()).rejects.toThrow('boom');
   });
 });
 
@@ -214,16 +202,6 @@ describe('live activity top-up', () => {
 
     expect(mockLiveActivityInstance.sync).toHaveBeenCalledTimes(1);
     expect(mockLiveActivityInstance.sync).toHaveBeenCalledWith(WEEKLY_TIMINGS, '12h');
-  });
-
-  it('top-up on the city path syncs seven copies of the one day', async () => {
-    mockGetUserLocation.mockResolvedValue(null);
-
-    await topUpScheduledNotifications();
-
-    const [weekly] = mockLiveActivityInstance.sync.mock.calls[0];
-    expect(weekly).toHaveLength(7);
-    weekly.forEach((day: unknown) => expect(day).toBe(TIMINGS));
   });
 
   it('defaults to the 24h clock when no format was ever saved or the value is unknown', async () => {
@@ -286,7 +264,9 @@ describe('background task wiring', () => {
     mockGetUserLocation.mockResolvedValue(null);
     await expect(taskFn()).resolves.toBe(1); // Success
 
-    mockPrayerInstance.getTimingsByCity.mockRejectedValue(new Error('boom'));
+    mockPrayerInstance.getWeeklyCityTimings.mockImplementation(() => {
+      throw new Error('boom');
+    });
     await expect(taskFn()).resolves.toBe(2); // Failed — OS will retry
   });
 

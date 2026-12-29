@@ -49,12 +49,13 @@ export class PreferencesService {
 
   async initialize(): Promise<UserPreferences> {
     if (this.isLoaded) return this.preferences;
-    await this.loadPreferences();
-    this.isLoaded = true;
+    // A failed read (database not ready) is tried again next time, so the
+    // defaults do not stick for the whole session.
+    this.isLoaded = await this.loadPreferences();
     return this.preferences;
   }
 
-  async loadPreferences(): Promise<void> {
+  async loadPreferences(): Promise<boolean> {
     try {
       const prefs = await dbQuery(async (db) => {
         return (await db.getFirstAsync(
@@ -74,8 +75,10 @@ export class PreferencesService {
       } else {
         await this.savePreferences(this.preferences);
       }
+      return true;
     } catch (error) {
       console.error('Error loading preferences:', error);
+      return false;
     }
   }
 

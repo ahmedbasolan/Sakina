@@ -67,3 +67,14 @@ describe('prayer calculation preferences', () => {
     });
   });
 });
+
+it('tries again after a failed read instead of keeping the defaults', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  let fresh!: typeof PreferencesService;
+  jest.isolateModules(() => { fresh = require('../preferencesService').PreferencesService; });
+  const conn = require('../../database/connection');
+  (conn.dbQuery as jest.Mock).mockRejectedValueOnce(new Error('not ready'));
+  mockRow = { ...stored, calculationMethod: 'oman' };
+  await fresh.getInstance().initialize();
+  expect((await fresh.getInstance().initialize()).calculationMethod).toBe('oman');
+});
