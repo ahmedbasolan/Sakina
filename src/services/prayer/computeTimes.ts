@@ -9,6 +9,7 @@ import {
 } from 'adhan';
 
 import { Adjustments, AsrMadhab, MethodId, PrayerName } from '../../types';
+import { isRamadan } from './ramadan';
 
 export interface PrayerDayInput {
   /** Calendar date at the location; `m` is 1-12. */
@@ -62,6 +63,9 @@ export function computePrayerDay(input: PrayerDayInput): Record<PrayerName, Date
   // adhan reads the calendar fields of the Date; noon keeps them stable.
   const t = new PrayerTimes(coordinates, new Date(day.y, day.m - 1, day.d, 12), params);
 
+  // Saudi Arabia moves Isha from 90 to 120 minutes after Maghrib in Ramadan.
+  const ishaExtra = method === 'umm_al_qura' && isRamadan(day) ? 30 : 0;
+
   const at = (name: PrayerName, time: Date) =>
     new Date(time.getTime() + (adjustments?.[name] ?? 0) * 60_000);
 
@@ -71,6 +75,6 @@ export function computePrayerDay(input: PrayerDayInput): Record<PrayerName, Date
     Dhuhr: at('Dhuhr', t.dhuhr),
     Asr: at('Asr', t.asr),
     Maghrib: at('Maghrib', t.maghrib),
-    Isha: at('Isha', t.isha),
+    Isha: at('Isha', new Date(t.isha.getTime() + ishaExtra * 60_000)),
   };
 }
