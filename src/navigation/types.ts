@@ -46,6 +46,7 @@ export type RootStackParamList = {
   QuranLibrary: { surahNumber?: number } | undefined;
   SurahReader: { surahNumber: number; surahName: string; surahArabic: string; verseCount: number };
   Settings: undefined;
+  PrayerCalculation: undefined;
   Support: undefined;
   /** `sakina://widget/<target>`: resolves the Home Screen widget's tap, then replaces itself. */
   WidgetLink: { target: string };

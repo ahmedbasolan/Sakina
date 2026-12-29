@@ -67,9 +67,10 @@ export default function PrayerTimesScreen({
   const requestIdRef = useRef(0);
 
   const fetchTimings = useCallback(
-    async (loc: UserLocation) => {
+    async (loc: UserLocation, quiet = false) => {
       const requestId = ++requestIdRef.current;
-      setIsLoading(true);
+      // A refresh of what is already shown must not flash the loader.
+      if (!quiet) setIsLoading(true);
       try {
         let data: PrayerTimesData;
         // `!== undefined`, not truthiness — a coordinate of exactly 0 is
@@ -110,6 +111,18 @@ export default function PrayerTimesScreen({
     };
     init();
   }, [fetchTimings]);
+
+  // The calculation settings may have changed while this screen was covered.
+  useEffect(
+    () =>
+      navigation.addListener?.('focus', async () => {
+        const savedLocation = await getUserLocation();
+        if (!savedLocation) return;
+        setLocation(savedLocation);
+        fetchTimings(savedLocation, true);
+      }),
+    [navigation, fetchTimings],
+  );
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60_000);
@@ -380,12 +393,18 @@ export default function PrayerTimesScreen({
               </View>
 
               {/* Method / timezone */}
-              <View style={styles.infoBox}>
+              <TouchableOpacity
+                style={styles.infoBox}
+                onPress={() => navigation.navigate('PrayerCalculation')}
+                accessibilityRole="button"
+                accessibilityLabel="Change prayer calculation"
+              >
                 <Ionicons name="information-circle-outline" size={18} color={Colors.accent.primary} />
                 <Text style={styles.infoText}>
                   {prayerData.meta.method.name} · {prayerData.meta.timezone}
                 </Text>
-              </View>
+                <Ionicons name="chevron-forward" size={16} color={Colors.accent.primary} />
+              </TouchableOpacity>
 
               {/* Privacy note */}
               <View style={styles.privacyRow}>

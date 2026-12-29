@@ -129,3 +129,19 @@ it('explains a reminder that could not open its reading, once', async () => {
   await act(async () => { jest.advanceTimersByTime(120_000); });
   expect(announce.mock.calls.filter(([said]) => said === words)).toHaveLength(1);
 });
+
+it('opens the calculation settings from the method line', async () => {
+  const s = await open();
+  fireEvent.press(s.getByRole('button', { name: 'Change prayer calculation' }));
+  expect(navigation.navigate).toHaveBeenCalledWith('PrayerCalculation');
+});
+
+it('reloads the times when the screen is returned to', async () => {
+  let focus: () => void = () => {};
+  const nav = { ...navigation, addListener: (_e: string, cb: () => void) => { focus = cb; return () => {}; } };
+  const s = render(<PrayerTimesScreen navigation={nav} route={{ params: undefined } as any} />);
+  await settle();
+  mockTimings.mockResolvedValue({ ...(await mockTimings()), meta: { method: { name: 'Karachi' }, timezone: 'Asia/Dubai' } });
+  await act(async () => focus());
+  s.getByText('Karachi · Asia/Dubai');
+});

@@ -20,6 +20,7 @@ import HomeScreen from '../screens/HomeScreen';
 import PathsScreen from '../screens/PathsScreen';
 import ReflectionHistoryScreen from '../screens/ReflectionHistoryScreen';
 import SettingsScreen from '../screens/SettingsScreen';
+import PrayerCalculationScreen from '../screens/PrayerCalculationScreen';
 import GuidanceScreen from '../screens/GuidanceScreen';
 import { PathDetailScreen } from '../screens/PathDetailScreen';
 import { PathStepScreen } from '../screens/PathStepScreen';
@@ -259,6 +260,7 @@ export default function MainNavigator() {
           <RootStack.Screen name="DailyReminders" component={DailyRemindersScreen} />
           <RootStack.Screen name="LockscreenVerses" component={LockscreenVersesScreen} />
           <RootStack.Screen name="Settings" component={SettingsScreen} />
+          <RootStack.Screen name="PrayerCalculation" component={PrayerCalculationScreen} />
           <RootStack.Screen name="SurahReader" component={SurahReaderScreen} />
           <RootStack.Screen name="Dua" component={DuaScreen} />
           <RootStack.Screen name="MyDuas" component={MyDuasScreen} />

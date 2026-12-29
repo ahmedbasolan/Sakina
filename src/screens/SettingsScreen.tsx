@@ -21,6 +21,7 @@ import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { logServiceError } from '../services/errorLoggingService';
 import { AuthService, ACCOUNT_DELETED_BUT_LOCAL_WIPE_FAILED } from '../services/authService';
 import Icon from '../components/Icon';
+import { SettingRow, SectionHeader, settingsStyles } from '../components/SettingsRows';
 import { SubscriptionService } from '../services/subscriptionService';
 import { LiveActivityService } from '../services/liveActivity/liveActivityService';
 import { turnOnLiveActivity, markLiveActivityInviteSeen } from '../services/liveActivity/liveActivitySwitch';
@@ -58,75 +59,6 @@ type SettingsNavProp = CompositeNavigationProp<
   StackNavigationProp<RootStackParamList, 'Settings'>,
   BottomTabNavigationProp<MainTabParamList>
 >;
-
-// ─── Reusable row ────────────────────────────────────────────────────────────
-
-interface SettingRowProps {
-  label: string;
-  value?: string;
-  icon?: string;
-  onPress?: () => void;
-  showToggle?: boolean;
-  toggleValue?: boolean;
-  onToggle?: (value: boolean) => void;
-  isDestructive?: boolean;
-  disabled?: boolean;
-}
-
-const SettingRow = ({
-  label,
-  value,
-  icon,
-  onPress,
-  showToggle,
-  toggleValue,
-  onToggle,
-  isDestructive,
-  disabled,
-}: SettingRowProps) => (
-  <TouchableOpacity
-    style={[styles.row, disabled && styles.rowDisabled]}
-    onPress={onPress}
-    activeOpacity={onPress && !disabled ? 0.7 : 1}
-    disabled={disabled}
-    accessibilityRole={showToggle ? undefined : 'button'}
-    accessibilityLabel={label}
-    accessibilityState={{ disabled: !!disabled }}
-  >
-    <View style={styles.rowLeft}>
-      {icon && (
-        <Ionicons
-          name={icon as any}
-          size={17}
-          color={isDestructive ? 'rgba(255, 80, 80, 0.6)' : 'rgba(240, 220, 190, 0.50)'}
-          style={styles.rowIconGap}
-        />
-      )}
-      <Text style={[styles.rowLabel, isDestructive && styles.destructiveText, disabled && styles.disabledText]}>
-        {label}
-      </Text>
-    </View>
-    <View style={styles.rowRight}>
-      {value ? <Text style={styles.rowValue}>{value}</Text> : null}
-      {showToggle ? (
-        <Switch
-          value={toggleValue}
-          onValueChange={onToggle}
-          trackColor={{ false: 'rgba(255,255,255,0.12)', true: Colors.accent.primary }}
-          thumbColor="#f4f3f4"
-        />
-      ) : onPress && !disabled ? (
-        <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.18)" />
-      ) : null}
-    </View>
-  </TouchableOpacity>
-);
-
-// ─── Section header ───────────────────────────────────────────────────────────
-
-const SectionHeader = ({ title }: { title: string }) => (
-  <Text style={styles.sectionTitle}>{title}</Text>
-);
 
 // ─── Profile card ─────────────────────────────────────────────────────────────
 
@@ -192,7 +124,6 @@ export default function SettingsScreen() {
   const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
   const [showTransliteration, setShowTransliteration] = useState(true);
   const [autoPlayAudio, setAutoPlayAudio]   = useState(false);
-  const [hanafiAsr, setHanafiAsr]           = useState(false);
   const [liveActivityOn, setLiveActivityOn] = useState(false);
   // iOS >= 17.2 with the native module, AND the user's Live Activities setting
   // on (isSupported() reflects it). That setting can change while the app is
@@ -210,7 +141,6 @@ export default function SettingsScreen() {
       const prefs = PreferencesService.getInstance().getPreferences();
       setShowTransliteration(prefs.showTransliteration);
       setAutoPlayAudio(prefs.autoPlayAudio);
-      setHanafiAsr(prefs.asrMadhab === 'hanafi');
       setLiveActivityAvailable(LiveActivityService.getInstance().isAvailable());
       LiveActivityService.getInstance().getEnabled().then(setLiveActivityOn);
     }, []),
@@ -272,13 +202,6 @@ export default function SettingsScreen() {
     }
     // Show what was actually saved, not what was tapped.
     setLiveActivityOn(await service.getEnabled());
-  };
-
-  const handleToggleHanafiAsr = async (val: boolean) => {
-    setHanafiAsr(val);
-    await PreferencesService.getInstance().setAsrMadhab(val ? 'hanafi' : 'standard');
-    // The prayer widget prints Asr's time and draws its shadow: reload the days now.
-    void WidgetService.getInstance().refreshTimings();
   };
 
   const handleClearHistory = () => {
@@ -429,7 +352,7 @@ export default function SettingsScreen() {
 
         {/* Sakina Pro */}
         <SectionHeader title="SAKINA PRO" />
-        <View style={styles.section}>
+        <View style={settingsStyles.section}>
           <SettingRow
             label={isPremium ? 'Sakina Pro · Active' : 'Upgrade to Sakina Pro'}
             icon={isPremium ? 'checkmark-circle-outline' : 'heart-outline'}
@@ -446,7 +369,7 @@ export default function SettingsScreen() {
 
         {/* Preferences */}
         <SectionHeader title="PREFERENCES" />
-        <View style={styles.section}>
+        <View style={settingsStyles.section}>
           <SettingRow
             label="Daily Reminders"
             icon="notifications-outline"
@@ -497,17 +420,15 @@ export default function SettingsScreen() {
             onToggle={handleToggleAudio}
           />
           <SettingRow
-            label="Hanafi Asr Timing"
+            label="Prayer calculation"
             icon="time-outline"
-            showToggle
-            toggleValue={hanafiAsr}
-            onToggle={handleToggleHanafiAsr}
+            onPress={() => navigation.navigate('PrayerCalculation')}
           />
         </View>
 
         {/* Data & Privacy */}
         <SectionHeader title="DATA & PRIVACY" />
-        <View style={styles.section}>
+        <View style={settingsStyles.section}>
           <SettingRow
             label="Share Crash Reports"
             icon="analytics-outline"
@@ -538,7 +459,7 @@ export default function SettingsScreen() {
 
         {/* Support */}
         <SectionHeader title="SUPPORT" />
-        <View style={styles.section}>
+        <View style={settingsStyles.section}>
           {STORE_REVIEW_URL ? (
             <SettingRow
               label="Rate Sakina"
@@ -560,7 +481,7 @@ export default function SettingsScreen() {
 
         {/* About */}
         <SectionHeader title="ABOUT" />
-        <View style={styles.section}>
+        <View style={settingsStyles.section}>
           <SettingRow
             label="Sources & Attribution"
             icon="library-outline"
@@ -575,7 +496,7 @@ export default function SettingsScreen() {
 
         {/* Account */}
         <SectionHeader title="ACCOUNT" />
-        <View style={styles.section}>
+        <View style={settingsStyles.section}>
           {user ? (
             <>
               <SettingRow
@@ -694,68 +615,6 @@ const styles = StyleSheet.create({
   profileEmailOnly: {
     fontSize: Typography.sizes.body,
     color: Colors.text.primary,
-  },
-
-  // ── Section header ──────────────────────────────────────────────────────────
-  sectionTitle: {
-    fontSize: Typography.sizes.label,
-    fontWeight: '600',
-    color: Colors.accent.primary,
-    letterSpacing: 1.6,
-    marginBottom: Spacing.sm,
-    marginTop: Spacing.xl,
-    opacity: 0.85,
-  },
-
-  // ── Section container ───────────────────────────────────────────────────────
-  section: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: BorderRadius.xl,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.07)',
-  },
-
-  // ── Row ─────────────────────────────────────────────────────────────────────
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.03)',
-  },
-  rowDisabled: {
-    opacity: 0.45,
-  },
-  rowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  rowIconGap: {
-    marginRight: Spacing.sm,
-    width: 20,
-  },
-  rowLabel: {
-    fontSize: Typography.sizes.body,
-    color: Colors.text.primary,
-  },
-  destructiveText: {
-    color: '#FF5555',
-  },
-  disabledText: {
-    color: 'rgba(255,255,255,0.35)',
-  },
-  rowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  rowValue: {
-    fontSize: Typography.sizes.small,
-    color: 'rgba(255,255,255,0.38)',
   },
 
   // ── Footer ──────────────────────────────────────────────────────────────────
