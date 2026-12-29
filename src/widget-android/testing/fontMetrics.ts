@@ -7,6 +7,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+/* global __dirname */
 const DIR = path.resolve(__dirname, '../../../assets/widget/fonts');
 
 interface Metrics { line: number; width: (text: string) => number }
