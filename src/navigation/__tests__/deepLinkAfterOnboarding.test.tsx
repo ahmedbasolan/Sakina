@@ -44,6 +44,7 @@ jest.mock('../../screens/HomeScreen', () => mockStub('Home'));
 jest.mock('../../screens/PathsScreen', () => mockStub('Journeys'));
 jest.mock('../../screens/ReflectionHistoryScreen', () => mockStub('Journal'));
 jest.mock('../../screens/SettingsScreen', () => mockStub('Settings'));
+jest.mock('../../screens/PrayerCalculationScreen', () => mockStub('PrayerCalculation'));
 jest.mock('../../screens/GuidanceScreen', () => mockStub('Guidance'));
 jest.mock('../../screens/PathDetailScreen', () => ({ PathDetailScreen: mockStub('PathDetail') }));
 jest.mock('../../screens/PathStepScreen', () => ({ PathStepScreen: mockStub('PathStep') }));

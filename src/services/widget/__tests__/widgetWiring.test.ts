@@ -61,7 +61,7 @@ describe('the app keeps the widget current', () => {
 
   // Order matters: refreshing before the new value is saved would redraw the old one.
   it.each([
-    ['src/screens/SettingsScreen.tsx', /await PreferencesService\.getInstance\(\)\.setAsrMadhab\([^)]*\);\s*\n(\s*\/\/[^\n]*\n)*\s*void WidgetService\.getInstance\(\)\.refreshTimings\(\)/],
+    ['src/screens/PrayerCalculationScreen.tsx', /await change\(\);[\s\S]{0,200}reschedule\(\);/],
     ['src/components/LocationCompass.tsx', /await saveUserLocation\(location\);\s*\n\s*void WidgetService\.getInstance\(\)\.refreshTimings\(\)/],
     ['src/context/AppContext.tsx', /AsyncStorage\.setItem\(TIME_FORMAT_KEY, format\)\s*\n?\s*\.then\(\(\) => WidgetService\.getInstance\(\)\.refresh\(\)\)/],
   ])('%s refreshes only after the change is saved', (file, pattern) => {
