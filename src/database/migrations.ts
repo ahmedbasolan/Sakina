@@ -1,4 +1,7 @@
 import * as SQLite from 'expo-sqlite';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { PRAYER_NOTICE_KEY } from '../constants/prayerNotice';
 
 /**
  * Schema migrations — run automatically on every `initializeDatabase()` call.
@@ -150,6 +153,26 @@ export const runMigrationSteps = async (db: SQLite.SQLiteDatabase): Promise<void
         `ALTER TABLE user_preferences ADD COLUMN asrMadhab TEXT NOT NULL DEFAULT 'standard'`,
       );
     }
+  });
+
+  // user_preferences: prayer calculation method and minute adjustments. Only an
+  // existing install gets here (createTables already has them on a fresh one),
+  // and it is told once that its times were recalculated.
+  await runStep('user_preferences.prayerCalculation', async () => {
+    let added = false;
+    if (!(await hasColumn('user_preferences', 'calculationMethod'))) {
+      await db.execAsync(
+        `ALTER TABLE user_preferences ADD COLUMN calculationMethod TEXT NOT NULL DEFAULT 'auto'`,
+      );
+      added = true;
+    }
+    if (!(await hasColumn('user_preferences', 'prayerAdjustments'))) {
+      await db.execAsync(
+        `ALTER TABLE user_preferences ADD COLUMN prayerAdjustments TEXT NOT NULL DEFAULT '{}'`,
+      );
+      added = true;
+    }
+    if (added) await AsyncStorage.setItem(PRAYER_NOTICE_KEY, 'pending');
   });
 
   // user_sessions: windowKey (per-prayer-window refresh reset)

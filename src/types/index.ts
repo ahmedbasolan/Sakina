@@ -294,6 +294,18 @@ export type LanguagePreference = 'english' | 'arabic';
  * length, adhan.js/Aladhan default). 'hanafi' = shadow = 2x, giving a later Asr time. */
 export type AsrMadhab = 'standard' | 'hanafi';
 
+export type PrayerName = 'Fajr' | 'Sunrise' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha';
+
+/** A prayer time calculation method (see src/services/prayer/methods.ts). */
+export type MethodId =
+  | 'uae' | 'oman' | 'morocco' | 'jordan' | 'tunisia' | 'algeria' | 'france' | 'russia'
+  | 'mwl' | 'umm_al_qura' | 'gulf' | 'kuwait' | 'qatar' | 'egypt' | 'karachi' | 'turkey'
+  | 'singapore' | 'isna';
+/** 'auto' = the method for the location's country. */
+export type MethodChoice = 'auto' | MethodId;
+/** Minutes added to each computed time, -30 to +30. */
+export type Adjustments = Partial<Record<PrayerName, number>>;
+
 export interface UserPreferences {
   primaryLanguage: LanguagePreference;
   showTransliteration: boolean;
@@ -301,6 +313,10 @@ export interface UserPreferences {
   autoPlayAudio: boolean;
   /** Asr calculation school (see AsrMadhab). Default 'standard'. */
   asrMadhab: AsrMadhab;
+  /** Prayer calculation method. Default 'auto'. */
+  calculationMethod: MethodChoice;
+  /** The user's minute corrections per prayer. */
+  prayerAdjustments: Adjustments;
 }
 
 export type BackgroundThemeCategory =

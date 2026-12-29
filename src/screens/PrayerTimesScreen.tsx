@@ -12,6 +12,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, BorderRadius, Typography } from '../theme/DesignSystem';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PRAYER_NOTICE_KEY } from '../constants/prayerNotice';
 import { getUserLocation, UserLocation } from '../services/locationStorage';
 import PrayerTimesService, { PrayerTimesData, formatPrayerTime, formatCountdown, TimeFormat } from '../services/prayerTimesService';
 import { LocationPickerModal } from '../components/LocationPickerModal';
@@ -57,6 +59,16 @@ export default function PrayerTimesScreen({
   const [isLoading, setIsLoading] = useState(true);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [showLiveInvite, setShowLiveInvite] = useState(false);
+  const [showAccuracyNotice, setShowAccuracyNotice] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(PRAYER_NOTICE_KEY)
+      .then((flag) => setShowAccuracyNotice(flag === 'pending'))
+      .catch(() => {});
+  }, []);
+  const dismissAccuracyNotice = () => {
+    setShowAccuracyNotice(false);
+    AsyncStorage.removeItem(PRAYER_NOTICE_KEY).catch(() => {});
+  };
   // Ticks every minute so the live countdown / next-prayer highlight stay fresh.
   const [now, setNow] = useState(Date.now());
   // Bumped on every fetchTimings call so a slower, older request (e.g. a
@@ -67,9 +79,10 @@ export default function PrayerTimesScreen({
   const requestIdRef = useRef(0);
 
   const fetchTimings = useCallback(
-    async (loc: UserLocation) => {
+    async (loc: UserLocation, quiet = false) => {
       const requestId = ++requestIdRef.current;
-      setIsLoading(true);
+      // A refresh of what is already shown must not flash the loader.
+      if (!quiet) setIsLoading(true);
       try {
         let data: PrayerTimesData;
         // `!== undefined`, not truthiness — a coordinate of exactly 0 is
@@ -84,12 +97,16 @@ export default function PrayerTimesScreen({
         }
         if (requestId !== requestIdRef.current) return;
         setPrayerData(data);
-      } catch (_error) {
+      } catch (error) {
         if (requestId !== requestIdRef.current) return;
-        Alert.alert(
-          'Prayer times unavailable',
-          'We could not reach the prayer-time service. Check your connection and try again.',
-        );
+        if (error instanceof Error && error.message.startsWith('Unknown city')) {
+          // Never show another city's times for it.
+          setPrayerData(null);
+          setShowLocationPicker(true);
+          Alert.alert('Choose your city again', 'We could not find your saved city. Please pick it from the list.');
+        } else {
+          Alert.alert('Prayer times unavailable', 'We could not work out your prayer times. Please try again.');
+        }
       } finally {
         if (requestId === requestIdRef.current) setIsLoading(false);
       }
@@ -110,6 +127,18 @@ export default function PrayerTimesScreen({
     };
     init();
   }, [fetchTimings]);
+
+  // The calculation settings may have changed while this screen was covered.
+  useEffect(
+    () =>
+      navigation.addListener?.('focus', async () => {
+        const savedLocation = await getUserLocation();
+        if (!savedLocation) return;
+        setLocation(savedLocation);
+        fetchTimings(savedLocation, true);
+      }),
+    [navigation, fetchTimings],
+  );
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60_000);
@@ -263,6 +292,22 @@ export default function PrayerTimesScreen({
             </View>
           ) : prayerData ? (
             <>
+              {showAccuracyNotice && (
+                <View style={styles.notice}>
+                  <Text style={styles.noticeText}>
+                    We improved prayer time accuracy. Compare with your local mosque and adjust if needed.
+                  </Text>
+                  <TouchableOpacity
+                    onPress={dismissAccuracyNotice}
+                    hitSlop={{ top: 14, right: 14, bottom: 14, left: 14 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Dismiss"
+                  >
+                    <Ionicons name="close" size={16} color={Colors.text.muted} />
+                  </TouchableOpacity>
+                </View>
+              )}
+
               {/* One-time Live Activity invitation: Pro, supported device,
                   switch off, never answered. Either answer retires it. */}
               {showLiveInvite && (
@@ -380,12 +425,18 @@ export default function PrayerTimesScreen({
               </View>
 
               {/* Method / timezone */}
-              <View style={styles.infoBox}>
+              <TouchableOpacity
+                style={styles.infoBox}
+                onPress={() => navigation.navigate('PrayerCalculation')}
+                accessibilityRole="button"
+                accessibilityLabel="Change prayer calculation"
+              >
                 <Ionicons name="information-circle-outline" size={18} color={Colors.accent.primary} />
                 <Text style={styles.infoText}>
                   {prayerData.meta.method.name} · {prayerData.meta.timezone}
                 </Text>
-              </View>
+                <Ionicons name="chevron-forward" size={16} color={Colors.accent.primary} />
+              </TouchableOpacity>
 
               {/* Privacy note */}
               <View style={styles.privacyRow}>
@@ -672,6 +723,17 @@ const styles = StyleSheet.create({
     color: Colors.accent.primary,
   },
 
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: Typography.sizes.small,
+    color: Colors.text.muted,
+  },
   infoBox: {
     marginTop: Spacing.xl,
     padding: Spacing.lg,

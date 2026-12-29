@@ -195,7 +195,9 @@ const tableDefinitions: TableDefinition[] = [
       primaryLanguage TEXT NOT NULL DEFAULT 'english',
       showTransliteration INTEGER NOT NULL DEFAULT 1,
       autoPlayAudio INTEGER NOT NULL DEFAULT 0,
-      asrMadhab TEXT NOT NULL DEFAULT 'standard'
+      asrMadhab TEXT NOT NULL DEFAULT 'standard',
+      calculationMethod TEXT NOT NULL DEFAULT 'auto',
+      prayerAdjustments TEXT NOT NULL DEFAULT '{}'
     );`,
   },
   {

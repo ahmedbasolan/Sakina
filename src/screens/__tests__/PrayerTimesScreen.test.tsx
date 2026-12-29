@@ -1,4 +1,5 @@
 import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AccessibilityInfo, Alert } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 
@@ -16,6 +17,8 @@ jest.mock('../../services/liveActivity/liveActivitySwitch', () => ({
   markLiveActivityInviteSeen: jest.fn(),
   turnOnLiveActivity: jest.fn(),
 }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 const mockLocation = jest.fn();
 jest.mock('../../services/locationStorage', () => ({ getUserLocation: () => mockLocation() }));
 const mockTimings = jest.fn();
@@ -128,4 +131,43 @@ it('explains a reminder that could not open its reading, once', async () => {
   s.getByText(words);
   await act(async () => { jest.advanceTimersByTime(120_000); });
   expect(announce.mock.calls.filter(([said]) => said === words)).toHaveLength(1);
+});
+
+it('opens the calculation settings from the method line', async () => {
+  const s = await open();
+  fireEvent.press(s.getByRole('button', { name: 'Change prayer calculation' }));
+  expect(navigation.navigate).toHaveBeenCalledWith('PrayerCalculation');
+});
+
+it('reloads the times when the screen is returned to', async () => {
+  let focus: () => void = () => {};
+  const nav = { ...navigation, addListener: (_e: string, cb: () => void) => { focus = cb; return () => {}; } };
+  const s = render(<PrayerTimesScreen navigation={nav} route={{ params: undefined } as any} />);
+  await settle();
+  mockTimings.mockResolvedValue({ ...(await mockTimings()), meta: { method: { name: 'Karachi' }, timezone: 'Asia/Dubai' } });
+  await act(async () => focus());
+  s.getByText('Karachi · Asia/Dubai');
+});
+
+const NOTICE =
+  'We improved prayer time accuracy. Compare with your local mosque and adjust if needed.';
+
+it('says once that the times were improved, until dismissed', async () => {
+  await AsyncStorage.setItem('@prayer_accuracy_notice', 'pending');
+  const s = await open();
+  s.getByText(NOTICE);
+  await act(async () => { fireEvent.press(s.getByRole('button', { name: 'Dismiss' })); });
+  expect(s.queryByText(NOTICE)).toBeNull();
+  expect((await open()).queryByText(NOTICE)).toBeNull();
+});
+
+it('says nothing on a fresh install', async () => {
+  await AsyncStorage.clear();
+  expect((await open()).queryByText(NOTICE)).toBeNull();
+});
+
+it('asks to pick again when the saved city is not in the list', async () => {
+  mockTimings.mockRejectedValue(new Error('Unknown city: Atlantis, UAE'));
+  await open();
+  expect(Alert.alert).toHaveBeenCalledWith('Choose your city again', expect.any(String));
 });
