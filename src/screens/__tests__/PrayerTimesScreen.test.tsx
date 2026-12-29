@@ -165,3 +165,9 @@ it('says nothing on a fresh install', async () => {
   await AsyncStorage.clear();
   expect((await open()).queryByText(NOTICE)).toBeNull();
 });
+
+it('asks to pick again when the saved city is not in the list', async () => {
+  mockTimings.mockRejectedValue(new Error('Unknown city: Atlantis, UAE'));
+  await open();
+  expect(Alert.alert).toHaveBeenCalledWith('Choose your city again', expect.any(String));
+});

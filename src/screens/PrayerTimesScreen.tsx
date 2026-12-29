@@ -97,12 +97,16 @@ export default function PrayerTimesScreen({
         }
         if (requestId !== requestIdRef.current) return;
         setPrayerData(data);
-      } catch (_error) {
+      } catch (error) {
         if (requestId !== requestIdRef.current) return;
-        Alert.alert(
-          'Prayer times unavailable',
-          'We could not reach the prayer-time service. Check your connection and try again.',
-        );
+        if (error instanceof Error && error.message.startsWith('Unknown city')) {
+          // Never show another city's times for it.
+          setPrayerData(null);
+          setShowLocationPicker(true);
+          Alert.alert('Choose your city again', 'We could not find your saved city. Please pick it from the list.');
+        } else {
+          Alert.alert('Prayer times unavailable', 'We could not work out your prayer times. Please try again.');
+        }
       } finally {
         if (requestId === requestIdRef.current) setIsLoading(false);
       }
