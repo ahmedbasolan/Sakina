@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useMemo } from 'react';
 import { StyleSheet, View, Animated, Dimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { HapticsService } from '../services/hapticsService';
 
 const { height } = Dimensions.get('window');
@@ -27,6 +28,11 @@ const LayerContainer: React.FC<LayerContainerProps> = ({
   const translateY = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(1)).current;
   const scale = useRef(new Animated.Value(1)).current;
+
+  const reduceMotion = useReduceMotion();
+  // Read by the gesture, which is built once.
+  const reduceMotionRef = useRef(reduceMotion);
+  reduceMotionRef.current = reduceMotion;
 
   const currentLayerRef = useRef(currentLayer);
   const totalLayersRef = useRef(totalLayers);
@@ -56,6 +62,7 @@ const LayerContainer: React.FC<LayerContainerProps> = ({
 
   // Smooth entrance when layer changes
   useEffect(() => {
+    if (reduceMotion) return; // drawn from plain numbers below
     translateY.setValue(0);
     scale.setValue(0.97);
     opacity.setValue(0);
@@ -73,9 +80,10 @@ const LayerContainer: React.FC<LayerContainerProps> = ({
         useNativeDriver: true,
       }),
     ]).start();
-  }, [currentLayer]);
+  }, [currentLayer, reduceMotion]);
 
   const snapBack = () => {
+    if (reduceMotionRef.current) return;
     Animated.parallel([
       Animated.spring(translateY, {
         toValue: 0,
@@ -98,6 +106,10 @@ const LayerContainer: React.FC<LayerContainerProps> = ({
   };
 
   const animateTransition = (toValue: number, callback: () => void) => {
+    if (reduceMotionRef.current) {
+      callback();
+      return;
+    }
     Animated.parallel([
       Animated.spring(translateY, {
         toValue,
@@ -137,6 +149,7 @@ const LayerContainer: React.FC<LayerContainerProps> = ({
         .activeOffsetY([-10, 10])
         .failOffsetX([-15, 15])
         .onUpdate((e) => {
+          if (reduceMotionRef.current) return;
           let dy = e.translationY;
           // Rubber-band resistance at boundaries
           if (currentLayerRef.current === 0 && dy > 0) {
@@ -200,8 +213,8 @@ const LayerContainer: React.FC<LayerContainerProps> = ({
           style={[
             styles.content,
             {
-              transform: [{ translateY }, { scale }],
-              opacity,
+              transform: reduceMotion ? [] : [{ translateY }, { scale }],
+              opacity: reduceMotion ? 1 : opacity,
             },
           ]}
         >

@@ -20,6 +20,7 @@ const nodeGlobals = {
   Buffer: 'readonly',
   global: 'readonly',
   fetch: 'readonly',
+  AbortSignal: 'readonly',
   setTimeout: 'readonly',
   clearTimeout: 'readonly',
   setInterval: 'readonly',

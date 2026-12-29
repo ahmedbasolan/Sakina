@@ -126,7 +126,8 @@ const ReflectionLayer: React.FC<ReflectionLayerProps> = ({
           <TextInput
             style={styles.journalInput}
             placeholder="Write freely — even a few words count"
-            placeholderTextColor={`${Colors.text.primary}2E`}
+            placeholderTextColor={Colors.text.muted}
+            accessibilityLabel="Write your reflection"
             multiline
             value={reflection}
             onChangeText={setReflection}

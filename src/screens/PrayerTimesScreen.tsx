@@ -15,7 +15,13 @@ import { Colors, Spacing, BorderRadius, Typography } from '../theme/DesignSystem
 import { getUserLocation, UserLocation } from '../services/locationStorage';
 import PrayerTimesService, { PrayerTimesData, formatPrayerTime, formatCountdown, TimeFormat } from '../services/prayerTimesService';
 import { LocationPickerModal } from '../components/LocationPickerModal';
-import { useSession } from '../context/AppContext';
+import { useAppContext, useSession } from '../context/AppContext';
+import type { RouteProp } from '@react-navigation/native';
+import type { RootStackParamList } from '../navigation/types';
+import type { PrayerContext } from '../types';
+import { ReadingRow } from '../components/prayer/ReadingRow';
+import { buildTimedReading, warmFridayKahf } from '../services/timedReading';
+import { getSpiritualWindowName } from '../utils/prayerContext';
 import {
   shouldShowLiveActivityInvite,
   markLiveActivityInviteSeen,
@@ -34,7 +40,14 @@ const PRAYER_META: Record<string, { icon: keyof typeof Ionicons.glyphMap; label:
   Isha: { icon: 'moon-outline', label: 'Night' },
 };
 
-export default function PrayerTimesScreen({ navigation }: { navigation: any }) {
+export default function PrayerTimesScreen({
+  navigation,
+  route,
+}: {
+  navigation: any;
+  route: RouteProp<RootStackParamList, 'PrayerTimes'>;
+}) {
+  const { rotationEngine } = useAppContext();
   const insets = useSafeAreaInsets();
   const service = useMemo(() => PrayerTimesService.getInstance(), []);
   const { timeFormat, setTimeFormat } = useSession();
@@ -102,6 +115,36 @@ export default function PrayerTimesScreen({ navigation }: { navigation: any }) {
     const id = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(id);
   }, []);
+
+  const isFriday = new Date(now).getDay() === 5;
+  const [prayerContext, setPrayerContext] = useState<PrayerContext | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    service
+      .getCurrentPrayerContext()
+      .then((context) => { if (!cancelled) setPrayerContext(context); })
+      .catch(() => {}); // The row keeps its general name.
+    return () => { cancelled = true; };
+  }, [service, now, location]);
+  useEffect(() => {
+    if (isFriday) void warmFridayKahf();
+  }, [isFriday]);
+
+  const openReading = async () => {
+    const params = await buildTimedReading(rotationEngine);
+    // They may have gone back while it was being fetched.
+    if (params && navigation.isFocused()) navigation.navigate('Guidance', params);
+    return !!params;
+  };
+  const readingFailed = !!route.params?.readingFailed;
+  const readingRow = (
+    <ReadingRow
+      name={isFriday ? 'Surah Al-Kahf' : getSpiritualWindowName(prayerContext as PrayerContext)}
+      detail={isFriday ? 'The first ten verses, for Friday' : undefined}
+      reminderFailed={readingFailed}
+      onOpen={openReading}
+    />
+  );
 
   const handleLocationSelected = (newLocation: UserLocation) => {
     setLocation(newLocation);
@@ -211,6 +254,8 @@ export default function PrayerTimesScreen({ navigation }: { navigation: any }) {
           contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.xxxl }]}
           showsVerticalScrollIndicator={false}
         >
+          {/* Below the times, unless a reminder brought them here for it. */}
+          {readingFailed && readingRow}
           {isLoading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={Colors.accent.primary} />
@@ -366,6 +411,7 @@ export default function PrayerTimesScreen({ navigation }: { navigation: any }) {
               </TouchableOpacity>
             </View>
           )}
+          {!readingFailed && readingRow}
         </ScrollView>
       </LinearGradient>
 

@@ -42,7 +42,7 @@ const ALL_MOODS: Mood[] = ['Overwhelmed', 'Sad', 'Angry', 'Tired', 'Lonely', 'Gr
  * that resets per mood; concurrent calls could interleave and corrupt it.
  * This runs fully in the background, so the extra wall-clock time is free.
  */
-async function warmHomeCaches(location: UserLocation): Promise<void> {
+export async function warmHomeCaches(location: UserLocation): Promise<void> {
   try {
     const prayerService = PrayerTimesService.getInstance();
     const city = location.city || 'Dubai';
@@ -76,7 +76,8 @@ async function warmHomeCaches(location: UserLocation): Promise<void> {
 
     const engine = RotationEngine.getInstance();
     for (const mood of orderedMoods) {
-      await fetchWindowGuidance(engine, mood);
+      // Only the mood they picked is a check-in. Warming the rest must not save them.
+      await fetchWindowGuidance(engine, mood, { as: mood === pickedMood ? 'checkIn' : 'warmUp' });
     }
   } catch (error) {
     logServiceError('LocationScreen', 'warmHomeCaches', error instanceof Error ? error : new Error(String(error)));

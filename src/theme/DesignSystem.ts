@@ -34,7 +34,7 @@ export const Colors = {
   // Brand & Semantic
   accent: {
     primary: '#D4AF37', // Gold — Main brand color from Sakina logo
-    light: '#E8C86A',   // Light gold — for calligraphy / glowing text
+    light: '#E8C86A', // Light gold — for calligraphy / glowing text
     secondary: '#2ED3C6', // Teal — Fresh interactive secondary
     warm: '#E8A87C', // Soft amber
     muted: 'rgba(212, 175, 55, 0.2)',
@@ -55,9 +55,9 @@ export const Colors = {
   },
 
   background: {
-    primary:   '#07111E', // Celestial base — deepest screen ground
+    primary: '#07111E', // Celestial base — deepest screen ground
     secondary: '#0C1A2E', // Raised surfaces / sheets
-    tertiary:  '#0F1F30', // Cards
+    tertiary: '#0F1F30', // Cards
   },
 
   // Standard screen-wash gradient — use instead of inline color arrays
@@ -83,12 +83,12 @@ export const Typography = {
   sizes: {
     hero: 32,
     h1: 24,
-    stat: 22,   // stat-card numbers — between h1 and h2
+    stat: 22, // stat-card numbers — between h1 and h2
     h2: 20,
     body: 16,
     small: 14,
     detail: 12,
-    label: 11,  // all-caps section / micro labels (below detail floor)
+    label: 11, // all-caps section / micro labels (below detail floor)
   },
   letterSpacing: {
     widest: 3,
@@ -97,6 +97,25 @@ export const Typography = {
     tight: -0.5,
   },
 };
+
+/**
+ * Stained glass for the nine need arches on the Duas tab, keyed by need id.
+ * An approved exception to the one-accent rule, for those arches only: not
+ * mood colours, and never the only thing that tells two needs apart.
+ */
+export const NeedGlass: Record<string, string> = {
+  provision: '#11563F',
+  direction: '#0D525F',
+  marriage: '#6A2F48',
+  family: '#6B3D22',
+  forgiveness: '#264E7E',
+  ease: '#4A3880',
+  strength: '#474F22',
+  protection: '#2B3A7C',
+  gratitude: '#654A12',
+};
+
+export const NeedArch = { frame: '#A88A35', line: '#C9D2DA' } as const;
 
 export const MoodColors: Record<
   string,

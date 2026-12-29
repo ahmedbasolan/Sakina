@@ -10,7 +10,7 @@
 import { Mood, GuidanceExperience } from '../types';
 import { RotationEngine } from './rotationEngine';
 import { FreemiumService } from './freemiumService';
-import { getCachedGuidance, setCachedGuidance } from './windowGuidanceCache';
+import { getCachedGuidance, getRecordedMood, setCachedGuidance, type GuidancePurpose } from './windowGuidanceCache';
 import { getCachedSurah, fetchAndCacheSurah } from './quranService';
 import { logServiceError } from './errorLoggingService';
 import { dbQuery } from '../database/connection';
@@ -18,6 +18,7 @@ import { dbQuery } from '../database/connection';
 export async function fetchWindowGuidance(
   rotationEngine: RotationEngine,
   moodId: Mood,
+  { as = 'checkIn' }: { as?: GuidancePurpose } = {},
 ): Promise<GuidanceExperience | null> {
   try {
     const freemium = FreemiumService.getInstance();
@@ -35,12 +36,23 @@ export async function fetchWindowGuidance(
     const gated = !freemium.isPremium() && !!windowKey;
 
     if (gated) {
-      const cached = await getCachedGuidance(windowKey!, moodId);
-      if (cached) return cached;
+      const cached = await getCachedGuidance(windowKey!, moodId, as);
+      if (cached) {
+        // A warmed verse, or a mood returned to after another one: the tap has
+        // not been saved yet. A repeat tap on the same mood has.
+        if (as === 'checkIn' && (await getRecordedMood(windowKey!)) !== moodId) {
+          rotationEngine.recordCheckIn(cached, moodId);
+          await setCachedGuidance(windowKey!, moodId, cached, as);
+        }
+        return cached;
+      }
     }
-    const experience = await rotationEngine.getGuidance(moodId);
+    const experience = await rotationEngine.getGuidance(moodId, {
+      record: as === 'checkIn',
+      remember: as === 'reading',
+    });
     if (experience && gated) {
-      await setCachedGuidance(windowKey!, moodId, experience);
+      await setCachedGuidance(windowKey!, moodId, experience, as);
     }
     return experience;
   } catch (error) {
@@ -57,7 +69,6 @@ export async function fetchWindowGuidance(
       'guidanceWindowFetch',
       'fetchWindowGuidance',
       error instanceof Error ? error : new Error(String(error)),
-      { mood: moodId },
     );
     return null;
   }
@@ -147,7 +158,7 @@ export async function buildFridayKahfExperiences(): Promise<GuidanceExperience[]
  * a harmless no-op for ids that happen to already exist and never touches the
  * mood-rotation queries (no content_moods / content_angles rows are written).
  */
-async function persistSyntheticContent(experiences: GuidanceExperience[]): Promise<void> {
+export async function persistSyntheticContent(experiences: GuidanceExperience[]): Promise<void> {
   await dbQuery(async (db) => {
     // Transaction, not 10 individually-committed inserts — matches
     // seedContent.ts's own bulk-insert pattern. This runs on a foreground tap

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
+  AccessibilityInfo,
   StyleSheet,
   View,
   Text,
@@ -24,11 +25,13 @@ import { portraitSource } from '../utils/portraitSource';
 import LayerContainer from '../components/LayerContainer';
 import LayerPager from '../components/LayerPager';
 import RestingPoint from '../components/RestingPoint';
+import { MoodDuaLayer } from '../components/duas/MoodDuaLayer';
 import { CrisisResourceLine } from '../components/CrisisResourceLine';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
 import SwipeNextOverlay from '../components/SwipeNextOverlay';
 import { useGuidanceLogic } from '../hooks/useGuidanceLogic';
 import { Colors, Spacing, Typography, MoodColors } from '../theme/DesignSystem';
+import { DUAS_ENABLED } from '../constants/features';
 import { extractVerseKey } from '../utils';
 import { logServiceError } from '../services/errorLoggingService';
 
@@ -43,6 +46,14 @@ import { getUserLocation } from '../services/locationStorage';
 import { LiveActivityService } from '../services/liveActivity/liveActivityService';
 import { WidgetService } from '../services/widget/widgetService';
 
+type LayerType = 'verse' | 'context' | 'story' | 'dua';
+const PAGE_NAMES: Record<LayerType, string> = {
+  verse: 'Verse',
+  context: 'Context',
+  story: 'Story',
+  dua: 'Dua',
+};
+
 const GuidanceScreen: React.FC = () => {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
@@ -53,7 +64,7 @@ const GuidanceScreen: React.FC = () => {
   }, []));
   const freemium = FreemiumService.getInstance();
 
-  const { experience, mood, islamicTerm, kahfQueue, startLayer } = route.params;
+  const { experience, mood, islamicTerm, kahfQueue, startLayer, reading } = route.params;
   const hasKahfQueue = !!(kahfQueue && kahfQueue.length > 0);
 
   // Returns whether a new experience was actually delivered, so the caller
@@ -61,14 +72,14 @@ const GuidanceScreen: React.FC = () => {
   // failed fetch used to consume the allowance and silently do nothing.
   const onNext = async (): Promise<boolean> => {
     try {
-      const nextExp = await rotationEngine.getGuidance(mood);
+      const nextExp = await rotationEngine.getGuidance(mood, { record: !reading, remember: !!reading });
       if (nextExp) {
         navigation.setParams({ experience: nextExp });
         // Keep the window cache pointing at the latest delivered verse so a
         // Home re-tap re-enters here, not the window's first verse.
         const windowKey = freemium.getSessionInfo()?.windowKey;
         if (windowKey && !isPremium) {
-          setCachedGuidance(windowKey, mood, nextExp).catch(() => {});
+          setCachedGuidance(windowKey, mood, nextExp, reading ? 'reading' : 'checkIn').catch(() => {});
         }
         return true;
       }
@@ -128,11 +139,9 @@ const GuidanceScreen: React.FC = () => {
   // switched-off card. Keyed on the content id so a re-render with the same
   // verse (e.g. setParams after saving) does not write again.
   //
-  // Mood check-ins only (the spec's "latest mood check-in"): Friday's Surah
-  // Al-Kahf reading arrives with a `kahfQueue` (empty once on its last verse,
-  // and kept on the route when the queue falls through to rotation) and is not
-  // a check-in, so nothing it shows reaches the card.
-  const isMoodCheckIn = kahfQueue === undefined;
+  // Mood check-ins only (the spec's "latest mood check-in"): nothing a reading
+  // shows reaches the card, Friday's Surah Al-Kahf included.
+  const isMoodCheckIn = !reading;
   const shownContent = experience?.content;
   useEffect(() => {
     if (isMoodCheckIn && shownContent) LiveActivityService.getInstance().onVerseShown(shownContent);
@@ -151,7 +160,7 @@ const GuidanceScreen: React.FC = () => {
     let cancelled = false;
     (async () => {
       try {
-        const exp = await fetchWindowGuidance(rotationEngine, mood);
+        const exp = await fetchWindowGuidance(rotationEngine, mood, { as: reading ? 'reading' : 'checkIn' });
         if (!cancelled && exp) {
           navigation.setParams({ experience: exp, islamicTerm: islamicTerm ?? mood });
         }
@@ -166,7 +175,7 @@ const GuidanceScreen: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [experience, mood, islamicTerm, rotationEngine, navigation]);
+  }, [experience, mood, islamicTerm, reading, rotationEngine, navigation]);
 
   const scrollY = useRef(new Animated.Value(0)).current;
   const [currentLayer, setCurrentLayer] = useState(0);
@@ -221,10 +230,12 @@ const GuidanceScreen: React.FC = () => {
 
   const hasContext = !!(experience?.content?.whyThis || experience?.angle?.angle);
   const hasStory = !!experience?.content?.story;
-  const LAYER_TYPES: Array<'verse' | 'context' | 'story'> = [
+  const hasDua = DUAS_ENABLED && isMoodCheckIn && !kahfQueue;
+  const LAYER_TYPES: LayerType[] = [
     'verse',
     ...(hasContext ? (['context'] as const) : []),
     ...(hasStory ? (['story'] as const) : []),
+    ...(hasDua ? (['dua'] as const) : []),
   ];
 
   // Layers are addressed by computed index, never a literal. Story is appended
@@ -239,8 +250,20 @@ const GuidanceScreen: React.FC = () => {
   // stale-closure bug.
   const contextIndex = LAYER_TYPES.indexOf('context');
   const storyIndex = LAYER_TYPES.indexOf('story');
+  const onDuaPage = LAYER_TYPES[currentLayer] === 'dua';
+  const pageNames = LAYER_TYPES.map((type) => PAGE_NAMES[type]);
 
   const totalLayers = LAYER_TYPES.length;
+
+  /** Someone moved between pages. Opening the screen and "next verse" do not come through here. */
+  const goToLayer = (index: number) => {
+    scrollY.setValue(0);
+    setCurrentLayer(index);
+    if (index !== currentLayer && pageNames[index]) {
+      // The button under VoiceOver's focus changes its label now too; queued, both are heard.
+      AccessibilityInfo.announceForAccessibilityWithOptions(pageNames[index], { queue: true });
+    }
+  };
 
   // Belt-and-suspenders reset: React Native doesn't reliably fire a focused
   // TextInput's onBlur when it unmounts (e.g. advancing past the Context
@@ -397,6 +420,7 @@ const GuidanceScreen: React.FC = () => {
       <GuidanceHeader
         mood={mood}
         islamicTerm={islamicTerm}
+        label={pageNames[currentLayer] ?? ''}
         onBack={onBack}
         onOptionsPress={() => setIsPrefsModalVisible(true)}
         activeIndex={currentLayer}
@@ -416,8 +440,7 @@ const GuidanceScreen: React.FC = () => {
             currentLayer={currentLayer}
             totalLayers={totalLayers}
             onLayerChange={(layerIndex) => {
-              scrollY.setValue(0);
-              setCurrentLayer(layerIndex);
+              goToLayer(layerIndex);
               if (layerIndex >= totalLayers) {
                 advanceGuidance();
               }
@@ -471,6 +494,14 @@ const GuidanceScreen: React.FC = () => {
                 topInset={Spacing.lg}
               />
             )}
+
+            {onDuaPage && (
+              <MoodDuaLayer
+                mood={mood}
+                topInset={Spacing.lg}
+                onOpenTopic={(topicId) => navigation.navigate('Dua', { topicId })}
+              />
+            )}
           </LayerContainer>
         </View>
       </GestureDetector>
@@ -500,21 +531,16 @@ const GuidanceScreen: React.FC = () => {
         </View>
       )}
 
-      <CrisisResourceLine mood={mood} />
+      <CrisisResourceLine mood={mood} hidden={onDuaPage} />
 
       {/* Tappable layer nav — prev/next buttons + dot track. Replaces the old
           purely-decorative swipe hint so users can navigate without swiping. */}
       <LayerPager
         total={totalLayers}
         current={currentLayer}
-        labels={LAYER_TYPES.map((t) =>
-          t === 'verse' ? 'Verse' : t === 'context' ? 'Context' : t === 'story' ? 'Story' : t,
-        )}
+        labels={pageNames}
         accentColor={(MoodColors[mood] || MoodColors.Calm).accent}
-        onLayerChange={(idx) => {
-          scrollY.setValue(0);
-          setCurrentLayer(idx);
-        }}
+        onLayerChange={goToLayer}
         onNextVerse={canAdvance ? advanceGuidance : undefined}
       />
 

@@ -86,34 +86,35 @@
           "fonts": [
             "./assets/widget/fonts/AmiriQuran-Regular.ttf",
             "./assets/widget/fonts/NotoSerif-Regular.ttf",
+            "./assets/widget/fonts/NotoSerif-SemiBold.ttf",
             "./assets/widget/fonts/NotoSerif-Italic.ttf"
           ],
           "widgets": [
             {
-              "name": "SakinaPath",
+              "name": "SakinaPrayer",
               "label": "Sakina",
-              "description": "Your day with Sakina: check-in, Journey and reflection.",
+              "description": "The next prayer, and your day with Sakina.",
               "minWidth": "110dp",
               "minHeight": "110dp",
-              "targetCellWidth": 2,
+              "targetCellWidth": 4,
               "targetCellHeight": 2,
-              "resizeMode": "none",
+              "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen|not_keyguard",
               "updatePeriodMillis": 1800000,
-              "previewImage": "./assets/widget/preview.png"
+              "previewImage": "./assets/widget/widget-preview.png"
             },
             {
-              "name": "SakinaPrayer",
-              "label": "Sakina prayer",
-              "description": "The next prayer and its time.",
+              "name": "SakinaPath",
+              "label": "Sakina (earlier version)",
+              "description": "For widgets added before this update. Add 'Sakina' instead.",
               "minWidth": "110dp",
               "minHeight": "110dp",
-              "targetCellWidth": 2,
+              "targetCellWidth": 4,
               "targetCellHeight": 2,
-              "resizeMode": "none",
+              "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen|not_keyguard",
               "updatePeriodMillis": 1800000,
-              "previewImage": "./assets/widget/prayer-preview.png"
+              "previewImage": "./assets/widget/widget-preview.png"
             }
           ]
         }

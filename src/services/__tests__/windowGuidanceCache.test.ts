@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  clearWindowGuidance,
+  getRecordedMood,
   getCachedGuidance,
   setCachedGuidance,
   __resetWindowGuidanceCacheForTests,
@@ -56,4 +58,12 @@ describe('windowGuidanceCache — one fresh verse per window per mood', () => {
     const cached = await getCachedGuidance('2026-06-11:Isha', 'Calm');
     expect(cached?.content.id).toBe('c1');
   });
+});
+
+it('clearing forgets the moods in memory and on the phone', async () => {
+  await setCachedGuidance('w', 'Sad', { content: { id: 'x' } } as any);
+  await clearWindowGuidance();
+  expect(await getCachedGuidance('w', 'Sad')).toBeNull();
+  expect(await getRecordedMood('w')).toBeNull();
+  expect(await AsyncStorage.getItem('@sakina_window_guidance')).toBeNull();
 });

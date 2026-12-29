@@ -55,7 +55,7 @@ const MIN_RECOVERY_PAIRS = 3; // heavy day + next calendar day both logged
 const MIN_RECOVERY_LIFTED = 2;
 const RECOVERY_SHARE = 0.5;
 
-// At most this many cards. Was 4, which dropped Shukr Champion — the warmest
+// At most this many cards. Was 4, which dropped Days of Gratitude — the warmest
 // card — first whenever everything qualified.
 const MAX_CARDS = 5;
 
@@ -251,7 +251,7 @@ export function computeInsights(
       insights.push({
         type: 'pattern',
         title: 'When You Check In',
-        description: `${top.count} of your ${totalDays} check-ins came in the ${top.band}. That is when you reach for this most — worth keeping a quiet moment there.`,
+        description: `${top.count} of your ${totalDays} check-ins in the last ${window} days came in the ${top.band}. That is when you reach for this most — worth keeping a quiet moment there.`,
         icon: 'clock-outline',
       });
     }
@@ -295,7 +295,7 @@ export function computeInsights(
   if (gratefulDays >= GRATITUDE_MIN_DAYS) {
     insights.push({
       type: 'tip',
-      title: 'Shukr Champion',
+      title: 'Days of Gratitude',
       // "your last N days" was wrong: totalDays counts LOGGED days, not calendar
       // days, so 4 grateful check-ins spread over a month read as "4 of your
       // last 4 days". And the old 14:7 line quoted one clause of the ayah under
@@ -303,7 +303,7 @@ export function computeInsights(
       // dropping "but if you deny, indeed My punishment is severe". Per rule 3
       // the verse is swapped rather than cut: 2:152 is complete here, is short
       // enough for a card, and is already the app's own `quran_2_152` wording.
-      description: `Of the ${totalDays} days you checked in, you met ${gratefulDays} with gratitude. Allah says: "So remember Me; I will remember you. And be grateful to Me, and do not be ungrateful to Me." [Surah Al-Baqarah 2:152]`,
+      description: `Of the ${totalDays} days you checked in over the last ${window} days, you met ${gratefulDays} with gratitude. Allah says: "So remember Me; I will remember you. And be grateful to Me, and do not be ungrateful to Me." [Surah Al-Baqarah 2:152]`,
       icon: 'hand-heart',
     });
   }
@@ -314,7 +314,7 @@ export function computeInsights(
     insights.push({
       type: 'tip',
       title: 'Emotional Awareness',
-      description: `You've named ${uniqueMoods.size} different feelings across ${totalDays} days. Knowing your own heart is itself a mercy — the first step to tending it.`,
+      description: `You've named ${uniqueMoods.size} different feelings on ${totalDays} days over the last ${window} days. Knowing your own heart is itself a mercy — the first step to tending it.`,
       icon: 'lightbulb-on-outline',
     });
   }
@@ -328,7 +328,7 @@ export function computeInsights(
     insights.push({
       type: 'streak',
       title: `${currentStreak}-Day Streak`,
-      description: `You've checked in ${currentStreak} days running. The Prophet ﷺ was asked which deeds Allah loves most; he said: "The most regular constant deeds even though they may be few." [Bukhari 6465]`,
+      description: `You've kept a ${currentStreak}-day streak. A single missed day does not break it. The Prophet ﷺ was asked which deeds Allah loves most; he said: "The most regular constant deeds even though they may be few." [Bukhari 6465]`,
       icon: 'fire',
     });
   }

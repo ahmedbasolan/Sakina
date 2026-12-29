@@ -327,28 +327,20 @@ export class WidgetService {
       const todayKey = today();
       const inputs = await this.gather(todayKey);
       const real = await this.prayerDays();
-      await sink.writeSnapshot(JSON.stringify(buildWidgetSnapshot(inputs, todayKey, real)));
+      await sink.writeSnapshot(JSON.stringify(buildWidgetSnapshot(inputs, todayKey, real, { buttons: sink.wantsButtons() })));
     }
     if (prayer) await sink.writePrayerSnapshot(JSON.stringify(await this.prayerTimeline()));
   }
 
   /**
    * The next-prayer widget's timeline from the stored days: only the real
-   * ones (it prints the time), in the user's clock format and Asr setting.
+   * ones (it prints the time), in the user's clock format. (The Asr setting is already in the stored times.)
    * Nothing stored, or timings stored before `realDays` existed, is "no times".
    */
   private async prayerTimeline(): Promise<PrayerSnapshot> {
     const nowSec = Math.floor(Date.now() / 1000);
     const timeZone = localTimeZone();
     const timeFormat = await readTimeFormat();
-    let asrShadow: 1 | 2 = 1;
-    try {
-      // Loaded here too: a write can run before anything else loaded them.
-      await PreferencesService.getInstance().initialize();
-      asrShadow = PreferencesService.getInstance().getPreferences().asrMadhab === 'hanafi' ? 2 : 1;
-    } catch (error) {
-      logServiceError(SERVICE, 'asrMadhab', asError(error));
-    }
     let stored: StoredTimings | null = null;
     try {
       stored = await readJson<StoredTimings>(WIDGET_TIMINGS_KEY);
@@ -358,7 +350,7 @@ export class WidgetService {
     const located = stored?.located !== false;
     const realDays = stored?.realDays ?? 0;
     const schedule = stored && realDays > 0 ? buildSchedule(stored.weekly.slice(0, realDays), dayOf(stored.firstDay), timeZone) : [];
-    return buildPrayerSnapshot({ schedule, nowSec, timeFormat, asrShadow, located, timeZone });
+    return buildPrayerSnapshot({ schedule, nowSec, timeFormat, located, timeZone });
   }
 
   private async gather(todayKey: string): Promise<WidgetInputs> {

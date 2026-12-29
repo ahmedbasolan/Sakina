@@ -115,11 +115,14 @@ function journeyState(journey: NonNullable<WidgetInputs['journey']>): WidgetStat
 }
 
 /** Today's mood verse if it is a Quran verse chosen this very day, else the daily verse. */
+export function todaysVerse(inputs: WidgetInputs, dateKey: string): CardVerse | null {
+  return inputs.mood && inputs.mood.dateKey === dateKey
+    ? inputs.mood
+    : inputs.daily.find((v) => v.dateKey === dateKey) ?? null;
+}
+
 function verseState(inputs: WidgetInputs, dateKey: string, moment: Moment): WidgetState {
-  const verse =
-    inputs.mood && inputs.mood.dateKey === dateKey
-      ? inputs.mood
-      : inputs.daily.find((v) => v.dateKey === dateKey) ?? null;
+  const verse = todaysVerse(inputs, dateKey);
   if (!verse) return gentle(moment);
   return {
     kind: 'verse',
@@ -176,4 +179,58 @@ export function widgetStateFor(inputs: WidgetInputs, dateKey: string, moment: Mo
   if (journey) return journeyState(journey); // 8
   if (!inputs.cardOn) return verseState(inputs, dateKey, moment); // 9
   return reflectionState(inputs, dateKey, moment); // 10
+}
+
+/** The verse block's text: finished lines, unchanged from the verse (CLAUDE.md, "Quoting Quran Text"). */
+export interface WidgetVerse {
+  arabic: string;
+  english: string;
+  /** The finished reference line, dash included. */
+  ref: string;
+  fallback: string;
+}
+
+export type PrimaryButton = 'checkIn' | 'reflect' | 'journey' | 'verse';
+
+/**
+ * What the Android widget's buttons say and which one leads (spec:
+ * 2026-12-16-android-widget-redesign-design.md, "Buttons"). Never holds the
+ * reflection question or the mood: only a day number, the word choices and a
+ * verse that is already public on the Home Screen.
+ */
+export interface WidgetButtons {
+  /** Slot 1: Check in until today's check-in is done, then Reflect if it has a question. */
+  first: 'checkIn' | 'reflect';
+  /** The Journey's next day while a Journey day is showing, else null. */
+  journeyDay: number | null;
+  primary: PrimaryButton;
+  verse: WidgetVerse | null;
+}
+
+/** For an entry stored before buttons existed: neutral, never asks anything. */
+export const DEFAULT_BUTTONS: WidgetButtons = { first: 'checkIn', journeyDay: null, primary: 'journey', verse: null };
+
+export function widgetButtonsFor(inputs: WidgetInputs, dateKey: string, moment: Moment): WidgetButtons {
+  const night = moment === 'evening' || moment === 'night';
+  const checkedIn = inputs.checkIn !== null && inputs.checkIn.dateKey === dateKey;
+  const first: WidgetButtons['first'] = checkedIn && inputs.checkIn?.question !== null ? 'reflect' : 'checkIn';
+  const journeyDay = inputs.journey && inputs.journey.doneOn !== dateKey && !night ? inputs.journey.day : null;
+  // Check in leads only between Fajr and Dhuhr: after that it would be a standing prompt.
+  const primary: PrimaryButton =
+    night && first === 'reflect'
+      ? 'reflect'
+      : !checkedIn && moment === 'morning'
+        ? 'checkIn'
+        : journeyDay !== null
+          ? 'journey'
+          : 'verse';
+  const verse = todaysVerse(inputs, dateKey);
+  return {
+    first,
+    journeyDay,
+    primary,
+    verse: verse
+      ? { arabic: verse.arabic, english: verse.english, ref: `— ${verse.ref}`, fallback: WIDGET_COPY.verseFallback }
+      : null,
+  };
 }

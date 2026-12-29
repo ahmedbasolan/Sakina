@@ -4,11 +4,10 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Modal,
-  TouchableWithoutFeedback,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { OptionsSheet } from './OptionsSheet';
 import { Colors, Spacing, Typography, BorderRadius } from '../theme/DesignSystem';
 
 export type ReaderViewMode = 'single' | 'page';
@@ -27,10 +26,13 @@ interface ReadingViewModalProps {
   onToggleTranslation?: () => void;
 }
 
+const LARGE_TEXT = 1.3;
+
 const Toggle: React.FC<{ value: boolean; onPress: () => void; label?: string }> = ({ value, onPress, label }) => (
   <TouchableOpacity
     onPress={onPress}
     style={[styles.toggleBase, value && styles.toggleActive]}
+    hitSlop={{ top: 8, bottom: 8 }}
     accessibilityRole="switch"
     accessibilityLabel={label}
     accessibilityState={{ checked: value }}
@@ -52,128 +54,110 @@ const ReadingViewModal: React.FC<ReadingViewModalProps> = ({
   showTranslation,
   onToggleTranslation,
 }) => {
-  const insets = useSafeAreaInsets();
+
+  const large = useWindowDimensions().fontScale > LARGE_TEXT;
 
   return (
-    <Modal visible={isVisible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss reading view options">
-        <View style={styles.overlay}>
-          <TouchableWithoutFeedback>
-            <View style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.xl }]}>
-              <View style={styles.header}>
-                <Text style={styles.title}>READING VIEW</Text>
-                <TouchableOpacity
-                  onPress={onClose}
-                  style={styles.closeButton}
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                >
-                  <Ionicons name="close" size={24} color={Colors.text.primary} />
-                </TouchableOpacity>
-              </View>
+    <OptionsSheet visible={isVisible} onClose={onClose}>
+      <View style={styles.header}>
+        <Text style={styles.title} accessibilityRole="header">READING VIEW</Text>
+        <TouchableOpacity
+          onPress={onClose}
+          style={styles.closeButton}
+        hitSlop={{ top: 12, right: 12, bottom: 12, left: 12 }}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        >
+          <Ionicons name="close" size={24} color={Colors.text.primary} />
+        </TouchableOpacity>
+      </View>
 
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>VIEW</Text>
-                <View style={styles.optionsContainer}>
-                  <TouchableOpacity
-                    style={[styles.optionButton, viewMode === 'single' && styles.optionButtonActive]}
-                    onPress={() => onChangeViewMode('single')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Single verse"
-                    accessibilityState={{ selected: viewMode === 'single' }}
-                  >
-                    <Ionicons
-                      name="document-text-outline"
-                      size={20}
-                      color={viewMode === 'single' ? Colors.background.primary : Colors.text.secondary}
-                    />
-                    <Text style={[styles.optionText, viewMode === 'single' && styles.optionTextActive]}>
-                      VERSE
-                    </Text>
-                  </TouchableOpacity>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>VIEW</Text>
+        <View style={styles.optionsContainer}>
+          <TouchableOpacity
+            style={[styles.optionButton, large && styles.optionOwnLine, viewMode === 'single' && styles.optionButtonActive]}
+            onPress={() => onChangeViewMode('single')}
+            accessibilityRole="button"
+            accessibilityLabel="Single verse"
+            accessibilityState={{ selected: viewMode === 'single' }}
+          >
+            <Ionicons
+              name="document-text-outline"
+              size={20}
+              color={viewMode === 'single' ? Colors.background.primary : Colors.text.secondary}
+            />
+            <Text style={[styles.optionText, viewMode === 'single' && styles.optionTextActive]}>
+              VERSE
+            </Text>
+          </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[styles.optionButton, viewMode === 'page' && styles.optionButtonActive]}
-                    onPress={() => onChangeViewMode('page')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Whole page"
-                    accessibilityState={{ selected: viewMode === 'page' }}
-                  >
-                    <Ionicons
-                      name="reorder-four-outline"
-                      size={20}
-                      color={viewMode === 'page' ? Colors.background.primary : Colors.text.secondary}
-                    />
-                    <Text style={[styles.optionText, viewMode === 'page' && styles.optionTextActive]}>
-                      PAGE
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              {/* Page mode keeps the leaf pure Arabic and puts the English in
-                  a slide-up panel, so "show translation" is a real setting
-                  there. In verse mode the translation is always on the card,
-                  so the row is omitted rather than shown inert. */}
-              {onToggleTranslation && (
-                <View style={styles.section}>
-                  <View style={styles.switchRow}>
-                    <View style={styles.switchLabelWrap}>
-                      <Text style={[styles.sectionTitle, styles.switchTitle]}>TRANSLATION</Text>
-                      <Text style={styles.sectionSubtitle}>Show the English for every verse on the page</Text>
-                    </View>
-                    <Toggle
-                      value={!!showTranslation}
-                      onPress={onToggleTranslation}
-                      label="Translation"
-                    />
-                  </View>
-                </View>
-              )}
-
-              <View style={styles.section}>
-                <View style={styles.switchRow}>
-                  <View style={styles.switchLabelWrap}>
-                    <Text style={[styles.sectionTitle, styles.switchTitle]}>TRANSLITERATION</Text>
-                    <Text style={styles.sectionSubtitle}>Show phonetics between Arabic and translation</Text>
-                  </View>
-                  <Toggle
-                    value={showTranslit}
-                    onPress={onToggleTranslit}
-                    label="Transliteration"
-                  />
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={styles.doneButton}
-                onPress={onClose}
-                accessibilityRole="button"
-                accessibilityLabel="Done"
-              >
-                <Text style={styles.doneButtonText}>DONE</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableWithoutFeedback>
+          <TouchableOpacity
+            style={[styles.optionButton, large && styles.optionOwnLine, viewMode === 'page' && styles.optionButtonActive]}
+            onPress={() => onChangeViewMode('page')}
+            accessibilityRole="button"
+            accessibilityLabel="Whole page"
+            accessibilityState={{ selected: viewMode === 'page' }}
+          >
+            <Ionicons
+              name="reorder-four-outline"
+              size={20}
+              color={viewMode === 'page' ? Colors.background.primary : Colors.text.secondary}
+            />
+            <Text style={[styles.optionText, viewMode === 'page' && styles.optionTextActive]}>
+              PAGE
+            </Text>
+          </TouchableOpacity>
         </View>
-      </TouchableWithoutFeedback>
-    </Modal>
+      </View>
+
+      {/* Page mode keeps the leaf pure Arabic and puts the English in
+          a slide-up panel, so "show translation" is a real setting
+          there. In verse mode the translation is always on the card,
+          so the row is omitted rather than shown inert. */}
+      {onToggleTranslation && (
+        <View style={styles.section}>
+          <View style={styles.switchRow}>
+            <View style={[styles.switchLabelWrap, large && styles.labelOwnLine]}>
+              <Text style={[styles.sectionTitle, styles.switchTitle]}>TRANSLATION</Text>
+              <Text style={styles.sectionSubtitle}>Show the English for every verse on the page</Text>
+            </View>
+            <Toggle
+              value={!!showTranslation}
+              onPress={onToggleTranslation}
+              label="Translation"
+            />
+          </View>
+        </View>
+      )}
+
+      <View style={styles.section}>
+        <View style={styles.switchRow}>
+          <View style={[styles.switchLabelWrap, large && styles.labelOwnLine]}>
+            <Text style={[styles.sectionTitle, styles.switchTitle]}>TRANSLITERATION</Text>
+            <Text style={styles.sectionSubtitle}>Show phonetics between Arabic and translation</Text>
+          </View>
+          <Toggle
+            value={showTranslit}
+            onPress={onToggleTranslit}
+            label="Transliteration"
+          />
+        </View>
+      </View>
+
+      <TouchableOpacity
+        style={styles.doneButton}
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Done"
+      >
+        <Text style={styles.doneButtonText}>DONE</Text>
+      </TouchableOpacity>
+    </OptionsSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: Colors.background.secondary,
-    borderTopLeftRadius: BorderRadius.xxl,
-    borderTopRightRadius: BorderRadius.xxl,
-    paddingHorizontal: Spacing.xxl,
-    paddingTop: Spacing.xl,
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -210,11 +194,14 @@ const styles = StyleSheet.create({
   },
   switchRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   switchLabelWrap: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
     paddingRight: Spacing.lg,
   },
   toggleBase: {
@@ -239,11 +226,18 @@ const styles = StyleSheet.create({
   },
   optionsContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.md,
   },
+  // At large text each option, and each label, takes a line of its own.
+  labelOwnLine: { flexBasis: '100%', paddingRight: 0, marginBottom: Spacing.sm },
+  optionOwnLine: { flexBasis: '100%' },
   optionButton: {
-    flex: 1,
-    height: 54,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    paddingVertical: Spacing.sm,
+    minHeight: 54,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderRadius: BorderRadius.md,
     flexDirection: 'row',
@@ -268,7 +262,7 @@ const styles = StyleSheet.create({
   },
   doneButton: {
     backgroundColor: Colors.accent.primary,
-    height: 54,
+    minHeight: 54,
     borderRadius: BorderRadius.md,
     alignItems: 'center',
     justifyContent: 'center',

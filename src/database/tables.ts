@@ -229,6 +229,17 @@ const tableDefinitions: TableDefinition[] = [
       cachedAt INTEGER NOT NULL
     );`,
   },
+  {
+    // Personal: which duas someone keeps, and their private note. Never synced.
+    name: 'kept_duas',
+    sql: `CREATE TABLE IF NOT EXISTS kept_duas (
+      duaId TEXT PRIMARY KEY,
+      topicId TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      answered INTEGER NOT NULL DEFAULT 0,
+      keptAt INTEGER NOT NULL
+    );`,
+  },
 ];
 
 const indexDefinitions: IndexDefinition[] = [

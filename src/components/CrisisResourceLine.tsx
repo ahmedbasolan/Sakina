@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Spacing, Typography, BorderRadius } from '../theme/DesignSystem';
 import { Mood } from '../types';
 import { formatDateYMD } from '../utils/date';
+import { HELPLINE_FAILED } from '../constants/support';
+import { useHelpline } from '../hooks/useHelpline';
 import { STORAGE_KEYS } from '../constants';
 
 /**
@@ -24,12 +26,12 @@ import { STORAGE_KEYS } from '../constants';
  * reader — applies here even more than to that section's own copy, because
  * getting it wrong here costs more than a flat sentence.
  */
-const CRISIS_ELIGIBLE_MOODS: ReadonlySet<Mood> = new Set(['Sad', 'Overwhelmed']);
-
-const HELPLINE_URL = 'https://findahelpline.com';
+export const CRISIS_ELIGIBLE_MOODS: ReadonlySet<Mood> = new Set(['Sad', 'Overwhelmed']);
 
 interface CrisisResourceLineProps {
   mood: Mood;
+  /** Gives way to a page with its own helpline link, without using up the day. */
+  hidden?: boolean;
 }
 
 /**
@@ -40,9 +42,10 @@ interface CrisisResourceLineProps {
  * prompt would be). The "last shown" date is persisted in AsyncStorage, so a
  * fresh app launch the same day does not re-show it; the next day it returns.
  */
-export function CrisisResourceLine({ mood }: CrisisResourceLineProps) {
+export function CrisisResourceLine({ mood, hidden = false }: CrisisResourceLineProps) {
   const [dismissed, setDismissed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const { open, failed } = useHelpline();
   const eligible = CRISIS_ELIGIBLE_MOODS.has(mood);
 
   useEffect(() => {
@@ -69,26 +72,32 @@ export function CrisisResourceLine({ mood }: CrisisResourceLineProps) {
     AsyncStorage.setItem(STORAGE_KEYS.crisisLineLastShown, formatDateYMD()).catch(() => {});
   };
 
-  if (dismissed || !eligible || !loaded) return null;
+  if (hidden || dismissed || !eligible || !loaded) return null;
 
   return (
     <View style={styles.row}>
       <TouchableOpacity
         style={styles.tapArea}
         activeOpacity={0.7}
-        onPress={() => Linking.openURL(HELPLINE_URL).catch(() => {})}
+        onPress={open}
         accessibilityRole="link"
         accessibilityLabel="If today feels heavier than a verse can carry, findahelpline dot com has free, confidential support, any time."
       >
         <Ionicons name="information-circle-outline" size={15} color={`${Colors.text.primary}99`} />
-        <Text style={styles.text} numberOfLines={2}>
-          If today feels heavier than this can carry —{' '}
-          <Text style={styles.link}>findahelpline.com</Text> is free and confidential.
-        </Text>
+        {failed ? (
+          <Text style={styles.text} selectable>
+            {HELPLINE_FAILED}
+          </Text>
+        ) : (
+          <Text style={styles.text}>
+            If today feels heavier than this can carry —{' '}
+            <Text style={styles.link}>findahelpline.com</Text> is free and confidential.
+          </Text>
+        )}
       </TouchableOpacity>
       <TouchableOpacity
+        style={styles.dismiss}
         onPress={handleDismiss}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         accessibilityRole="button"
         accessibilityLabel="Dismiss"
       >
@@ -98,6 +107,8 @@ export function CrisisResourceLine({ mood }: CrisisResourceLineProps) {
   );
 }
 
+const MIN_TOUCH = 44;
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -106,8 +117,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     marginHorizontal: Spacing.xl,
     marginBottom: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    paddingLeft: Spacing.md,
     borderRadius: BorderRadius.md,
     backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
@@ -118,6 +129,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
+    minHeight: MIN_TOUCH,
+  },
+  dismiss: {
+    minWidth: MIN_TOUCH,
+    minHeight: MIN_TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   text: {
     flex: 1,

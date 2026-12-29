@@ -318,7 +318,7 @@ const ContextLayer: React.FC<ContextLayerProps> = ({
                   onFocus={() => onReflectionFocusChange?.(true)}
                   onBlur={() => onReflectionFocusChange?.(false)}
                   placeholder="Write freely — even a few words count"
-                  placeholderTextColor={`${Colors.text.primary}4D`}
+                  placeholderTextColor={Colors.text.muted}
                   multiline
                   textAlignVertical="top"
                   selectionColor={accentColor}

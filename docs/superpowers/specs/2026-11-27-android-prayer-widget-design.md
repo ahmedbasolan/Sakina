@@ -1,5 +1,7 @@
 # Next-Prayer Widget on Android ("The minaret's shadow") — Design
 
+> **Superseded 2026-12-16** by `2026-12-16-android-widget-redesign-design.md`: one widget replaced the two described here.
+
 Date: 2026-11-27, revised 2026-11-29 (builder check, audit, self-review) ·
 Status: draft, awaiting Ahmed's approval
 

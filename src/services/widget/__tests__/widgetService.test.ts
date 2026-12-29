@@ -40,6 +40,7 @@ jest.mock('../../../../modules/sakina-live-activity', () => ({
 // The sink decides where a snapshot goes; here it forwards to the native
 // mocks above (the iPhone path) and lets a test say no widget is placed.
 const mockPlaced = { value: true, prayer: false };
+const mockButtons = { value: false };
 const mockWritePrayer = jest.fn((_json: string) => Promise.resolve());
 const mockForgetPrayer = jest.fn(() => Promise.resolve());
 jest.mock('../widgetSink', () => ({
@@ -49,6 +50,7 @@ jest.mock('../widgetSink', () => ({
   writePrayerSnapshot: (json: string) => mockWritePrayer(json),
   forgetPrayerSnapshot: () => mockForgetPrayer(),
   hasPlacedPrayerWidget: () => Promise.resolve(mockPlaced.prayer),
+  wantsButtons: () => mockButtons.value,
 }));
 
 const mockLoadWidgetTimings = jest.fn();
@@ -205,6 +207,7 @@ beforeEach(() => {
   mockPaths.progress = {};
   mockPlaced.value = true;
   mockPlaced.prayer = false;
+  mockButtons.value = false;
   mockWritePrayer.mockClear();
   mockForgetPrayer.mockClear();
   mockLoadWidgetTimings.mockReset();
@@ -526,6 +529,36 @@ describe('WidgetService', () => {
     });
   });
 
+  // Spec 2026-12-16, "Data": the buttons ride in the Your-path timeline on Android only.
+  describe('the buttons in the Your-path timeline', () => {
+    const written = () => {
+      const calls = mockNative.writeWidgetSnapshot.mock.calls;
+      return JSON.parse(calls[calls.length - 1][0]) as { entries: { buttons?: { first: string; verse: unknown } }[] };
+    };
+
+    it('are written where the sink asks for them (Android)', async () => {
+      mockButtons.value = true;
+      await service.refresh();
+      expect(written().entries[0].buttons).toMatchObject({ first: expect.any(String) });
+    });
+
+    it('are left out of the iPhone timeline', async () => {
+      mockButtons.value = false;
+      await service.refresh();
+      expect(JSON.stringify(written())).not.toContain('buttons');
+    });
+
+    it('and the prayer timeline are both written when the widget is placed (one widget, two timelines)', async () => {
+      mockButtons.value = true;
+      mockPlaced.value = true;
+      mockPlaced.prayer = true;
+      await service.refresh();
+      expect(mockNative.writeWidgetSnapshot).toHaveBeenCalledTimes(1);
+      expect(mockWritePrayer).toHaveBeenCalledTimes(1);
+      expect(mockForgetPrayer).not.toHaveBeenCalled();
+    });
+  });
+
   describe('the next-prayer widget (Android)', () => {
     const DAY = { Fajr: '05:01', Sunrise: '06:20', Dhuhr: '12:08', Asr: '15:22', Maghrib: '17:44', Isha: '19:01' };
     const WEEK = Array(7).fill(DAY);
@@ -545,7 +578,7 @@ describe('WidgetService', () => {
       mockPlaced.value = false;
       await service.setTimings(WEEK, { realDays: 7, located: true });
       expect(mockNative.writeWidgetSnapshot).not.toHaveBeenCalled();
-      expect(stateNow()).toMatchObject({ kind: 'prayer', name: 'Dhuhr', time: '12:08', asrShadow: 1, url: 'sakina://prayer-times' });
+      expect(stateNow()).toMatchObject({ kind: 'prayer', name: 'Dhuhr', time: '12:08', url: 'sakina://prayer-times' });
     });
 
     it('Your path only: writes Your path, not the prayer timeline', async () => {
@@ -597,19 +630,6 @@ describe('WidgetService', () => {
     it('not located: the location line', async () => {
       await service.setTimings(WEEK, { realDays: 0, located: false });
       expect(stateNow()).toEqual({ kind: 'noLocation', text: 'Set your location in Sakina.' });
-    });
-
-    it('Hanafi setting draws the longer shadow', async () => {
-      mockPrefs.asrMadhab = 'hanafi';
-      await service.setTimings(WEEK, { realDays: 7, located: true });
-      expect(prayerWritten().entries.find((e) => e.state.kind === 'prayer' && e.state.name === 'Asr')!.state).toMatchObject({ asrShadow: 2 });
-    });
-
-    it('reads the saved Asr setting even when nothing has loaded preferences yet', async () => {
-      mockPrefs.asrMadhab = 'hanafi';
-      mockPrefsState.loaded = false;
-      await service.setTimings(WEEK, { realDays: 7, located: true });
-      expect(prayerWritten().entries.find((e) => e.state.kind === 'prayer' && e.state.name === 'Asr')!.state).toMatchObject({ asrShadow: 2 });
     });
 
     it('12-hour setting prints 3:22 PM', async () => {

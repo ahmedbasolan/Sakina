@@ -23,7 +23,17 @@
  * comes to the foreground and rewrites them — accepted, like the prayer card.
  */
 import type { ScheduledPrayer } from '../../../supabase/functions/_shared/liveActivityPlan';
-import { LOCKED_STATE, WIDGET_COPY, widgetStateFor, type Moment, type WidgetInputs, type WidgetState } from './widgetState';
+import {
+  DEFAULT_BUTTONS,
+  LOCKED_STATE,
+  WIDGET_COPY,
+  widgetButtonsFor,
+  widgetStateFor,
+  type Moment,
+  type WidgetButtons,
+  type WidgetInputs,
+  type WidgetState,
+} from './widgetState';
 
 /** UserDefaults key in the App Group. Must match SharedStore.swift and WidgetSnapshotStore.swift. */
 export const WIDGET_SNAPSHOT_KEY = 'sakina.widget.snapshot.v1';
@@ -44,6 +54,8 @@ export interface WidgetEntry {
   /** Epoch seconds from which `state` is shown. */
   at: number;
   state: WidgetState;
+  /** Android only: the buttons that go with this moment. Absent on the iPhone and in older snapshots. */
+  buttons?: WidgetButtons;
 }
 
 export interface WidgetSnapshot {
@@ -122,6 +134,16 @@ function timesFor(dateKey: string, real: Map<string, DayTimes>): DayTimes {
   return clockDayTimes(dateKey);
 }
 
+/** The last entry at or before `nowSec`, or null (no snapshot, unknown version, nothing in force yet). */
+function entryIn(snapshot: WidgetSnapshot | null, nowSec: number): WidgetEntry | null {
+  if (!snapshot || snapshot.version !== 1 || !Array.isArray(snapshot.entries)) return null;
+  let best: WidgetEntry | null = null;
+  for (const entry of snapshot.entries) {
+    if (entry.at <= nowSec && (best === null || entry.at > best.at)) best = entry;
+  }
+  return best;
+}
+
 /**
  * The state in force at `nowSec` (epoch seconds): the last entry at or before
  * it. Locked with no snapshot, an unknown version, or no entry yet. The
@@ -129,12 +151,12 @@ function timesFor(dateKey: string, real: Map<string, DayTimes>): DayTimes {
  * `WidgetSnapshotStore.upcoming` in the iPhone widget's Swift.
  */
 export function entryAt(snapshot: WidgetSnapshot | null, nowSec: number): WidgetState {
-  if (!snapshot || snapshot.version !== 1 || !Array.isArray(snapshot.entries)) return LOCKED_STATE;
-  let best: WidgetEntry | null = null;
-  for (const entry of snapshot.entries) {
-    if (entry.at <= nowSec && (best === null || entry.at > best.at)) best = entry;
-  }
-  return best ? best.state : LOCKED_STATE;
+  return entryIn(snapshot, nowSec)?.state ?? LOCKED_STATE;
+}
+
+/** The buttons in force at `nowSec`: the neutral default when the entry has none (older snapshots). */
+export function buttonsAt(snapshot: WidgetSnapshot | null, nowSec: number): WidgetButtons {
+  return entryIn(snapshot, nowSec)?.buttons ?? DEFAULT_BUTTONS;
 }
 
 export function lockedSnapshot(): WidgetSnapshot {
@@ -145,7 +167,12 @@ export function lockedSnapshot(): WidgetSnapshot {
  * Every entry the widget will show from 00:00 on `todayKey`. `real` holds the
  * prayer-time boundaries for the days that have them.
  */
-export function buildWidgetSnapshot(inputs: WidgetInputs, todayKey: string, real: Map<string, DayTimes>): WidgetSnapshot {
+export function buildWidgetSnapshot(
+  inputs: WidgetInputs,
+  todayKey: string,
+  real: Map<string, DayTimes>,
+  options: { buttons?: boolean } = {},
+): WidgetSnapshot {
   if (!inputs.pro) return lockedSnapshot();
 
   const beyondHorizon: WidgetInputs = { ...inputs, checkIn: null, mood: null, journey: null };
@@ -161,7 +188,8 @@ export function buildWidgetSnapshot(inputs: WidgetInputs, todayKey: string, real
       [times.maghrib, 'evening'],
     ];
     for (const [at, moment] of boundaries) {
-      entries.push({ at, state: widgetStateFor(dayInputs, dateKey, moment) });
+      const state = widgetStateFor(dayInputs, dateKey, moment);
+      entries.push(options.buttons ? { at, state, buttons: widgetButtonsFor(dayInputs, dateKey, moment) } : { at, state });
     }
   }
   entries.push({

@@ -18,6 +18,8 @@ export type RootStackParamList = {
     kahfQueue?: GuidanceExperience[];
     /** Open on the context layer (the reflection) rather than the verse. Set by a widget tap. */
     startLayer?: 'context';
+    /** A reading for this time of day, not a check-in: no mood is saved. */
+    reading?: true;
   };
   PathDetail: {
     pathId: string;
@@ -30,11 +32,17 @@ export type RootStackParamList = {
     userProgress: UserPathProgress;
     guidanceExperience: GuidanceExperience;
   };
+  /** One topic's three duas, open on `duaId` or the first. Ids only, never what someone typed. */
+  Dua: { topicId: string; duaId?: string };
+  MyDuas: undefined;
   DailyReminders: undefined;
   LockscreenVerses: undefined;
   MoodHistory: undefined;
   MoodSelection: undefined;
-  PrayerTimes: undefined;
+  /** `readingFailed`: a reminder's reading could not open, so say why they are here. */
+  PrayerTimes: { readingFailed?: true } | undefined;
+  /** A spiritual reminder's tap; `verseRef` when it showed a verse. */
+  Reading: { verseRef?: string } | undefined;
   QuranLibrary: { surahNumber?: number } | undefined;
   SurahReader: { surahNumber: number; surahName: string; surahArabic: string; verseCount: number };
   Settings: undefined;
@@ -48,5 +56,5 @@ export type MainTabParamList = {
   Journeys: undefined;
   Streak: undefined;
   Journal: undefined;
-  Library: undefined;
+  Library: { tab?: 'duas' } | undefined;
 };

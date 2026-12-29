@@ -1,58 +1,50 @@
-// Draws the Android widget picker's preview image (assets/widget/preview.png):
-// the check-in state on the Celestial Night square, with the mandala and the
-// gold hairline, at 3x for crisp display. Re-run if the widget's look changes:
+// Draws the Android widget picker's preview image (assets/widget/widget-preview.png):
+// the Asr 4x2 of the chosen mockup, docs/superpowers/previews/android-widget/lantern-row.html,
+// at 3x (357 x 186 dp -> 1071 x 558) with transparent corners. Needs Chrome (or set CHROME)
+// and a network connection for the mockup's Google Fonts.
+//
 //   node scripts/build-android-widget-preview.mjs
 //
-// The picker only needs a recognisable picture; text is drawn with whatever
-// serif the machine has (Georgia on Windows/macOS), not the widget's bundled
-// Noto Serif. The mandala geometry is the same as src/widget-android/mandala.ts.
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import sharp from 'sharp';
+// The mockup labels its buttons in Noto Sans; the widget draws them in Noto Serif
+// (no static Noto Sans TTF is bundled), so the picker image differs slightly from the placed widget.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'assets/widget/preview.png');
-const S = 170; // dp
-const SCALE = 3;
-const GOLD = '#D4AF37';
+const SRC = path.join(ROOT, 'docs/superpowers/previews/android-widget/lantern-row.html');
+const OUT = path.join(ROOT, 'assets/widget/widget-preview.png');
+const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
-function lattice(cx, cy, diameter, opacity, rotation) {
-  const r = (diameter / 2) * 0.96;
-  const web = (step) => {
-    const parts = [];
-    for (let i = 0; i < 12; i++) {
-      const a1 = (i * Math.PI * 2) / 12 - Math.PI / 2;
-      const a2 = ((i + step) * Math.PI * 2) / 12 - Math.PI / 2;
-      const p = (a) => `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`;
-      parts.push(`M ${p(a1)} L ${p(a2)}`);
-    }
-    return parts.join(' ');
-  };
-  const rings = [1, 0.5, 0.18].map((k) => `<circle cx="${cx}" cy="${cy}" r="${(r * k).toFixed(2)}"/>`).join('');
-  return `<g transform="rotate(${rotation} ${cx} ${cy})" stroke="${GOLD}" stroke-opacity="${opacity}" stroke-width="0.6" fill="none"><path d="${web(3)}"/><path d="${web(4)}"/>${rings}</g>`;
+const html = fs.readFileSync(SRC, 'utf8');
+// The first widget in the mockup is the Asr 4x2: cut its outer <div role="group"> by counting nested divs.
+const start = html.indexOf('<div role="group"');
+let depth = 0;
+let end = -1;
+for (const m of html.slice(start).matchAll(/<div\b|<\/div>/g)) {
+  depth += m[0] === '</div>' ? -1 : 1;
+  if (depth === 0) {
+    end = start + m.index + m[0].length;
+    break;
+  }
 }
+if (start < 0 || end < 0) throw new Error('could not find the Asr 4x2 in the mockup');
 
-const cx = S - (170 / 2 - 62);
-const cy = 170 / 2 - 62;
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S * SCALE}" height="${S * SCALE}" viewBox="0 0 ${S} ${S}">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07111E"/><stop offset="1" stop-color="#0F1F30"/></linearGradient>
-    <linearGradient id="hair" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${GOLD}" stop-opacity="0"/><stop offset="0.5" stop-color="${GOLD}"/><stop offset="1" stop-color="${GOLD}" stop-opacity="0"/></linearGradient>
-    <clipPath id="clip"><rect width="${S}" height="${S}" rx="24"/></clipPath>
-  </defs>
-  <g clip-path="url(#clip)">
-    <rect width="${S}" height="${S}" fill="url(#bg)"/>
-    ${lattice(cx, cy, 170, 0.35 * 0.32, 0)}
-    ${lattice(cx, cy, (170 * 220) / 300, 0.25 * 0.32, 15)}
-    <rect x="26" y="0" width="${S - 52}" height="1" fill="url(#hair)"/>
-    <text x="14" y="112" font-family="Georgia, 'Noto Serif', serif" font-size="19" fill="#F5EDE3">How is your</text>
-    <text x="14" y="135" font-family="Georgia, 'Noto Serif', serif" font-size="19" fill="#F5EDE3">heart today?</text>
-    <text x="14" y="155" font-family="Georgia, 'Noto Serif', serif" font-style="italic" font-size="11.5" fill="#F5EDE3" fill-opacity="0.7">A verse for how you feel.</text>
-  </g>
-</svg>`;
+const page =
+  '<!doctype html><html><head><meta charset="utf-8">' +
+  '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Serif:wght@500;600&display=swap" rel="stylesheet">' +
+  '<style>html,body{margin:0;background:transparent}#w{width:714px;height:372px;transform:scale(1.5);transform-origin:0 0}</style>' +
+  `</head><body><div id="w">${html.slice(start, end)}</div></body></html>`;
 
-fs.mkdirSync(path.dirname(OUT), { recursive: true });
-await sharp(Buffer.from(svg)).png().toFile(OUT);
-const meta = await sharp(OUT).metadata();
-console.log(`wrote ${path.relative(ROOT, OUT)} ${meta.width}x${meta.height}`);
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sakina-preview-'));
+const file = path.join(dir, 'preview.html');
+fs.writeFileSync(file, page);
+execFileSync(CHROME, [
+  '--headless=new', '--disable-gpu', '--hide-scrollbars', '--default-background-color=00000000',
+  '--force-device-scale-factor=1', '--window-size=1071,558', '--virtual-time-budget=8000',
+  `--screenshot=${OUT}`, pathToFileURL(file).href,
+], { stdio: 'inherit' });
+fs.rmSync(dir, { recursive: true, force: true });
+console.log(`wrote ${path.relative(ROOT, OUT)}`);

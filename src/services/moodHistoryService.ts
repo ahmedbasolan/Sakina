@@ -44,6 +44,8 @@ export interface MoodStats {
   mostCommonMood: Mood | null;
   positivePercentage: number;
   moodCounts: Record<string, number>;
+  /** Sunday to Saturday of the current local week. */
+  loggedThisWeek: boolean[];
 }
 
 // LIGHT_MOODS is the canonical "positive" bucket; getStats' positive-day math
@@ -127,6 +129,50 @@ export function computeStreaks(
   return { currentStreak, longestStreak };
 }
 
+function weekDots(daySet: Set<string>, now: Date): boolean[] {
+  const sunday = subtractDays(now, now.getDay());
+  return Array.from({ length: 7 }, (_, i) => daySet.has(formatDateYMD(subtractDays(sunday, -i))));
+}
+
+export interface MoodForDua {
+  mood: Mood;
+  days: number;
+}
+
+const HARD_MOODS: ReadonlySet<string> = new Set<Mood>([
+  'Lonely', 'Overwhelmed', 'Sad', 'Guilty', 'Tired', 'Angry',
+]);
+const DUA_WINDOW_DAYS = 30;
+const DUA_MIN_DAYS = 3;
+
+/** The hard feeling on most of the last 30 days, or null if none has lasted three. */
+export function moodForDua(
+  rows: Array<{ mood: string; created_at: string | number }>,
+  now: Date = new Date(),
+): MoodForDua | null {
+  const today = formatDateYMD(now);
+  const first = formatDateYMD(subtractDays(now, DUA_WINDOW_DAYS - 1));
+  const lastOfDay = new Map<string, { mood: string; at: number }>();
+  for (const row of rows) {
+    const at = new Date(row.created_at).getTime();
+    const day = formatDateYMD(new Date(at));
+    if (day < first || day > today) continue;
+    const seen = lastOfDay.get(day);
+    if (!seen || at > seen.at) lastOfDay.set(day, { mood: row.mood, at });
+  }
+
+  const totals = new Map<string, { days: number; latest: number }>();
+  for (const { mood, at } of lastOfDay.values()) {
+    if (!HARD_MOODS.has(mood)) continue;
+    const total = totals.get(mood) ?? { days: 0, latest: 0 };
+    totals.set(mood, { days: total.days + 1, latest: Math.max(total.latest, at) });
+  }
+
+  const [top] = [...totals].sort(([, a], [, b]) => b.days - a.days || b.latest - a.latest);
+  if (!top || top[1].days < DUA_MIN_DAYS) return null;
+  return { mood: top[0] as Mood, days: top[1].days };
+}
+
 /**
  * Reduce raw mood-history rows to the MoodStats the Streak screen renders.
  * Exported pure for direct unit testing (see `__tests__/moodHistoryService.test.ts`).
@@ -145,6 +191,7 @@ export function computeStats(
       mostCommonMood: null,
       positivePercentage: 0,
       moodCounts: {},
+      loggedThisWeek: weekDots(new Set(), now),
     };
   }
 
@@ -198,6 +245,7 @@ export function computeStats(
     mostCommonMood,
     positivePercentage,
     moodCounts,
+    loggedThisWeek: weekDots(uniqueDays, now),
   };
 }
 
@@ -352,7 +400,7 @@ class MoodHistoryService {
    */
   async getStatsAndInsights(
     insightWindowDays?: number,
-  ): Promise<{ stats: MoodStats; insights: MoodInsight[] }> {
+  ): Promise<{ stats: MoodStats; insights: MoodInsight[]; duaMood: MoodForDua | null }> {
     const now = new Date();
     // Same padded full-range window getStats uses; see there for the ±1 day.
     const endDate = new Date(now.getTime() + 86400000).toISOString();
@@ -362,7 +410,7 @@ class MoodHistoryService {
 
     const stats = computeStats(history, now);
     const insights = computeInsights(history, stats.currentStreak, now, insightWindowDays);
-    return { stats, insights };
+    return { stats, insights, duaMood: moodForDua(history, now) };
   }
 
   // There is deliberately no standalone getInsights(). It existed with an

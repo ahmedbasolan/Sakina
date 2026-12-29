@@ -3,6 +3,7 @@ import { StyleSheet, View, Text, TouchableOpacity, Animated } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/DesignSystem';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { HapticsService } from '../services/hapticsService';
 
 interface LayerPagerProps {
@@ -19,6 +20,8 @@ interface LayerPagerProps {
 
 const DOT = 6;
 const GAP = 10;
+// 44 tall. Not 44 wide: neighbours would overlap, and the buttons on either side do the same job.
+const DOT_HIT = { top: 19, bottom: 19, left: GAP / 2, right: GAP / 2 };
 
 /**
  * Full-width layer navigation strip.
@@ -27,7 +30,7 @@ const GAP = 10;
  * Centre       — animated dot indicators; tap any dot to jump directly.
  * Right button — taps forward to the next layer (hidden on the last layer).
  *
- * All touch targets meet the 44 pt minimum so thumbs can reach them easily.
+ * The two buttons meet the 44 pt minimum; the dots are 44 tall but narrow.
  */
 const LayerPager: React.FC<LayerPagerProps> = ({
   total,
@@ -38,18 +41,23 @@ const LayerPager: React.FC<LayerPagerProps> = ({
   onNextVerse,
 }) => {
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
 
   // Animated pill slides across the dots track.
   const pillAnim = useRef(new Animated.Value(current)).current;
 
   useEffect(() => {
+    if (reduceMotion) {
+      pillAnim.setValue(current);
+      return;
+    }
     Animated.spring(pillAnim, {
       toValue: current,
       useNativeDriver: true,
       damping: 18,
       stiffness: 180,
     }).start();
-  }, [current]);
+  }, [current, reduceMotion, pillAnim]);
 
   const pillTranslateX = pillAnim.interpolate({
     inputRange: [0, Math.max(total - 1, 1)],
@@ -92,7 +100,7 @@ const LayerPager: React.FC<LayerPagerProps> = ({
         />
         <Text
           style={[styles.navLabel, { color: `${Colors.text.primary}8C` }]}
-          numberOfLines={1}
+          numberOfLines={2}
         >
           {labels[current - 1] ?? ''}
         </Text>
@@ -104,8 +112,9 @@ const LayerPager: React.FC<LayerPagerProps> = ({
           <TouchableOpacity
             key={i}
             onPress={() => goTo(i)}
-            hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+            hitSlop={DOT_HIT}
             accessibilityRole="button"
+            accessibilityState={{ selected: i === current }}
             accessibilityLabel={`Go to ${labels[i] ?? `layer ${i + 1}`}`}
           >
             <View
@@ -142,7 +151,7 @@ const LayerPager: React.FC<LayerPagerProps> = ({
       >
         <Text
           style={[styles.navLabel, { color: `${Colors.text.primary}99` }]}
-          numberOfLines={1}
+          numberOfLines={2}
         >
           {hasNext ? (labels[current + 1] ?? '') : 'Next verse'}
         </Text>
@@ -192,6 +201,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
+    flexShrink: 1,
   },
 
   /* ── Dots ── */
@@ -209,7 +219,7 @@ const styles = StyleSheet.create({
     width: DOT,
     height: DOT,
     borderRadius: DOT / 2,
-    backgroundColor: `${Colors.text.primary}2E`,
+    backgroundColor: `${Colors.text.primary}80`,
   },
   pill: {
     position: 'absolute',

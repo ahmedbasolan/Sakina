@@ -131,7 +131,7 @@ function AuthInput({
         secureTextEntry={secureTextEntry}
         keyboardType={keyboardType || 'default'}
         autoCapitalize={autoCapitalize || 'sentences'}
-        placeholderTextColor={`${Colors.text.primary}40`}
+        placeholderTextColor={Colors.text.muted}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
       />

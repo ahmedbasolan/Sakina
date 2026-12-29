@@ -31,7 +31,10 @@ import LockscreenVersesScreen from '../screens/LockscreenVersesScreen';
 import MoodSelectionScreen from '../screens/MoodSelectionScreen';
 import LibraryScreen from '../screens/LibraryScreen';
 import SurahReaderScreen from '../screens/SurahReaderScreen';
+import DuaScreen from '../screens/DuaScreen';
+import MyDuasScreen from '../screens/MyDuasScreen';
 import SupportSakinaScreen from '../screens/SupportSakinaScreen';
+import ReadingScreen from '../screens/ReadingScreen';
 import WidgetLinkScreen from '../screens/WidgetLinkScreen';
 
 // Services
@@ -131,12 +134,12 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
             whole screen on every frame the content behind it changed, on all
             five tabs, forever, because this pill is mounted for the entire
             session and always sits over scrolling content. See FrostedSurface
-            for the mechanism. The pill's own fill is already ~76% opaque navy
-            once `pill` and this layer composite, so the blur was contributing
-            almost nothing visible for that cost. */}
+            for the mechanism. With no blur, this fill and `pill` together must
+            be nearly opaque: at 0.62, verse text scrolling underneath stayed
+            readable between the icons. */}
         <FrostedSurface
           intensity={48}
-          androidFill="rgba(7, 15, 26, 0.62)"
+          androidFill="rgba(7, 15, 26, 0.92)"
           style={styles.pillBlur}
           pointerEvents="none"
         />
@@ -250,12 +253,15 @@ export default function MainNavigator() {
           <RootStack.Screen name="PrayerTimes" component={PrayerTimesScreen} />
           {/* Home Screen widget taps (sakina://widget/…): resolves, then replaces itself. */}
           <RootStack.Screen name="WidgetLink" component={WidgetLinkScreen} options={{ animation: 'none' }} />
+          <RootStack.Screen name="Reading" component={ReadingScreen} options={{ animation: 'none' }} />
           <RootStack.Screen name="QuranLibrary" component={QuranLibraryScreen} />
           <RootStack.Screen name="MoodHistory" component={MoodHistoryCalendarScreen} />
           <RootStack.Screen name="DailyReminders" component={DailyRemindersScreen} />
           <RootStack.Screen name="LockscreenVerses" component={LockscreenVersesScreen} />
           <RootStack.Screen name="Settings" component={SettingsScreen} />
           <RootStack.Screen name="SurahReader" component={SurahReaderScreen} />
+          <RootStack.Screen name="Dua" component={DuaScreen} />
+          <RootStack.Screen name="MyDuas" component={MyDuasScreen} />
           <RootStack.Screen name="Support" component={SupportSakinaScreen} />
           <RootStack.Screen name="Login" component={LoginScreen} />
           <RootStack.Screen name="SignUp" component={SignUpScreen} />

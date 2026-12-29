@@ -3,9 +3,10 @@
  * module, which also reloads the WidgetKit timeline. Android: AsyncStorage,
  * read by the widget's background task, followed by an immediate redraw.
  *
- * Two widgets on Android, each with its own key and redrawn by its own name:
- * "Your path" (`SakinaPath`) and the next prayer (`SakinaPrayer`, Android
- * only — iPhone has the prayer card).
+ * One widget on Android (2026-12-16), fed by two timelines under their own
+ * keys: the prayer timeline (`SakinaPrayer`, Android only — iPhone has the
+ * prayer card) and "Your path" (buttons, verse). `SakinaPath` stays as an alias
+ * provider name for earlier installs, so a redraw asks for both names.
  *
  * Nothing here throws: the widget is a convenience and must never break the
  * screen that triggered the write.
@@ -26,26 +27,27 @@ import { lockedSnapshot } from './widgetTimeline';
 /** Loaded only behind the gate: importing the library throws on an app built without it. */
 const androidWidget = (): typeof import('../../widget-android/redraw') => require('../../widget-android/redraw');
 
-async function storeAndRedraw(key: string, name: string, json: string): Promise<void> {
+async function storeAndRedraw(key: string, json: string): Promise<void> {
   // An app built without the widget has no widget to draw.
   if (!hasAndroidWidgetModule()) return;
   try {
     await AsyncStorage.setItem(key, json);
-    await androidWidget().redrawAndroidWidget(name);
+    // One widget under two provider names: redrawing draws every placed one.
+    await androidWidget().redrawAndroidWidget();
   } catch {
     // The 30-minute update draws from whatever was stored.
   }
 }
 
 export async function writeSnapshot(json: string): Promise<void> {
-  if (Platform.OS === 'android') return storeAndRedraw(WIDGET_ANDROID_SNAPSHOT_KEY, ANDROID_WIDGET_NAME, json);
+  if (Platform.OS === 'android') return storeAndRedraw(WIDGET_ANDROID_SNAPSHOT_KEY, json);
   native.writeWidgetSnapshot(json);
 }
 
 /** The next-prayer widget's timeline. Android only: nothing is written on iPhone. */
 export async function writePrayerSnapshot(json: string): Promise<void> {
   if (Platform.OS !== 'android') return;
-  return storeAndRedraw(PRAYER_WIDGET_SNAPSHOT_KEY, ANDROID_PRAYER_WIDGET_NAME, json);
+  return storeAndRedraw(PRAYER_WIDGET_SNAPSHOT_KEY, json);
 }
 
 /**
@@ -73,35 +75,46 @@ export async function forgetPrayerSnapshot(): Promise<void> {
  */
 export async function clearSnapshot(): Promise<void> {
   if (Platform.OS === 'android') {
-    await storeAndRedraw(WIDGET_ANDROID_SNAPSHOT_KEY, ANDROID_WIDGET_NAME, JSON.stringify(lockedSnapshot()));
-    await storeAndRedraw(PRAYER_WIDGET_SNAPSHOT_KEY, ANDROID_PRAYER_WIDGET_NAME, JSON.stringify(lockedPrayerSnapshot()));
+    await storeAndRedraw(WIDGET_ANDROID_SNAPSHOT_KEY, JSON.stringify(lockedSnapshot()));
+    await storeAndRedraw(PRAYER_WIDGET_SNAPSHOT_KEY, JSON.stringify(lockedPrayerSnapshot()));
     return;
   }
   native.clearWidgetSnapshot();
 }
 
-async function isPlaced(name: string): Promise<boolean> {
+/** Whether any widget of these provider names is on the Home Screen; false when the launcher cannot say. */
+async function isPlaced(...names: string[]): Promise<boolean> {
   if (!hasAndroidWidgetModule()) return false;
-  try {
-    return (await androidWidget().placedAndroidWidgets(name)).length > 0;
-  } catch {
-    return false;
-  }
+  // allSettled: one name's query failing must not hide a widget placed under the other, or the
+  // service would delete the prayer timeline that widget draws from.
+  const found = await Promise.allSettled(names.map((name) => androidWidget().placedAndroidWidgets(name)));
+  return found.some((r) => r.status === 'fulfilled' && r.value.length > 0);
 }
 
 /**
- * Whether a "Your path" widget is on the Home Screen. iPhone: always true
- * (WidgetKit offers no cheap check through our bridge). Android: asks the
- * launcher; false when the check fails, so a broken check costs a skipped
- * write, not a gathering on every foreground.
+ * Whether the widget is on the Home Screen. iPhone: always true (WidgetKit
+ * offers no cheap check through our bridge). Android: asks the launcher for
+ * either provider name (`SakinaPrayer`, or the earlier `SakinaPath`, which is
+ * the same widget); false when the check fails, so a broken check costs a
+ * skipped write, not a gathering on every foreground.
  */
 export async function hasPlacedWidget(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
-  return isPlaced(ANDROID_WIDGET_NAME);
+  return isPlaced(ANDROID_PRAYER_WIDGET_NAME, ANDROID_WIDGET_NAME);
 }
 
-/** Whether a next-prayer widget is on the Home Screen. Always false on iPhone. */
+/**
+ * Whether the prayer timeline is wanted: always false on iPhone. On Android it
+ * is the same answer as `hasPlacedWidget`. Asking for the alias too matters:
+ * with only `SakinaPath` placed, a "no" here made every write delete the prayer
+ * timeline the widget draws its name and time from.
+ */
 export async function hasPlacedPrayerWidget(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
-  return isPlaced(ANDROID_PRAYER_WIDGET_NAME);
+  return isPlaced(ANDROID_PRAYER_WIDGET_NAME, ANDROID_WIDGET_NAME);
+}
+
+/** Whether the "Your path" timeline carries the Android buttons and verse. Never on iPhone: its Swift reads the existing shape. */
+export function wantsButtons(): boolean {
+  return Platform.OS === 'android';
 }

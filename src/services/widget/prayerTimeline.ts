@@ -11,15 +11,17 @@
  * it; the entry starting at the last stored prayer says "no times". It never
  * runs past the real days — this widget prints the time.
  *
- * Only finished words and the drawing's parameters are stored: prayer name,
- * formatted time, Asr shadow length. Never coordinates or a place name.
+ * Only finished words are stored: prayer name and formatted time. Never
+ * coordinates or a place name. (Until 2026-12-16 rows also carried the Asr
+ * shadow length and the previous/next prayer instants for the minaret drawing;
+ * rows stored that way still read, the extra fields are ignored.)
  */
 import type { Salah, ScheduledPrayer } from '../../../supabase/functions/_shared/liveActivityPlan';
 import { formatPrayerTime } from '../../utils/prayerTimeFormat';
 
 export const PRAYER_COPY = {
   lockedKicker: 'Sakina Pro',
-  lockedText: 'Prayer times on your Home Screen.',
+  lockedText: 'Your day with Sakina, on your Home Screen.',
   noTimes: 'Open Sakina to update prayer times.',
   noLocation: 'Set your location in Sakina.',
 } as const;
@@ -30,20 +32,7 @@ export const PRAYER_URLS = {
 } as const;
 
 export type PrayerWidgetState =
-  | {
-      kind: 'prayer';
-      name: Salah;
-      time: string;
-      asrShadow: 1 | 2;
-      url: string;
-      /**
-       * The previous prayer and this one, epoch seconds, for the line under the
-       * time (`lineFill`). `from` is null when the previous prayer is not in the
-       * stored days. Both are absent on rows stored before 2026-11-30.
-       */
-      from?: number | null;
-      at?: number;
-    }
+  | { kind: 'prayer'; name: Salah; time: string; url: string }
   | { kind: 'locked'; kicker: string; text: string; url: string }
   | { kind: 'noTimes'; text: string }
   | { kind: 'noLocation'; text: string };
@@ -74,45 +63,25 @@ export function buildPrayerSnapshot(input: {
   schedule: ScheduledPrayer[];
   nowSec: number;
   timeFormat: '12h' | '24h';
-  asrShadow: 1 | 2;
   located: boolean;
   timeZone: string;
 }): PrayerSnapshot {
-  const { schedule, nowSec, timeFormat, asrShadow, located, timeZone } = input;
+  const { schedule, nowSec, timeFormat, located, timeZone } = input;
   if (!located) return { version: 1, entries: [{ at: 0, state: { kind: 'noLocation', text: PRAYER_COPY.noLocation } }] };
 
   const ahead = schedule.filter((p) => p.at > nowSec);
   if (ahead.length === 0) return { version: 1, entries: [{ at: nowSec, state: NO_TIMES }] };
 
-  const show = (p: ScheduledPrayer, from: number | null): PrayerWidgetState => ({
+  const show = (p: ScheduledPrayer): PrayerWidgetState => ({
     kind: 'prayer',
     name: p.name,
     time: formatPrayerTime(wallClock(p.at, timeZone), timeFormat),
-    asrShadow,
     url: PRAYER_URLS.prayer,
-    from,
-    at: p.at,
   });
-  const before = schedule.filter((p) => p.at <= nowSec);
-  const entries: PrayerSnapshot['entries'] = [
-    { at: nowSec, state: show(ahead[0], before.length > 0 ? before[before.length - 1].at : null) },
-  ];
-  for (let i = 0; i < ahead.length - 1; i++) entries.push({ at: ahead[i].at, state: show(ahead[i + 1], ahead[i].at) });
+  const entries: PrayerSnapshot['entries'] = [{ at: nowSec, state: show(ahead[0]) }];
+  for (let i = 0; i < ahead.length - 1; i++) entries.push({ at: ahead[i].at, state: show(ahead[i + 1]) });
   entries.push({ at: ahead[ahead.length - 1].at, state: NO_TIMES });
   return { version: 1, entries };
-}
-
-/**
- * How full the line under the next prayer is when drawn at `nowSec`: from the
- * previous prayer (0) to this one (1). Empty when the previous prayer is not
- * known, on rows stored before the line existed, and on messages. The same
- * rule as the iPhone card's line (`PrayerClock.progressRange`).
- */
-export function lineFill(state: PrayerWidgetState, nowSec: number): number {
-  if (state.kind !== 'prayer') return 0;
-  const { from, at } = state;
-  if (from == null || at == null || !(from < at)) return 0;
-  return Math.min(1, Math.max(0, (nowSec - from) / (at - from)));
 }
 
 export function lockedPrayerSnapshot(): PrayerSnapshot {

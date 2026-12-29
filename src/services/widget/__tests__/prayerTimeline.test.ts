@@ -3,7 +3,7 @@
  * 2026-11-27-android-prayer-widget-design.md, "Data: Timeline").
  */
 import { buildSchedule } from '../../liveActivity/prayerSchedule';
-import { buildPrayerSnapshot, lineFill, lockedPrayerSnapshot, prayerEntryAt, PRAYER_COPY, PRAYER_URLS, type PrayerSnapshot, type PrayerWidgetState } from '../prayerTimeline';
+import { buildPrayerSnapshot, lockedPrayerSnapshot, prayerEntryAt, PRAYER_COPY, PRAYER_URLS, type PrayerSnapshot, type PrayerWidgetState } from '../prayerTimeline';
 
 const T = { Fajr: '05:01', Sunrise: '06:20', Dhuhr: '12:08', Asr: '15:22', Maghrib: '17:44', Isha: '19:01' };
 const week = Array(7).fill(T);
@@ -14,29 +14,28 @@ const NOW = Date.UTC(2026, 10, 27, 9, 40) / 1000;
 const schedule = buildSchedule(week, FIRST_DAY, DUBAI);
 
 const build = (over: Partial<Parameters<typeof buildPrayerSnapshot>[0]> = {}) =>
-  buildPrayerSnapshot({ schedule, nowSec: NOW, timeFormat: '24h', asrShadow: 1, located: true, timeZone: DUBAI, ...over });
+  buildPrayerSnapshot({ schedule, nowSec: NOW, timeFormat: '24h', located: true, timeZone: DUBAI, ...over });
 
 describe('buildPrayerSnapshot', () => {
   it('first entry starts now and shows the first prayer after now', () => {
-    const dhuhr = schedule.find((p) => p.name === 'Dhuhr')!;
-    const asr = schedule.find((p) => p.name === 'Asr')!;
     expect(build().entries[0]).toEqual({
       at: NOW,
-      state: { kind: 'prayer', name: 'Asr', time: '15:22', asrShadow: 1, url: 'sakina://prayer-times', from: dhuhr.at, at: asr.at },
+      state: { kind: 'prayer', name: 'Asr', time: '15:22', url: 'sakina://prayer-times' },
     });
   });
 
-  // 2026-11-30: the line under the next prayer fills from the previous prayer.
-  it('prayer rows carry the previous and next prayer', () => {
-    const asr = schedule.find((p) => p.name === 'Asr')!;
-    const maghrib = schedule.find((p) => p.name === 'Maghrib')!;
-    const entry = build().entries.find((e) => e.at === asr.at)!;
-    expect(entry.state).toMatchObject({ name: 'Maghrib', from: asr.at, at: maghrib.at });
+  // 2026-12-16: the widget draws the name and time only; the Asr shadow and the
+  // previous/next prayer times the minaret drawing needed are no longer stored.
+  it('a prayer row holds the name, the time and the link, nothing else', () => {
+    for (const e of build().entries) {
+      if (e.state.kind === 'prayer') expect(Object.keys(e.state).sort()).toEqual(['kind', 'name', 'time', 'url']);
+    }
   });
 
-  it('the first prayer after the write has no previous before the schedule starts', () => {
-    const fajr = schedule[0];
-    expect(build({ nowSec: fajr.at - 600 }).entries[0].state).toMatchObject({ name: 'Fajr', from: null, at: fajr.at });
+  it('reads a row stored before 2026-12-16 as it is, extra fields and all', () => {
+    const old = { kind: 'prayer', name: 'Asr', time: '15:22', asrShadow: 2, from: 1, at: 2, url: 'sakina://prayer-times' };
+    const stored = { version: 1, entries: [{ at: 0, state: old }] } as unknown as PrayerSnapshot;
+    expect(prayerEntryAt(stored, 100)).toMatchObject({ kind: 'prayer', name: 'Asr', time: '15:22' });
   });
 
   it('each prayer starts the next one', () => {
@@ -75,17 +74,13 @@ describe('buildPrayerSnapshot', () => {
     // DST ends in New York on 1 Nov 2026; the week runs 31 Oct → 6 Nov.
     const nySchedule = buildSchedule(week, new Date(Date.UTC(2026, 9, 31, 16, 0)), NY);
     const snapshot = buildPrayerSnapshot({
-      schedule: nySchedule, nowSec: nySchedule[0].at - 60, timeFormat: '24h', asrShadow: 1, located: true, timeZone: NY,
+      schedule: nySchedule, nowSec: nySchedule[0].at - 60, timeFormat: '24h', located: true, timeZone: NY,
     });
     const prayers = snapshot.entries.filter((e) => e.state.kind === 'prayer');
     expect(prayers.length).toBe(nySchedule.length);
     for (const e of prayers) {
       if (e.state.kind === 'prayer') expect(e.state.time).toBe(T[e.state.name]);
     }
-  });
-
-  it('Hanafi carries the longer shadow', () => {
-    expect(build({ asrShadow: 2 }).entries[0].state).toMatchObject({ name: 'Asr', asrShadow: 2 });
   });
 
   it('not located is only the location line', () => {
@@ -111,7 +106,7 @@ describe('lockedPrayerSnapshot', () => {
   it('is one locked entry from the beginning of time', () => {
     expect(lockedPrayerSnapshot()).toEqual({
       version: 1,
-      entries: [{ at: 0, state: { kind: 'locked', kicker: 'Sakina Pro', text: 'Prayer times on your Home Screen.', url: PRAYER_URLS.pro } }],
+      entries: [{ at: 0, state: { kind: 'locked', kicker: 'Sakina Pro', text: 'Your day with Sakina, on your Home Screen.', url: PRAYER_URLS.pro } }],
     });
   });
 });
@@ -131,34 +126,5 @@ describe('prayerEntryAt', () => {
     expect(prayerEntryAt(null, NOW)).toEqual(noTimes);
     expect(prayerEntryAt({ ...snapshot, version: 2 } as unknown as PrayerSnapshot, NOW)).toEqual(noTimes);
     expect(prayerEntryAt({ version: 1 } as unknown as PrayerSnapshot, NOW)).toEqual(noTimes);
-  });
-});
-
-describe('lineFill', () => {
-  const row = (from: number | null | undefined, at: number | undefined): PrayerWidgetState =>
-    ({ kind: 'prayer', name: 'Asr', time: '15:22', asrShadow: 1, url: PRAYER_URLS.prayer, from, at }) as PrayerWidgetState;
-
-  it('fills from the previous prayer to the next', () => {
-    expect(lineFill(row(1000, 2000), 1000)).toBe(0);
-    expect(lineFill(row(1000, 2000), 1500)).toBe(0.5);
-    expect(lineFill(row(1000, 2000), 2000)).toBe(1);
-  });
-
-  it('fill is clamped to 0–1', () => {
-    expect(lineFill(row(1000, 2000), 500)).toBe(0);
-    expect(lineFill(row(1000, 2000), 2600)).toBe(1);
-    expect(lineFill(row(2000, 2000), 2000)).toBe(0);
-  });
-
-  it('no previous prayer is an empty bar', () => {
-    expect(lineFill(row(null, 2000), 1500)).toBe(0);
-  });
-
-  it('old rows draw an empty bar', () => {
-    expect(lineFill(row(undefined, undefined), 1500)).toBe(0);
-  });
-
-  it('messages have no fill', () => {
-    expect(lineFill({ kind: 'noTimes', text: PRAYER_COPY.noTimes }, 1500)).toBe(0);
   });
 });
